@@ -5,79 +5,95 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- 1. Luxurious Golden Star above the shield -->
+    <!-- 1. Top Golden Star -->
     <path
         android:fillColor="#FFD700"
-        android:pathData="M54,11 L56.5,17 L62.5,17.5 L58,21 L59.5,27 L54,24 L48.5,27 L50,21 L45.5,17.5 L51.5,17 Z" />
-    <!-- Star bright inner highlight for 3D depth -->
+        android:pathData="M54,10 L56.2,16.2 L62.8,16.5 L57.6,20.3 L59.5,26.8 L54,23 L48.5,26.8 L50.4,20.3 L45.2,16.5 L51.8,16.2 Z" />
     <path
-        android:fillColor="#FFF4B8"
-        android:pathData="M54,11 L55.2,17 L54,16.5 L52.8,17 Z" />
+        android:fillColor="#FFF3B3"
+        android:pathData="M54,10 L56.2,16.2 L54,15.8 L51.8,16.2 Z M54,15.8 L59.5,26.8 L54,23 Z M54,15.8 L48.5,26.8 L54,23 Z" />
 
-    <!-- 2. Outer Shield Bezel (Golden Metallic Frame) -->
+    <!-- 2. Speed Swooshes extending from Left Shield -->
     <path
         android:fillColor="#E5A93B"
-        android:pathData="M54,22 C72,22 84,27 87,42 C90,57 82,76 54,92 C26,76 18,57 21,42 C24,27 36,22 54,22 Z" />
-    
-    <!-- Shield Bezel Inner Dark Cutout (creates the border effect) -->
+        android:pathData="M42,26 C30,30 20,38 15,48 C20,44 28,38 38,33 Z" />
     <path
-        android:fillColor="#04122C"
-        android:pathData="M54,25 C70,25 81,29 84,43 C87,56 79,73 54,88 C29,73 21,56 24,43 C27,29 38,25 54,25 Z" />
+        android:fillColor="#D89A2E"
+        android:pathData="M32,41 C24,45 18,50 14,56 C19,53 25,49 32,46 Z" />
+    <path
+        android:fillColor="#C68922"
+        android:pathData="M27,51 C22,54 18,58 16,62 C20,59 24,57 28,55 Z" />
 
-    <!-- 3. High-Contrast Classic Soccer Ball Centerpiece -->
-    <!-- White base circle -->
+    <!-- 3. Outer Shield Frame (Gold Metallic Double Bezel) -->
+    <!-- Outer Gold Border -->
+    <path
+        android:fillColor="#E1A92F"
+        android:pathData="M54,21 C76,21 86,27 88,43 C90,60 81,80 54,93 C27,80 18,60 20,43 C22,27 32,21 54,21 Z" />
+    <!-- Inner Dark Shield Recess -->
+    <path
+        android:fillColor="#091830"
+        android:pathData="M54,24 C72,24 81,29 83,43 C85,58 77,76 54,88 C31,76 23,58 25,43 C27,29 36,24 54,24 Z" />
+    <!-- Inner Gold Bezel Highlight -->
+    <path
+        android:fillColor="#FFD56B"
+        android:pathData="M54,24 C72,24 81,29 83,43 L81,43 C79,30 71,26 54,26 C37,26 29,30 27,43 L25,43 C27,29 36,24 54,24 Z" />
+
+    <!-- 4. Classic Soccer Ball (Top Center behind PF) -->
+    <!-- Ball White Sphere Base -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,36 m-13,0 a13,13 0 1,1 26,0 a13,13 0 1,1 -26,0" />
+        android:pathData="M54,37 m-12,0 a12,12 0 1,1 24,0 a12,12 0 1,1 -24,0" />
+    <!-- Pentagonal Panels & Shading -->
+    <path
+        android:fillColor="#121F33"
+        android:pathData="M54,32 L58,34.5 L56.5,39 L51.5,39 L50,34.5 Z" />
+    <path
+        android:fillColor="#121F33"
+        android:pathData="M54,25 L56,27 L52,27 Z M43,30 L45.5,30 L42.5,33 Z M65,30 L62.5,30 L65.5,33 Z M42,41 L44.5,39.5 L42,38 Z M66,41 L63.5,39.5 L66,38 Z" />
+    <path
+        android:strokeColor="#121F33"
+        android:strokeWidth="0.9"
+        android:pathData="M54,32 L54,25 M58,34.5 L64,30 M56.5,39 L64,43 M51.5,39 L44,43 M50,34.5 L44,30" />
 
-    <!-- Dark Soccer Ball Panels (Pentagons & Stitch lines) -->
+    <!-- Over-Ball Curved Gold Arch -->
     <path
-        android:fillColor="#0F1E36"
-        android:pathData="M54,31 L58,34 L56.5,39 L51.5,39 L50,34 Z" /> <!-- Center -->
-    <path
-        android:fillColor="#0F1E36"
-        android:pathData="M54,23 L55,24 L53,24 Z M42,28 L44,28 L41,31 Z M66,28 L64,28 L67,31 Z M41,41 L43,39 L40,38 Z M67,41 L65,39 L68,38 Z" /> <!-- Edges -->
-    <path
-        android:strokeColor="#0F1E36"
-        android:strokeWidth="1.0"
-        android:pathData="M54,31 L54,23 M58,34 L64,28 M56.5,39 L63,43 M51.5,39 L45,43 M50,34 L44,28" />
+        android:fillColor="#FFC822"
+        android:pathData="M36,33 C42,28 50,26 62,28 L60,30 C50,28 43,30 38,34 Z" />
 
-    <!-- 4. Majestic Stylized Initials "PF" in the center -->
-    <!-- Letter 'P' (Gold Metallic) -->
-    <!-- Shadow/3D Edge -->
+    <!-- 5. 3D GOLDEN LETTER 'P' (Left Center) -->
+    <!-- 'P' Dark Gold Base Shadow -->
     <path
-        android:fillColor="#966A16"
-        android:pathData="M 32,49 L 47,49 C 52,49 55.5,52 55.5,57 C 55.5,62 52,65 47,65 L 40,65 L 40,79 L 32,79 Z M 40,55 L 40,59 L 46,59 C 47.5,59 48.5,58.5 48.5,57 C 48.5,55.5 47.5,55 46,55 Z" />
-    <!-- Front Face -->
+        android:fillColor="#7A5609"
+        android:pathData="M31,43 L48,43 C54,43 58,46 58,52 C58,58 54,61 48,61 L39,61 L39,78 L31,78 Z M39,49 L39,55 L47,55 C49,55 50,54 50,52 C50,50 49,49 47,49 Z" />
+    <!-- 'P' Main Gold Body -->
     <path
-        android:fillColor="#FFD700"
-        android:pathData="M 31,48 L 46,48 C 51,48 54.5,51 54.5,56 C 54.5,61 51,64 46,64 L 39,64 L 39,78 L 31,78 Z M 39,54 L 39,58 L 45,58 C 46.5,58 47.5,57.5 47.5,56 C 47.5,54.5 46.5,54 45,54 Z" />
-    <!-- Bright highlight line -->
+        android:fillColor="#FFC41F"
+        android:pathData="M30,42 L47,42 C53,42 57,45 57,51 C57,57 53,60 47,60 L38,60 L38,77 L30,77 Z M38,48 L38,54 L46,54 C48,54 49,53 49,51 C49,49 48,48 46,48 Z" />
+    <!-- 'P' Metallic Bevel Highlight -->
     <path
-        android:fillColor="#FFF4B8"
-        android:pathData="M 31,48 L 32.5,48 L 32.5,78 L 31,78 Z" />
+        android:fillColor="#FFF099"
+        android:pathData="M30,42 L47,42 L46,44 L32,44 L32,77 L30,77 Z M38,48 L46,48 L45,50 L40,50 L40,54 L38,54 Z" />
 
-    <!-- Letter 'F' (Polished Silver Metallic) -->
-    <!-- Shadow/3D Edge -->
+    <!-- 6. 3D SILVER LETTER 'F' (Right Center) -->
+    <!-- 'F' Dark Silver Base Shadow -->
     <path
-        android:fillColor="#707070"
-        android:pathData="M 52,49 L 72,49 L 72,55 L 60,55 L 60,61 L 69,61 L 69,67 L 60,67 L 60,79 L 52,79 Z" />
-    <!-- Front Face -->
+        android:fillColor="#545D66"
+        android:pathData="M53,43 L76,43 L76,50 L62,50 L62,57 L72,57 L72,63 L62,63 L62,78 L53,78 Z" />
+    <!-- 'F' Main Silver Body -->
     <path
-        android:fillColor="#E6E6E6"
-        android:pathData="M 51,48 L 71,48 L 71,54 L 59,54 L 59,60 L 68,60 L 68,66 L 59,66 L 59,78 L 51,78 Z" />
-    <!-- Bright highlight line -->
+        android:fillColor="#E1E8F0"
+        android:pathData="M52,42 L75,42 L75,49 L61,49 L61,56 L71,56 L71,62 L61,62 L61,77 L52,77 Z" />
+    <!-- 'F' Metallic Bevel Highlight -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M 51,48 L 52.5,48 L 52.5,78 L 51,78 Z" />
+        android:pathData="M52,42 L75,42 L74,44 L54,44 L54,77 L52,77 Z M61,56 L71,56 L70,58 L63,58 L63,62 L61,62 Z" />
 
-    <!-- 5. Brilliant Shining Sparkle/Lens Flare in the bottom right -->
+    <!-- 7. Lens Flare Sparkle (Bottom Right Accent) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M84,76 Q84,82 90,82 Q84,82 84,88 Q84,82 78,82 Q84,82 84,76 Z" />
-    <!-- Small core of lens flare -->
+        android:pathData="M83,76 Q83,81 88,81 Q83,81 83,86 Q83,81 78,81 Q83,81 83,76 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M84,80 A2,2 0 1 1 84,84 A2,2 0 1 1 84,80 Z" />
+        android:pathData="M83,79 A2,2 0 1 1 83,83 A2,2 0 1 1 83,79 Z" />
 
 </vector>
