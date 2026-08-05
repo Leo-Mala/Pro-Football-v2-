@@ -1,0 +1,112 @@
+package com.example.data
+
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+
+class GameRepository(private val db: AppDatabase) {
+    suspend fun <R> runInTransaction(block: suspend () -> R): R = db.withTransaction(block)
+    val gameSaveFlow: Flow<GameSave?> = db.gameSaveDao().getGameSaveFlow()
+    val allTeamsFlow: Flow<List<Team>> = db.teamDao().getAllTeamsFlow()
+    val allPlayersFlow: Flow<List<Player>> = db.playerDao().getAllPlayersFlow()
+    val allLeaguesFlow: Flow<List<League>> = db.leagueDao().getAllLeaguesFlow()
+    val allFixturesFlow: Flow<List<Fixture>> = db.fixtureDao().getFixturesFlow()
+    val allRecordsFlow: Flow<List<HistoricalRecord>> = db.historicalRecordDao().getAllRecordsFlow()
+    val coachOffersFlow: Flow<List<CoachOffer>> = db.coachOfferDao().getCoachOffersFlow()
+    val allTransactionsFlow: Flow<List<TransactionRecord>> = db.transactionRecordDao().getAllTransactionsFlow()
+    val allOrdersFlow: Flow<List<TransferOrder>> = db.transferOrderDao().getAllOrdersFlow()
+
+    fun getPlayersForTeamFlow(teamId: Long): Flow<List<Player>> = db.playerDao().getPlayersByTeamFlow(teamId)
+    fun getLegendsForTeamFlow(teamId: Long): Flow<List<ClubLegend>> = db.clubLegendDao().getLegendsForTeamFlow(teamId)
+    fun getFixturesForWeekFlow(season: Int, week: Int): Flow<List<Fixture>> = db.fixtureDao().getFixturesForWeekFlow(season, week)
+
+    suspend fun getGameSave(): GameSave? = db.gameSaveDao().getGameSave()
+    suspend fun saveGameSave(save: GameSave) = db.gameSaveDao().insertOrUpdate(save)
+    suspend fun deleteSave() = db.gameSaveDao().deleteSave()
+    
+    suspend fun saveTransaction(record: TransactionRecord) = db.transactionRecordDao().insertTransaction(record)
+    suspend fun deleteTransactions() = db.transactionRecordDao().deleteTransactions()
+
+    suspend fun getOrders(): List<TransferOrder> = db.transferOrderDao().getAllOrders()
+    suspend fun saveOrder(order: TransferOrder) = db.transferOrderDao().insertOrder(order)
+    suspend fun updateOrder(order: TransferOrder) = db.transferOrderDao().updateOrder(order)
+    suspend fun deleteOrder(order: TransferOrder) = db.transferOrderDao().deleteOrder(order)
+    suspend fun deleteOrders() = db.transferOrderDao().deleteOrders()
+
+    suspend fun getAllTeams(): List<Team> = db.teamDao().getAllTeams()
+    suspend fun getTeam(id: Long): Team? = db.teamDao().getTeam(id)
+    suspend fun saveTeams(teams: List<Team>) = db.withTransaction {
+        if (teams.size > 100) {
+            teams.chunked(100).forEach { db.teamDao().insertTeams(it) }
+        } else {
+            db.teamDao().insertTeams(teams)
+        }
+    }
+    suspend fun updateTeam(team: Team) = db.teamDao().updateTeam(team)
+    suspend fun deleteTeam(id: Long) = db.teamDao().deleteTeam(id)
+    suspend fun deleteTeams() = db.teamDao().deleteTeams()
+
+    suspend fun getAllPlayers(): List<Player> = db.playerDao().getAllPlayers()
+    suspend fun getPlayersByTeam(teamId: Long): List<Player> = db.playerDao().getPlayersByTeam(teamId)
+    suspend fun getPlayerCountByTeam(teamId: Long): Int = db.playerDao().getPlayerCountByTeam(teamId)
+    suspend fun getPlayer(id: Long): Player? = db.playerDao().getPlayer(id)
+    suspend fun savePlayers(players: List<Player>) = db.withTransaction {
+        if (players.size > 100) {
+            players.chunked(100).forEach { db.playerDao().insertPlayers(it) }
+        } else {
+            db.playerDao().insertPlayers(players)
+        }
+    }
+    suspend fun updatePlayer(player: Player) = db.playerDao().updatePlayer(player)
+    suspend fun updatePlayers(players: List<Player>) = db.withTransaction {
+        if (players.size > 100) {
+            players.chunked(100).forEach { db.playerDao().updatePlayers(it) }
+        } else {
+            db.playerDao().updatePlayers(players)
+        }
+    }
+    fun getJogadoresPorNota(teamId: Long): Flow<List<Player>> = db.playerDao().getJogadoresPorNota(teamId)
+    suspend fun atualizarCondicao(id: Long, condicao: Int) = db.playerDao().atualizarCondicao(id, condicao)
+    suspend fun adicionarMinutos(id: Long, minutos: Int) = db.playerDao().adicionarMinutos(id, minutos)
+    suspend fun saveHistoricoEvolucaoList(list: List<HistoricoEvolucao>) = db.withTransaction {
+        db.historicoEvolucaoDao().insertAll(list)
+    }
+    suspend fun getHistoricoPorJogador(jogadorId: Long): List<HistoricoEvolucao> = db.historicoEvolucaoDao().getHistoricoPorJogador(jogadorId)
+    suspend fun deletePlayer(id: Long) = db.playerDao().deletePlayer(id)
+    suspend fun deletePlayers() = db.playerDao().deletePlayers()
+
+    suspend fun getFixturesForWeek(season: Int, week: Int): List<Fixture> = db.fixtureDao().getFixturesForWeek(season, week)
+    suspend fun getAllFixtures(): List<Fixture> = db.fixtureDao().getAllFixtures()
+    suspend fun saveFixtures(fixtures: List<Fixture>) = db.withTransaction {
+        if (fixtures.size > 100) {
+            fixtures.chunked(100).forEach { db.fixtureDao().insertFixtures(it) }
+        } else {
+            db.fixtureDao().insertFixtures(fixtures)
+        }
+    }
+    suspend fun updateFixture(fixture: Fixture) = db.fixtureDao().updateFixture(fixture)
+    suspend fun updateFixtures(fixtures: List<Fixture>) = db.withTransaction {
+        if (fixtures.size > 100) {
+            fixtures.chunked(100).forEach { db.fixtureDao().updateFixtures(it) }
+        } else {
+            db.fixtureDao().updateFixtures(fixtures)
+        }
+    }
+    suspend fun deleteFixtures() = db.fixtureDao().deleteFixtures()
+    suspend fun deleteFixturesByIds(ids: List<Long>) = db.fixtureDao().deleteFixturesByIds(ids)
+
+    suspend fun saveLegend(legend: ClubLegend) = db.clubLegendDao().insertLegend(legend)
+    suspend fun updateLegend(legend: ClubLegend) = db.clubLegendDao().updateLegend(legend)
+    suspend fun deleteLegends() = db.clubLegendDao().deleteLegends()
+
+    suspend fun saveRecord(record: HistoricalRecord) = db.historicalRecordDao().insertRecord(record)
+    suspend fun getAllHistoricalRecords() = db.historicalRecordDao().getAllRecords()
+    suspend fun deleteRecords() = db.historicalRecordDao().deleteRecords()
+
+    suspend fun saveOffers(offers: List<CoachOffer>) = db.coachOfferDao().insertOffers(offers)
+    suspend fun deleteOffers() = db.coachOfferDao().deleteOffers()
+
+    suspend fun getAllLeagues(): List<League> = db.leagueDao().getAllLeagues()
+    suspend fun getLeague(id: String): League? = db.leagueDao().getLeague(id)
+    suspend fun saveLeagues(leagues: List<League>) = db.leagueDao().insertLeagues(leagues)
+    suspend fun deleteLeagues() = db.leagueDao().deleteLeagues()
+}

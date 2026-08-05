@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 1. Luxurious Golden Star above the shield -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M54,11 L56.5,17 L62.5,17.5 L58,21 L59.5,27 L54,24 L48.5,27 L50,21 L45.5,17.5 L51.5,17 Z" />
+    <!-- Star bright inner highlight for 3D depth -->
+    <path
+        android:fillColor="#FFF4B8"
+        android:pathData="M54,11 L55.2,17 L54,16.5 L52.8,17 Z" />
+
+    <!-- 2. Outer Shield Bezel (Golden Metallic Frame) -->
+    <path
+        android:fillColor="#E5A93B"
+        android:pathData="M54,22 C72,22 84,27 87,42 C90,57 82,76 54,92 C26,76 18,57 21,42 C24,27 36,22 54,22 Z" />
+    
+    <!-- Shield Bezel Inner Dark Cutout (creates the border effect) -->
+    <path
+        android:fillColor="#04122C"
+        android:pathData="M54,25 C70,25 81,29 84,43 C87,56 79,73 54,88 C29,73 21,56 24,43 C27,29 38,25 54,25 Z" />
+
+    <!-- 3. High-Contrast Classic Soccer Ball Centerpiece -->
+    <!-- White base circle -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,36 m-13,0 a13,13 0 1,1 26,0 a13,13 0 1,1 -26,0" />
+
+    <!-- Dark Soccer Ball Panels (Pentagons & Stitch lines) -->
+    <path
+        android:fillColor="#0F1E36"
+        android:pathData="M54,31 L58,34 L56.5,39 L51.5,39 L50,34 Z" /> <!-- Center -->
+    <path
+        android:fillColor="#0F1E36"
+        android:pathData="M54,23 L55,24 L53,24 Z M42,28 L44,28 L41,31 Z M66,28 L64,28 L67,31 Z M41,41 L43,39 L40,38 Z M67,41 L65,39 L68,38 Z" /> <!-- Edges -->
+    <path
+        android:strokeColor="#0F1E36"
+        android:strokeWidth="1.0"
+        android:pathData="M54,31 L54,23 M58,34 L64,28 M56.5,39 L63,43 M51.5,39 L45,43 M50,34 L44,28" />
+
+    <!-- 4. Majestic Stylized Initials "PF" in the center -->
+    <!-- Letter 'P' (Gold Metallic) -->
+    <!-- Shadow/3D Edge -->
+    <path
+        android:fillColor="#966A16"
+        android:pathData="M 32,49 L 47,49 C 52,49 55.5,52 55.5,57 C 55.5,62 52,65 47,65 L 40,65 L 40,79 L 32,79 Z M 40,55 L 40,59 L 46,59 C 47.5,59 48.5,58.5 48.5,57 C 48.5,55.5 47.5,55 46,55 Z" />
+    <!-- Front Face -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M 31,48 L 46,48 C 51,48 54.5,51 54.5,56 C 54.5,61 51,64 46,64 L 39,64 L 39,78 L 31,78 Z M 39,54 L 39,58 L 45,58 C 46.5,58 47.5,57.5 47.5,56 C 47.5,54.5 46.5,54 45,54 Z" />
+    <!-- Bright highlight line -->
+    <path
+        android:fillColor="#FFF4B8"
+        android:pathData="M 31,48 L 32.5,48 L 32.5,78 L 31,78 Z" />
+
+    <!-- Letter 'F' (Polished Silver Metallic) -->
+    <!-- Shadow/3D Edge -->
+    <path
+        android:fillColor="#707070"
+        android:pathData="M 52,49 L 72,49 L 72,55 L 60,55 L 60,61 L 69,61 L 69,67 L 60,67 L 60,79 L 52,79 Z" />
+    <!-- Front Face -->
+    <path
+        android:fillColor="#E6E6E6"
+        android:pathData="M 51,48 L 71,48 L 71,54 L 59,54 L 59,60 L 68,60 L 68,66 L 59,66 L 59,78 L 51,78 Z" />
+    <!-- Bright highlight line -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 51,48 L 52.5,48 L 52.5,78 L 51,78 Z" />
+
+    <!-- 5. Brilliant Shining Sparkle/Lens Flare in the bottom right -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M84,76 Q84,82 90,82 Q84,82 84,88 Q84,82 78,82 Q84,82 84,76 Z" />
+    <!-- Small core of lens flare -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M84,80 A2,2 0 1 1 84,84 A2,2 0 1 1 84,80 Z" />
+
+</vector>

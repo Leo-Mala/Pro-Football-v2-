@@ -1,0 +1,173 @@
+package com.example.ui.viewmodel
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.AppDatabase
+import com.example.data.DefaultData
+import com.example.data.GameCalendar
+import com.example.data.GameRepository
+import com.example.data.GameSave
+import com.example.data.LeaguesRepository
+import com.example.data.Team
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class SaveSlot(
+    val id: String,
+    val exists: Boolean,
+    val coachName: String = "",
+    val teamName: String = "",
+    val season: Int = 2026,
+    val week: Int = 1,
+    val balance: Long = 0L
+)
+
+@HiltViewModel
+class SaveManagerViewModel @Inject constructor(
+    private val defaultRepository: GameRepository,
+    private val leaguesRepository: LeaguesRepository,
+    @ApplicationContext private val context: Context
+) : ViewModel() {
+
+    private val _currentSaveId = MutableStateFlow<String?>(null)
+    val currentSaveId: StateFlow<String?> = _currentSaveId.asStateFlow()
+
+    private val _saveSlots = MutableStateFlow<List<SaveSlot>>(emptyList())
+    val saveSlots: StateFlow<List<SaveSlot>> = _saveSlots.asStateFlow()
+
+    private val _gameSave = MutableStateFlow<GameSave?>(null)
+    val gameSave: StateFlow<GameSave?> = _gameSave.asStateFlow()
+
+    private val _availableTeams = MutableStateFlow<List<Team>>(emptyList())
+    val availableTeams: StateFlow<List<Team>> = _availableTeams.asStateFlow()
+
+    private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val toastMessage = _toastMessage.asSharedFlow()
+
+    init {
+        loadSaveSlots()
+    }
+
+    fun loadSaveSlots() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val slots = mutableListOf<SaveSlot>()
+            for (slotId in listOf("1", "2", "3")) {
+                val dbName = if (slotId == "1") "brasfut_retro_database" else "brasfut_retro_database_$slotId"
+                val dbInstance = AppDatabase.getDatabaseWithName(context, dbName)
+                val repo = GameRepository(dbInstance)
+                val save = repo.getGameSave()
+
+                if (save != null) {
+                    val userTeam = repo.getTeam(save.playerTeamId)
+                    slots.add(
+                        SaveSlot(
+                            id = slotId,
+                            exists = true,
+                            coachName = save.coachName,
+                            teamName = userTeam?.name ?: "Time Desconhecido",
+                            season = save.currentSeason,
+                            week = save.currentWeek,
+                            balance = save.bankBalance
+                        )
+                    )
+                } else {
+                    slots.add(
+                        SaveSlot(
+                            id = slotId,
+                            exists = false
+                        )
+                    )
+                }
+            }
+            _saveSlots.value = slots
+        }
+    }
+
+    fun selectSaveSlot(slotId: String) {
+        _currentSaveId.value = slotId
+        viewModelScope.launch(Dispatchers.IO) {
+            val dbName = if (slotId == "1") "brasfut_retro_database" else "brasfut_retro_database_$slotId"
+            val dbInstance = AppDatabase.getDatabaseWithName(context, dbName)
+            val repo = GameRepository(dbInstance)
+            val save = repo.getGameSave()
+            _gameSave.value = save
+
+            val teams = repo.getAllTeams()
+            _availableTeams.value = teams
+        }
+    }
+
+    fun startNewGameInSlot(slotId: String, coachName: String, selectedTeam: Team) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val dbName = if (slotId == "1") "brasfut_retro_database" else "brasfut_retro_database_$slotId"
+            val dbInstance = AppDatabase.getDatabaseWithName(context, dbName)
+            val repo = GameRepository(dbInstance)
+
+            val newSave = GameSave(
+                id = 1,
+                coachName = coachName.ifBlank { "Técnico" },
+                playerTeamId = selectedTeam.id,
+                currentSeason = 2026,
+                currentWeek = 1,
+                bankBalance = 5_000_000L
+            )
+
+            repo.runInTransaction {
+                // Clear old data in slot
+                repo.deleteSave()
+                repo.deleteTeams()
+                repo.deletePlayers()
+                repo.deleteFixtures()
+                repo.deleteTransactions()
+                repo.deleteOrders()
+
+                // Save Game State
+                repo.saveGameSave(newSave)
+            }
+
+            _currentSaveId.value = slotId
+            _gameSave.value = newSave
+
+            _toastMessage.emit("Carreira iniciada com o ${selectedTeam.name}!")
+            loadSaveSlots()
+        }
+    }
+
+    fun deleteSaveSlot(slotId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val dbName = if (slotId == "1") "brasfut_retro_database" else "brasfut_retro_database_$slotId"
+            val dbInstance = AppDatabase.getDatabaseWithName(context, dbName)
+            val repo = GameRepository(dbInstance)
+
+            repo.deleteSave()
+            repo.deleteTeams()
+            repo.deletePlayers()
+            repo.deleteFixtures()
+            repo.deleteTransactions()
+            repo.deleteOrders()
+
+            if (_currentSaveId.value == slotId) {
+                _currentSaveId.value = null
+                _gameSave.value = null
+            }
+
+            _toastMessage.emit("Save deletado com sucesso.")
+            loadSaveSlots()
+        }
+    }
+
+    fun exitToSavesMenu() {
+        _currentSaveId.value = null
+        _gameSave.value = null
+        loadSaveSlots()
+    }
+}
