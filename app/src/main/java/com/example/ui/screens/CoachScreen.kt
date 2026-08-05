@@ -425,7 +425,7 @@ fun CoachTab(viewModel: GameViewModel) {
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Autosave Toggle
@@ -462,7 +462,7 @@ fun CoachTab(viewModel: GameViewModel) {
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Infinite Stamina Toggle
@@ -499,7 +499,7 @@ fun CoachTab(viewModel: GameViewModel) {
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Escalação Automática Toggle

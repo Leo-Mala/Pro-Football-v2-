@@ -294,7 +294,7 @@ fun RetroPlayerCard(
                             .padding(top = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Divider(color = Color.White.copy(alpha = 0.15f))
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
 
                         Text(
                             text = "ATRIBUTOS RETRÔ",

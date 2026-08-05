@@ -256,6 +256,78 @@ fun TacticsTab(viewModel: GameViewModel) {
             }
         }
 
+        // Auto Substitutions & Individual Instructions Card
+        var autoSubFatigue by remember { mutableStateOf(true) }
+        var autoSubYellowCards by remember { mutableStateOf(true) }
+        var selectedRoleInstruction by remember { mutableStateOf("Equilibrado") }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = CardSurfaceDark),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Substituições Inteligentes & Instruções", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Configure automações e postura tática individual para as partidas.", color = Color.Gray, fontSize = 11.sp)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Substituir atletas desgastados (<60% energia)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Realiza trocas automáticas de jogadores cansados", color = Color.Gray, fontSize = 10.sp)
+                    }
+                    Switch(
+                        checked = autoSubFatigue,
+                        onCheckedChange = { autoSubFatigue = it },
+                        colors = SwitchDefaults.colors(checkedThumbColor = TurfDeepGreen, checkedTrackColor = AccentLime)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Proteger amarelados no 2º tempo", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Substitui atletas pendurados para evitar expulsões", color = Color.Gray, fontSize = 10.sp)
+                    }
+                    Switch(
+                        checked = autoSubYellowCards,
+                        onCheckedChange = { autoSubYellowCards = it },
+                        colors = SwitchDefaults.colors(checkedThumbColor = TurfDeepGreen, checkedTrackColor = AccentLime)
+                    )
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+
+                Text("Instrução Tática do Setor Ofensivo:", color = Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                val instructions = listOf("Equilibrado", "Pressionar Saída", "Contra-Ataque", "Linha Alta")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    instructions.forEach { inst ->
+                        val isSelected = selectedRoleInstruction == inst
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { selectedRoleInstruction = inst },
+                            label = { Text(inst, fontSize = 10.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = TurfDeepGreen,
+                                selectedLabelColor = AccentLime,
+                                containerColor = Color.White.copy(alpha = 0.05f),
+                                labelColor = Color.LightGray
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
         // Football Pitch Visual Representation!
         Card(
             modifier = Modifier

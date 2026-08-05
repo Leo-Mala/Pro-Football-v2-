@@ -417,7 +417,7 @@ fun ImportPatchDialog(viewModel: GameViewModel, onDismiss: () -> Unit) {
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
-                Divider(color = Color.Gray.copy(alpha = 0.2f))
+                HorizontalDivider(color = Color.Gray.copy(alpha = 0.2f))
 
                 Text(
                     "OU COLE O TEXTO DO ARQUIVO .BAN ABAIXO:",
@@ -763,14 +763,14 @@ fun JsonImportDialog(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Divider(modifier = Modifier.weight(1f), color = Color.Gray.copy(alpha = 0.3f))
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color.Gray.copy(alpha = 0.3f))
                         Text(
                             text = " OU COLE ABAIXO ",
                             fontSize = 10.sp,
                             color = Color.Gray,
                             fontWeight = FontWeight.Bold
                         )
-                        Divider(modifier = Modifier.weight(1f), color = Color.Gray.copy(alpha = 0.3f))
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color.Gray.copy(alpha = 0.3f))
                     }
 
                     OutlinedTextField(

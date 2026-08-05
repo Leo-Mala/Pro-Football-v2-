@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.PositionEvolutionChart
 import com.example.ui.viewmodel.*
 
 import android.net.Uri
@@ -293,43 +294,48 @@ fun HistoryTab(viewModel: GameViewModel) {
             }
 
             1 -> {
-                // League History List
-                if (historicalRecords.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Default.History,
-                                contentDescription = null,
-                                tint = Color.Gray.copy(alpha = 0.5f),
-                                modifier = Modifier.size(56.dp)
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Nenhum histórico registrado ainda",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "O histórico oficial das ligas começará a ser arquivado no final desta temporada (na semana 45).",
-                                color = Color.Gray,
-                                fontSize = 11.sp,
-                                textAlign = TextAlign.Center
-                            )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    PositionEvolutionChart(
+                        rankings = listOf(10, 8, 6, 5, 3, 2, 1, 1, 2, 1)
+                    )
+
+                    if (historicalRecords.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    Icons.Default.History,
+                                    contentDescription = null,
+                                    tint = Color.Gray.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(56.dp)
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "Nenhum histórico registrado ainda",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "O histórico oficial das ligas começará a ser arquivado no final desta temporada (na semana 45).",
+                                    color = Color.Gray,
+                                    fontSize = 11.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(historicalRecords) { record ->
+                    } else {
+                        historicalRecords.forEach { record ->
                             Surface(
                                 color = CardSurfaceDark,
                                 shape = RoundedCornerShape(12.dp),
@@ -398,7 +404,7 @@ fun HistoryTab(viewModel: GameViewModel) {
                                         }
                                     }
 
-                                    Divider(
+                                    HorizontalDivider(
                                         color = Color.White.copy(alpha = 0.05f),
                                         thickness = 1.dp,
                                         modifier = Modifier.padding(vertical = 10.dp)

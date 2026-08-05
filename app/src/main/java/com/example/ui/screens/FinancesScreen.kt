@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FinancialEvolutionChart
 import com.example.ui.viewmodel.*
 
 import android.net.Uri
@@ -440,6 +441,17 @@ fun FinanceTab(viewModel: GameViewModel) {
             }
         }
 
+        // Financial Evolution Visual Graph
+        FinancialEvolutionChart(
+            balanceHistory = listOf(
+                (s.bankBalance * 0.85).toLong(),
+                (s.bankBalance * 0.90).toLong(),
+                (s.bankBalance * 0.88).toLong(),
+                (s.bankBalance * 0.95).toLong(),
+                s.bankBalance
+            )
+        )
+
         // Finance card breakdown
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -493,7 +505,7 @@ fun FinanceTab(viewModel: GameViewModel) {
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Divider(color = Color.White.copy(alpha = 0.05f))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Total Gasto (Despesas) Summary Row
@@ -556,7 +568,7 @@ fun FinanceTab(viewModel: GameViewModel) {
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Divider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Estimate based on 1 home game every 2 weeks

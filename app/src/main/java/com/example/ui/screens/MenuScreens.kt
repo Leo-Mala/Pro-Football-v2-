@@ -306,7 +306,8 @@ fun MainMenuScreen(
     onNewGame: () -> Unit,
     onOpenSaves: () -> Unit,
     onConfigureLeagues: () -> Unit,
-    onOpenEditor: () -> Unit
+    onOpenEditor: () -> Unit,
+    onOpenFirebaseHub: () -> Unit = {}
 ) {
     val gameSave by viewModel.gameSave.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -487,6 +488,31 @@ fun MainMenuScreen(
             )
         }
 
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Button(
+            onClick = onOpenFirebaseHub,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .testTag("open_firebase_hub_button"),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFFF6F00),
+                contentColor = Color.White
+            ),
+            shape = RoundedCornerShape(16.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp, pressedElevation = 1.dp)
+        ) {
+            Icon(Icons.Default.Cloud, contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "CENTRAL FIREBASE CLOUD",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.5.sp
+            )
+        }
+
         Spacer(modifier = Modifier.height(30.dp))
 
         val isSyncing = viewModel.isSyncing.value
@@ -564,7 +590,7 @@ fun TeamSelectionScreen(
                 title = { Text("Escolha seu Clube", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

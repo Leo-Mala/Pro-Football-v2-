@@ -454,7 +454,7 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
                         }
                     }
 
-                    Divider(color = Color.White.copy(alpha = 0.1f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
 
                     // 2. Scoreboard / Scorers Block
                     Column(
@@ -485,7 +485,7 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
                         }
                     }
 
-                    Divider(color = Color.White.copy(alpha = 0.1f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
 
                     // 3. Público e Renda Card
                     Card(
@@ -519,7 +519,7 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
                         }
                     }
 
-                    Divider(color = Color.White.copy(alpha = 0.1f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
 
                     // 4. Statistics Block
                     Column(
@@ -549,7 +549,7 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
                         }
                     }
 
-                    Divider(color = Color.White.copy(alpha = 0.1f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
 
                     // 5. Substituições, Lesões, Cartões
                     Column(

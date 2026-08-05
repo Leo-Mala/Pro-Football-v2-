@@ -882,7 +882,7 @@ fun PurchaseNegotiationDialog(
                     Text("R$ %,d".format(balance), color = if (balance >= marketValue) AccentLime else Color.Red, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
 
-                Divider(color = Color.White.copy(alpha = 0.1f))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
 
                 // Instant Buy Section
                 Column(
@@ -917,7 +917,7 @@ fun PurchaseNegotiationDialog(
                     }
                 }
 
-                Divider(color = Color.White.copy(alpha = 0.1f))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
 
                 // Slider Offer Section
                 if (offerResult == null) {

@@ -31,6 +31,8 @@ data class LiveMatchEvent(
     val isGoal: Boolean = false,
     val isCard: Boolean = false,
     val isInjury: Boolean = false,
+    val isWoodwork: Boolean = false,
+    val isRedCard: Boolean = false,
     val homeScore: Int = 0,
     val awayScore: Int = 0
 )
@@ -113,62 +115,132 @@ class MatchViewModel @Inject constructor(
             val homeDef = homeStarters.filter { it.position == "DEF" || it.position == "GOL" }.map { it.force }.average().takeIf { !it.isNaN() } ?: 70.0
             val awayDef = awayStarters.filter { it.position == "DEF" || it.position == "GOL" }.map { it.force }.average().takeIf { !it.isNaN() } ?: 70.0
 
+            var homeReds = 0
+            var awayReds = 0
+
             for (minute in 1..90) {
                 delay(100)
 
-                if (Random.nextFloat() < 0.18f) {
+                if (Random.nextFloat() < 0.22f) {
                     val isHomeAttack = Random.nextFloat() < (homeAttack / (homeAttack + awayDef))
                     val attackingTeam = if (isHomeAttack) home else away
                     val defendingTeam = if (isHomeAttack) away else home
 
+                    val attackers = if (isHomeAttack) homeStarters else awayStarters
+                    val defenders = if (isHomeAttack) awayStarters else homeStarters
+                    val goalkeeper = defenders.firstOrNull { it.position == "GOL" }?.name ?: "Goleiro"
+
                     val roll = Random.nextInt(100)
                     when {
-                        roll < 12 -> {
+                        // 1. GOL (14%)
+                        roll < 14 -> {
                             if (isHomeAttack) hScore++ else aScore++
                             if (isHomeAttack) homeShots++ else awayShots++
-                            val scorer = (if (isHomeAttack) homeStarters else awayStarters).randomOrNull()?.name ?: "Atacante"
+                            val scorer = attackers.randomOrNull()?.name ?: "Atacante"
+                            val goalTexts = listOf(
+                                "GOOOOOOL DO ${attackingTeam.name.uppercase()}! $scorer balança as redes!",
+                                "GOOOLÇO DE PLACA! $scorer acerta o ângulo sem chances para o goleiro!",
+                                "GOOOOL! $scorer aproveita o rebote dentro da grande área e fuzila!",
+                                "GOOOOL DE CABEÇA! $scorer sobe no terceiro andar e estufa a rede!",
+                                "É GOL! $scorer solta a bomba no canto direito!"
+                            )
                             events.add(
                                 LiveMatchEvent(
                                     minute = minute,
-                                    description = "GOOOL DO ${attackingTeam.name.uppercase()}! $scorer balança a rede!",
+                                    description = goalTexts.random(),
                                     isGoal = true,
                                     homeScore = hScore,
                                     awayScore = aScore
                                 )
                             )
                         }
-                        roll < 45 -> {
+                        // 2. BOLA NA TRAVE (7%)
+                        roll < 21 -> {
                             if (isHomeAttack) homeShots++ else awayShots++
+                            val scorer = attackers.randomOrNull()?.name ?: "Atacante"
+                            val woodworkTexts = listOf(
+                                "BOLA NA TRAVE! Chute estrondoso de $scorer carimba o travessão!",
+                                "NO TRAVESSÃO! Quase o gol do ${attackingTeam.name}!",
+                                "NA TRAVE! $scorer se livra da zaga e carimba o poste direito!"
+                            )
                             events.add(
                                 LiveMatchEvent(
                                     minute = minute,
-                                    description = "Finalização perigosa do ${attackingTeam.name}! Defesa de grande classe do ${defendingTeam.name}!",
+                                    description = woodworkTexts.random(),
+                                    isWoodwork = true,
                                     homeScore = hScore,
                                     awayScore = aScore
                                 )
                             )
                         }
+                        // 3. DEFESA MILAGROSA (22%)
+                        roll < 43 -> {
+                            if (isHomeAttack) homeShots++ else awayShots++
+                            val shooter = attackers.randomOrNull()?.name ?: "Atacante"
+                            val saveTexts = listOf(
+                                "DEFESA MILAGROSA! $goalkeeper espalma no ângulo o chute de $shooter!",
+                                "PAREDÃO! Defesa espetacular de $goalkeeper à queima-roupa!",
+                                "ESPALMA O GOLEIRO! $goalkeeper voa para evitar o gol do ${attackingTeam.name}!"
+                            )
+                            events.add(
+                                LiveMatchEvent(
+                                    minute = minute,
+                                    description = saveTexts.random(),
+                                    homeScore = hScore,
+                                    awayScore = aScore
+                                )
+                            )
+                        }
+                        // 4. FALTA SIMPLES (17%)
                         roll < 60 -> {
                             if (isHomeAttack) homeFouls++ else awayFouls++
-                            val offender = (if (isHomeAttack) homeStarters else awayStarters).randomOrNull()?.name ?: "Jogador"
+                            val offender = defenders.randomOrNull()?.name ?: "Jogador"
                             events.add(
                                 LiveMatchEvent(
                                     minute = minute,
-                                    description = "Falta marcada para $offender do ${attackingTeam.name}.",
-                                    isCard = false,
+                                    description = "Falta dura cometida por $offender do ${defendingTeam.name}.",
                                     homeScore = hScore,
                                     awayScore = aScore
                                 )
                             )
                         }
-                        roll < 68 -> {
+                        // 5. CARTÃO AMARELO (10%)
+                        roll < 70 -> {
                             if (isHomeAttack) { homeYellows++; homeFouls++ } else { awayYellows++; awayFouls++ }
-                            val offender = (if (isHomeAttack) homeStarters else awayStarters).randomOrNull()?.name ?: "Jogador"
+                            val offender = defenders.randomOrNull()?.name ?: "Jogador"
                             events.add(
                                 LiveMatchEvent(
                                     minute = minute,
-                                    description = "Cartão Amarelo aplicado a $offender (${attackingTeam.name}).",
+                                    description = "Cartão Amarelo aplicado a $offender (${defendingTeam.name}).",
                                     isCard = true,
+                                    homeScore = hScore,
+                                    awayScore = aScore
+                                )
+                            )
+                        }
+                        // 6. CARTÃO VERMELHO (3%)
+                        roll < 73 -> {
+                            if (isHomeAttack) { homeReds++; homeFouls++ } else { awayReds++; awayFouls++ }
+                            val offender = defenders.randomOrNull()?.name ?: "Jogador"
+                            events.add(
+                                LiveMatchEvent(
+                                    minute = minute,
+                                    description = "CARTÃO VERMELHO! Expulsão direta de $offender do ${defendingTeam.name} após entrada violenta!",
+                                    isCard = true,
+                                    isRedCard = true,
+                                    homeScore = hScore,
+                                    awayScore = aScore
+                                )
+                            )
+                        }
+                        // 7. SENTIU/LESÃO LEVE (4%)
+                        roll < 77 -> {
+                            val injuredPlayer = (attackers + defenders).randomOrNull()?.name ?: "Atleta"
+                            events.add(
+                                LiveMatchEvent(
+                                    minute = minute,
+                                    description = "ATENDIMENTO: $injuredPlayer sente dores após dividida e recebe atendimento no campo.",
+                                    isInjury = true,
                                     homeScore = hScore,
                                     awayScore = aScore
                                 )
@@ -186,7 +258,9 @@ class MatchViewModel @Inject constructor(
                         homeFouls = homeFouls,
                         awayFouls = awayFouls,
                         homeYellowCards = homeYellows,
-                        awayYellowCards = awayYellows
+                        awayYellowCards = awayYellows,
+                        homeRedCards = homeReds,
+                        awayRedCards = awayReds
                     )
                 }
             }

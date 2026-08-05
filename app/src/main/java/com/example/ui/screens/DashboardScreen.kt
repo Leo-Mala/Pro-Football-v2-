@@ -241,7 +241,7 @@ fun CareerDashboardScreen(viewModel: GameViewModel) {
         },
         bottomBar = {
             Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
-                Divider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 1.dp)
                 ScrollableTabRow(
                     selectedTabIndex = activeTabIndex,
                     containerColor = NeonMidnightSurface,
@@ -637,7 +637,7 @@ fun DashboardNewsFeedSection(
                 } else {
                     filteredNews.forEachIndexed { index, news ->
                         if (index > 0) {
-                            Divider(
+                            HorizontalDivider(
                                 color = Color.White.copy(alpha = 0.08f),
                                 modifier = Modifier.padding(vertical = 10.dp)
                             )
@@ -1038,7 +1038,7 @@ fun DashboardTab(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // Match Details
-                    Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
