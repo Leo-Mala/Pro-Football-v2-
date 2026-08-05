@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.viewmodel.*
+
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background

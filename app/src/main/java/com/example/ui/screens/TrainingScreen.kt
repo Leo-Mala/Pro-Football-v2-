@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.viewmodel.*
+
 import com.example.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
