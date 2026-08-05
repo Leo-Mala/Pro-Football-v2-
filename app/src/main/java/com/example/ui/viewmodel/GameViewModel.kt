@@ -92,9 +92,8 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         r?.allTeamsFlow ?: flowOf(emptyList())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Evita manter Flow ativo escutando getAllPlayersFlow() (18.000+ jogadores) para impedir re-queries pesadas no Room.
-    val allPlayers: StateFlow<List<Player>> = activeRepositoryFlow.flatMapLatest {
-        flowOf(emptyList<Player>())
+    val allPlayers: StateFlow<List<Player>> = activeRepositoryFlow.flatMapLatest { r ->
+        r?.allPlayersFlow ?: flowOf(emptyList())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allFixtures: StateFlow<List<Fixture>> = activeRepositoryFlow.flatMapLatest { r ->

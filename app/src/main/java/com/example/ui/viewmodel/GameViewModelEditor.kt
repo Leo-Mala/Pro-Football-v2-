@@ -3,6 +3,8 @@ package com.example.ui.viewmodel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 fun GameViewModel.importBanData(data: String, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
@@ -37,7 +39,12 @@ fun GameViewModel.importModFile(uri: Any? = null, context: Any? = null, onSucces
 
 fun GameViewModel.ensureSaveActiveForEditor() {
     viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave()
+        if (_currentSaveId.value == null) {
+            _currentSaveId.value = "1"
+        }
+        val currentRepository = activeRepositoryFlow.filterNotNull().firstOrNull() ?: repo
+
+        val save = currentRepository.getGameSave()
         if (save == null) {
             val newSave = GameSave(
                 coachName = "Editor",
@@ -47,7 +54,44 @@ fun GameViewModel.ensureSaveActiveForEditor() {
                 playerTeamId = 1L,
                 bankBalance = 10_000_000L
             )
-            repo.saveGameSave(newSave)
+            currentRepository.saveGameSave(newSave)
+        }
+
+        var dbTeams = currentRepository.getAllTeams()
+        if (dbTeams.isEmpty()) {
+            val seededTeams = mutableListOf<Team>()
+            for (countryKey in GlobalFootballSystem.keys) {
+                val templates = DefaultData.getTeamsForCountry(countryKey)
+                for (t in templates) {
+                    val globalId = GlobalFootballSystem.getGlobalId(countryKey, t.name)
+                    seededTeams.add(
+                        Team(
+                            id = globalId,
+                            name = t.name,
+                            city = t.city,
+                            state = t.state,
+                            country = countryKey,
+                            division = t.division,
+                            rating = t.rating,
+                            stadiumName = t.stadium,
+                            logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
+                            isPlayerControlled = (globalId == 1L)
+                        )
+                    )
+                }
+            }
+            currentRepository.saveTeams(seededTeams)
+            dbTeams = seededTeams
+        }
+
+        val allDbPlayers = currentRepository.getAllPlayers()
+        if (allDbPlayers.isEmpty()) {
+            val allPlayersToSave = mutableListOf<Player>()
+            for (t in dbTeams) {
+                val roster = DefaultData.generateRosterForTeam(t.id, t.rating, t.name, t.country)
+                allPlayersToSave.addAll(roster)
+            }
+            currentRepository.savePlayers(allPlayersToSave)
         }
     }
 }
