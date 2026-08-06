@@ -1843,7 +1843,7 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         val newTeamsToSeed = mutableListOf<Team>()
         val newPlayersToSeed = mutableListOf<Player>()
         val activeCountry = _selectedCountry.value
-        
+
         for (countryKey in GlobalFootballSystem.keys) {
             val templates = DefaultData.getTeamsForCountry(countryKey)
             for (t in templates) {
@@ -1862,15 +1862,22 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
                         isPlayerControlled = false
                     )
                     newTeamsToSeed.add(team)
-                    if (countryKey == activeCountry) {
-                        val roster = DefaultData.generateRosterForTeam(globalId, t.rating, t.name, countryKey)
-                        newPlayersToSeed.addAll(roster)
-                    }
                 }
             }
         }
         if (newTeamsToSeed.isNotEmpty()) {
             repo.saveTeams(newTeamsToSeed)
+        }
+
+        // Ensure rosters exist for teams in active country
+        val allPlayers = repo.getAllPlayers()
+        val activeTeams = repo.getAllTeams().filter { it.country == activeCountry }
+        for (team in activeTeams) {
+            val hasPlayers = allPlayers.any { it.teamId == team.id }
+            if (!hasPlayers) {
+                val roster = DefaultData.generateRosterForTeam(team.id, team.rating, team.name, activeCountry)
+                newPlayersToSeed.addAll(roster)
+            }
         }
         if (newPlayersToSeed.isNotEmpty()) {
             repo.savePlayers(newPlayersToSeed)
@@ -1887,14 +1894,20 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
             }
             // Seed default teams for all countries if database is empty or missing countries
             seedAllDefaultTeams()
-            
+
             val teams = repo.getAllTeams()
             val save = repo.getGameSave()
-            val targetTeam = if (save != null) repo.getTeam(save.playerTeamId) else teams.firstOrNull()
-            if (targetTeam != null) {
-                val resolvedCountry = DefaultData.getCountryForTeam(targetTeam.name)
+            if (save != null) {
+                val targetTeam = repo.getTeam(save.playerTeamId)
+                if (targetTeam != null) {
+                    val resolvedCountry = DefaultData.getCountryForTeam(targetTeam.name)
+                    withContext(Dispatchers.Main) {
+                        _selectedCountry.value = resolvedCountry
+                    }
+                }
+            } else {
                 withContext(Dispatchers.Main) {
-                    _selectedCountry.value = resolvedCountry
+                    _selectedCountry.value = "Brasil"
                 }
             }
             // Always run robust roster repair to guarantee complete rosters for all clubs

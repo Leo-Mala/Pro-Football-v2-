@@ -4,40 +4,126 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.*
 import com.example.usecase.DatabaseIntegrityUseCase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 fun GameViewModel.startLiveMatch(fixture: Fixture) {
-    viewModelScope.launch(Dispatchers.IO) {
-        // Start live match
+    liveMatchJob?.cancel()
+    liveMatchJob = viewModelScope.launch(Dispatchers.IO) {
+        val save = repo.getGameSave() ?: return@launch
+        val home = repo.getTeam(fixture.homeTeamId) ?: GlobalFootballSystem.getVirtualTeam(fixture.homeTeamId)
+        val away = repo.getTeam(fixture.awayTeamId) ?: GlobalFootballSystem.getVirtualTeam(fixture.awayTeamId)
+
+        if (_autoLineupEnabled.value) {
+            autoLineup(save.playerTeamId).join()
+        } else {
+            autoReplaceSuspendedAndInjuredPlayers(save.playerTeamId).join()
+        }
+
+        val homePls = repo.getPlayersByTeam(home.id)
+        val awayPls = repo.getPlayersByTeam(away.id)
+        val homeStarters = getStartingXIForTeam(homePls, home.id, home.rating, home.name, home.country)
+        val awayStarters = getStartingXIForTeam(awayPls, away.id, away.rating, away.name, away.country)
+        val homeReserves = homePls.filter { it !in homeStarters && it.injuryWeeksRemaining == 0 && it.suspensionWeeksRemaining == 0 }
+        val awayReserves = awayPls.filter { it !in awayStarters && it.injuryWeeksRemaining == 0 && it.suspensionWeeksRemaining == 0 }
+
+        liveMatchFixture = fixture
+        liveMatchHomeTeam = home
+        liveMatchAwayTeam = away
+        liveMatchHomePlayers = homeStarters
+        liveMatchAwayPlayers = awayStarters
+
+        val isRivalry = (home.rivalTeamId == away.id || away.rivalTeamId == home.id || (home.state == away.state && home.city == away.city))
+
+        val matchEventsList = GameEngine.simulateMatchDetailed(
+            homeTeam = home,
+            awayTeam = away,
+            homePlayers = homeStarters,
+            awayPlayers = awayStarters,
+            homeTactics = if (home.isPlayerControlled) playerFormation.value else "4-4-2",
+            homeStyle = if (home.isPlayerControlled) playerStyle.value else "Equilibrado",
+            awayTactics = if (away.isPlayerControlled) playerFormation.value else "4-4-2",
+            awayStyle = if (away.isPlayerControlled) playerStyle.value else "Equilibrado",
+            isRivalry = isRivalry,
+            randomSeed = kotlin.random.Random.nextLong(),
+            homeReserves = homeReserves,
+            awayReserves = awayReserves
+        )
+
+        currentMatchEvents = matchEventsList
+
+        _matchMinute.value = 0
+        _matchHomeScore.value = 0
+        _matchAwayScore.value = 0
+        _matchEvents.value = emptyList()
+        _matchState.value = GameViewModel.MatchState.PLAYING
+
+        runMatchSimulationLoop()
+    }
+}
+
+suspend fun GameViewModel.runMatchSimulationLoop() {
+    var m = _matchMinute.value
+    while (m < 90 && _matchState.value == GameViewModel.MatchState.PLAYING) {
+        m++
+        _matchMinute.value = m
+        val eventsUpToM = currentMatchEvents.filter { it.minute <= m }
+        _matchEvents.value = eventsUpToM
+        _matchHomeScore.value = eventsUpToM.count { it.type == "GOAL" && it.isHomeEvent }
+        _matchAwayScore.value = eventsUpToM.count { it.type == "GOAL" && !it.isHomeEvent }
+
+        delay(getDelayForSpeed(liveMatchSpeed.value))
+    }
+
+    if (m >= 90 && _matchState.value == GameViewModel.MatchState.PLAYING) {
+        _matchState.value = GameViewModel.MatchState.FINISHED
+        val fix = liveMatchFixture
+        if (fix != null) {
+            val updatedFixture = fix.copy(
+                homeScore = _matchHomeScore.value,
+                awayScore = _matchAwayScore.value,
+                isPlayed = true
+            )
+            repo.updateFixture(updatedFixture)
+            processMatchEventsAndStats(updatedFixture, currentMatchEvents)
+        }
     }
 }
 
 fun GameViewModel.pauseLiveMatch() {
-    // Pause match
+    _matchState.value = GameViewModel.MatchState.PAUSED
+    liveMatchJob?.cancel()
 }
 
 fun GameViewModel.resumeLiveMatch() {
-    // Resume match
+    if (_matchState.value == GameViewModel.MatchState.PAUSED) {
+        _matchState.value = GameViewModel.MatchState.PLAYING
+        liveMatchJob?.cancel()
+        liveMatchJob = viewModelScope.launch(Dispatchers.IO) {
+            runMatchSimulationLoop()
+        }
+    }
 }
 
 fun GameViewModel.skipLiveMatch(fixture: Fixture? = null) {
+    liveMatchJob?.cancel()
     viewModelScope.launch(Dispatchers.IO) {
         val save = repo.getGameSave() ?: return@launch
-        val seasonFixtures = repo.getAllFixtures().filter { it.season == save.currentSeason }
-        if (seasonFixtures.isEmpty()) {
-            val teams = repo.getAllTeams()
-            if (teams.isNotEmpty()) {
-                val newFixtures = generateFixturesForSeason(save.currentSeason, teams, save.playerTeamId)
-                repo.saveFixtures(newFixtures)
-            }
-        }
-        val targetFixture = fixture ?: run {
+        val targetFixture = fixture ?: liveMatchFixture ?: run {
             val weekFixtures = repo.getFixturesForWeek(save.currentSeason, save.currentWeek)
             weekFixtures.find { !it.isPlayed && (it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId) }
         }
+
         if (targetFixture != null && !targetFixture.isPlayed) {
-            simulateSingleUserFixture(targetFixture, save)
+            val updated = simulateSingleUserFixture(targetFixture, save)
+            _matchHomeScore.value = updated.homeScore ?: 0
+            _matchAwayScore.value = updated.awayScore ?: 0
+            _matchMinute.value = 90
+            _matchState.value = GameViewModel.MatchState.FINISHED
+        } else {
+            _matchState.value = GameViewModel.MatchState.FINISHED
         }
+
         simulateCpuMatchesForCurrentWeek()
         processWeekEndEconomicAndEvolution()
     }
@@ -45,7 +131,51 @@ fun GameViewModel.skipLiveMatch(fixture: Fixture? = null) {
 
 fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: List<Any>) {
     viewModelScope.launch(Dispatchers.IO) {
-        // Process stats
+        @Suppress("UNCHECKED_CAST")
+        val detailEvents = events as? List<GameEngine.MatchEventDetail> ?: return@launch
+        val playerIds = detailEvents.mapNotNull { it.playerId }.distinct()
+        if (playerIds.isEmpty()) return@launch
+
+        val playersToUpdate = mutableListOf<Player>()
+        for (pid in playerIds) {
+            val p = repo.getPlayer(pid) ?: continue
+            var goals = p.careerGoals
+            var yellow = p.yellowCardsAccumulated
+            var isSuspended = p.suspensionWeeksRemaining
+            var injury = p.injuryWeeksRemaining
+
+            val pEvents = detailEvents.filter { it.playerId == pid || it.scorerId == pid }
+            for (ev in pEvents) {
+                when (ev.type) {
+                    "GOAL" -> if (ev.scorerId == pid) goals += 1
+                    "CARD_YELLOW" -> {
+                        yellow += 1
+                        if (yellow >= 3) {
+                            yellow = 0
+                            isSuspended = 1
+                        }
+                    }
+                    "CARD_RED" -> {
+                        isSuspended = 1
+                    }
+                    "INJURY" -> {
+                        injury = (1..4).random()
+                    }
+                }
+            }
+            playersToUpdate.add(
+                p.copy(
+                    careerGoals = goals,
+                    careerApps = p.careerApps + 1,
+                    yellowCardsAccumulated = yellow,
+                    suspensionWeeksRemaining = isSuspended,
+                    injuryWeeksRemaining = injury
+                )
+            )
+        }
+        if (playersToUpdate.isNotEmpty()) {
+            repo.updatePlayers(playersToUpdate)
+        }
     }
 }
 

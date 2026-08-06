@@ -311,16 +311,7 @@ fun GameApp(
                                 onOpenEditor = {
                                     viewModel.ensureSaveActiveForEditor()
                                     menuScreenState = "EDITOR"
-                                },
-                                onOpenFirebaseHub = {
-                                    menuScreenState = "FIREBASE_CLOUD"
                                 }
-                            )
-                        }
-                        "FIREBASE_CLOUD" -> {
-                            FirebaseCloudHubScreen(
-                                gameViewModel = viewModel,
-                                onBack = { menuScreenState = "MAIN_MENU" }
                             )
                         }
                         "SAVES" -> {

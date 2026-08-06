@@ -28,7 +28,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.rememberAsyncImagePainter
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.example.data.Player
 import com.example.ui.theme.*
 import java.text.NumberFormat
@@ -200,8 +203,17 @@ fun RetroPlayerCard(
                         contentAlignment = Alignment.Center
                     ) {
                         if (!player.imageUrl.isNullOrBlank()) {
+                            val context = LocalContext.current
+                            val imageRequest = remember(player.imageUrl) {
+                                ImageRequest.Builder(context)
+                                    .data(player.imageUrl)
+                                    .crossfade(true)
+                                    .diskCachePolicy(CachePolicy.ENABLED)
+                                    .memoryCachePolicy(CachePolicy.ENABLED)
+                                    .build()
+                            }
                             Image(
-                                painter = rememberAsyncImagePainter(player.imageUrl),
+                                painter = rememberAsyncImagePainter(imageRequest),
                                 contentDescription = player.name,
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop

@@ -105,10 +105,27 @@ fun GameViewModel.ensureRosterForTeam(teamId: Long) {
 
 fun GameViewModel.saveTeamFromEditor(team: Team) {
     viewModelScope.launch(Dispatchers.IO) {
-        if (team.id == 0L) {
-            repo.saveTeams(listOf(team))
+        val finalTeamId = if (team.id == 0L) System.currentTimeMillis() else team.id
+        val teamToSave = team.copy(id = finalTeamId)
+        repo.saveTeams(listOf(teamToSave))
+
+        val existingPlayers = repo.getPlayersByTeam(finalTeamId)
+        if (existingPlayers.isEmpty()) {
+            val roster = DefaultData.generateRosterForTeam(finalTeamId, teamToSave.rating, teamToSave.name, teamToSave.country)
+            repo.savePlayers(roster)
         } else {
-            repo.updateTeam(team)
+            val currentAvg = existingPlayers.map { it.force }.average().toInt()
+            val delta = teamToSave.rating - currentAvg
+            if (delta != 0) {
+                val updatedPlayers = existingPlayers.map { p ->
+                    val newForce = (p.force + delta).coerceIn(30, 99)
+                    p.copy(
+                        force = newForce,
+                        potential = maxOf(p.potential, newForce + 3).coerceIn(35, 99)
+                    )
+                }
+                repo.savePlayers(updatedPlayers)
+            }
         }
     }
 }
@@ -125,6 +142,14 @@ fun GameViewModel.savePlayerFromEditor(player: Player) {
             repo.savePlayers(listOf(player))
         } else {
             repo.updatePlayer(player)
+        }
+        if (player.teamId != 0L) {
+            val roster = repo.getPlayersByTeam(player.teamId)
+            val calculated = GameEngine.calculateTeamRating(roster)
+            val team = repo.getTeam(player.teamId)
+            if (team != null && team.rating != calculated) {
+                repo.saveTeams(listOf(team.copy(rating = calculated)))
+            }
         }
     }
 }

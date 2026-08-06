@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 val MIGRATION_14_15 = object : Migration(14, 15) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE game_saves ADD COLUMN globalScoutRevealWeeksRemaining INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE game_save ADD COLUMN globalScoutRevealWeeksRemaining INTEGER NOT NULL DEFAULT 0")
         db.execSQL("CREATE TABLE IF NOT EXISTS `transaction_records` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `week` INTEGER NOT NULL, `season` INTEGER NOT NULL, `type` TEXT NOT NULL, `description` TEXT NOT NULL, `amount` INTEGER NOT NULL, `isIncome` INTEGER NOT NULL)")
     }
 }

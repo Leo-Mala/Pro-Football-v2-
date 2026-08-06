@@ -306,8 +306,7 @@ fun MainMenuScreen(
     onNewGame: () -> Unit,
     onOpenSaves: () -> Unit,
     onConfigureLeagues: () -> Unit,
-    onOpenEditor: () -> Unit,
-    onOpenFirebaseHub: () -> Unit = {}
+    onOpenEditor: () -> Unit
 ) {
     val gameSave by viewModel.gameSave.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -488,30 +487,7 @@ fun MainMenuScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
 
-        Button(
-            onClick = onOpenFirebaseHub,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .testTag("open_firebase_hub_button"),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFF6F00),
-                contentColor = Color.White
-            ),
-            shape = RoundedCornerShape(16.dp),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp, pressedElevation = 1.dp)
-        ) {
-            Icon(Icons.Default.Cloud, contentDescription = null, modifier = Modifier.size(24.dp))
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "CENTRAL FIREBASE CLOUD",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
-            )
-        }
 
         Spacer(modifier = Modifier.height(30.dp))
 
@@ -833,90 +809,147 @@ fun TeamSelectionScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Teams list
-            val filteredTeams = teams.filter {
-                it.country.equals(selectedCountry, ignoreCase = true) && it.division == activeTab
+            // Teams list with fallback resolution
+            val filteredTeams = remember(teams, selectedCountry, activeTab) {
+                val dbMatches = teams.filter {
+                    it.country.equals(selectedCountry, ignoreCase = true) && it.division == activeTab
+                }
+                if (dbMatches.isNotEmpty()) {
+                    dbMatches
+                } else {
+                    val templates = DefaultData.getTeamsForCountry(selectedCountry).filter { it.division == activeTab }
+                    templates.map { t ->
+                        val globalId = GlobalFootballSystem.getGlobalId(selectedCountry, t.name)
+                        Team(
+                            id = globalId,
+                            name = t.name,
+                            city = t.city,
+                            state = t.state,
+                            country = selectedCountry,
+                            division = t.division,
+                            rating = t.rating,
+                            stadiumName = t.stadium,
+                            logoUrl = DefaultData.getLogoForTeam(t.name, selectedCountry),
+                            isPlayerControlled = false
+                        )
+                    }
+                }
             }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(filteredTeams) { team ->
-                    val isSelected = selectedTeamId == team.id
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.selectTeamForNewGame(team.id) }
-                            .border(
-                                width = if (isSelected) 2.dp else 0.dp,
-                                color = if (isSelected) AccentLime else Color.Transparent,
-                                shape = RoundedCornerShape(12.dp)
-                            ),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) TurfDeepGreen else CardSurfaceDark
-                        ),
-                        shape = RoundedCornerShape(12.dp)
+            if (filteredTeams.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(16.dp)
                     ) {
-                        Row(
+                        Icon(
+                            Icons.Default.SportsSoccer,
+                            contentDescription = null,
+                            tint = Color.Gray,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "Nenhum clube encontrado nesta divisão.",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Button(
+                            onClick = { viewModel.selectCountry(selectedCountry) },
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentLime)
+                        ) {
+                            Text("Recarregar Clubes", color = TurfDeepGreen, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(filteredTeams) { team ->
+                        val isSelected = selectedTeamId == team.id
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .clickable { viewModel.selectTeamForNewGame(team.id) }
+                                .border(
+                                    width = if (isSelected) 2.dp else 0.dp,
+                                    color = if (isSelected) AccentLime else Color.Transparent,
+                                    shape = RoundedCornerShape(12.dp)
+                                ),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isSelected) TurfDeepGreen else CardSurfaceDark
+                            ),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            // Emblem placeholder or Url image
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f), CircleShape),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (team.logoUrl != null) {
-                                    val resolvedLogo = remember(team.logoUrl) { resolveLogoUrl(team.logoUrl) }
-                                    Image(
-                                        painter = rememberAsyncImagePainter(resolvedLogo),
-                                        contentDescription = team.name,
-                                        modifier = Modifier.size(36.dp)
+                                // Emblem placeholder or Url image
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (team.logoUrl != null) {
+                                        val resolvedLogo = remember(team.logoUrl) { resolveLogoUrl(team.logoUrl) }
+                                        Image(
+                                            painter = rememberAsyncImagePainter(resolvedLogo),
+                                            contentDescription = team.name,
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    } else {
+                                        Icon(
+                                            Icons.Default.SportsSoccer,
+                                            contentDescription = null,
+                                            tint = AccentLime,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(16.dp))
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = team.name,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
                                     )
-                                } else {
-                                    Icon(
-                                        Icons.Default.SportsSoccer,
-                                        contentDescription = null,
-                                        tint = AccentLime,
-                                        modifier = Modifier.size(24.dp)
+                                    Text(
+                                        text = "${team.city} - ${team.state}",
+                                        color = Color.Gray,
+                                        fontSize = 12.sp
                                     )
                                 }
-                            }
 
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = team.name,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
-                                Text(
-                                    text = "${team.city} - ${team.state}",
-                                    color = Color.Gray,
-                                    fontSize = 12.sp
-                                )
-                            }
-
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = "FORÇA",
-                                    color = Color.Gray,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "${team.rating}",
-                                    color = AccentGold,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Black
-                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = "FORÇA",
+                                        color = Color.Gray,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "${team.rating}",
+                                        color = AccentGold,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
                             }
                         }
                     }
