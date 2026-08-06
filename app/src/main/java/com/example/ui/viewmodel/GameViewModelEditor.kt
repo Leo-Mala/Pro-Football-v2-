@@ -44,19 +44,6 @@ fun GameViewModel.ensureSaveActiveForEditor() {
         }
         val currentRepository = activeRepositoryFlow.filterNotNull().firstOrNull() ?: repo
 
-        val save = currentRepository.getGameSave()
-        if (save == null) {
-            val newSave = GameSave(
-                coachName = "Editor",
-                coachReputation = 50,
-                currentWeek = 1,
-                currentSeason = 2026,
-                playerTeamId = 1L,
-                bankBalance = 10_000_000L
-            )
-            currentRepository.saveGameSave(newSave)
-        }
-
         var dbTeams = currentRepository.getAllTeams()
         if (dbTeams.isEmpty()) {
             val seededTeams = mutableListOf<Team>()
