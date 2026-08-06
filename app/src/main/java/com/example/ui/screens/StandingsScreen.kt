@@ -192,7 +192,7 @@ fun StandingsTab(viewModel: GameViewModel) {
 
             val groupCode = selectedLeague + "_GP_" + selectedGroupLetter
             val groupFixtures = allFixtures.filter { it.competitionType == groupCode }
-            val groupTeamIds = groupFixtures.flatMap { listOf(it.homeTeamId, it.awayTeamId) }.distinct()
+            val groupTeamIds = groupFixtures.flatMap { listOf(it.homeTeamId, it.awayTeamId) }.distinct().filter { it != -1L && it != 0L }
             val groupTeams = groupTeamIds.map { id ->
                 allTeams.find { it.id == id } ?: GlobalFootballSystem.getVirtualTeam(id)
             }
@@ -591,6 +591,7 @@ fun StandingsTab(viewModel: GameViewModel) {
         } else {
             // Standard standings rendering
             val leagueTeams = allTeams.filter {
+                if (it.id <= 0L) return@filter false
                 if (selectedLeague == "SERIE_C_PH2_A" || selectedLeague == "SERIE_C_PH2_B") {
                     val teamIds = allFixtures.filter { it.competitionType == selectedLeague }.flatMap { listOf(it.homeTeamId, it.awayTeamId) }.distinct()
                     teamIds.contains(it.id)

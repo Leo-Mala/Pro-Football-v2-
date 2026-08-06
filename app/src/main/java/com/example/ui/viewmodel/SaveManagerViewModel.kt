@@ -121,7 +121,7 @@ class SaveManagerViewModel @Inject constructor(
                 bankBalance = 5_000_000L
             )
 
-            repo.runInTransaction {
+            repo.withTransaction {
                 // Clear old data in slot
                 repo.deleteSave()
                 repo.deleteTeams()

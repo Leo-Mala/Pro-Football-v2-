@@ -202,7 +202,7 @@ suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
 
 suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
     val nextSeason = save.currentSeason + 1
-    repo.runInTransaction {
+    repo.withTransaction {
         val allTeams = repo.getAllTeams()
         val allPlayers = repo.getAllPlayers()
 

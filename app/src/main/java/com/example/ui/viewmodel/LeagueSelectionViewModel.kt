@@ -34,13 +34,15 @@ class LeagueSelectionViewModel @Inject constructor(
     fun loadLeagues() {
         viewModelScope.launch {
             _isLoading.value = true
-            val result = repository.fetchAllLeagues()
-            
-            _allLeagues.value = result.getOrDefault(emptyList())
-            
-            // Load previously saved selections
-            _selectedLeagues.value = repository.getSelectedLeagues()
-            _isLoading.value = false
+            try {
+                val result = repository.fetchAllLeagues()
+                _allLeagues.value = result.getOrDefault(emptyList())
+                // Load previously saved selections
+                _selectedLeagues.value = repository.getSelectedLeagues()
+            } catch (_: Exception) {
+            } finally {
+                _isLoading.value = false
+            }
         }
     }
 

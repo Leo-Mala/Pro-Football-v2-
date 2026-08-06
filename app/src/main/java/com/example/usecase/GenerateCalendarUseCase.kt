@@ -37,7 +37,7 @@ class GenerateCalendarUseCase(private val repository: GameRepository) {
                 val home = teamList[i]
                 val away = teamList[n - 1 - i]
 
-                if (home != -1L && away != -1L) {
+                if (home != -1L && away != -1L && home != 0L && away != 0L) {
                     val (h, a) = if (round % 2 == 0) Pair(home, away) else Pair(away, home)
                     fixtures.add(
                         Fixture(

@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 
 class GameRepository(private val db: AppDatabase) {
+    suspend fun <R> withTransaction(block: suspend () -> R): R = db.withTransaction(block)
     suspend fun <R> runInTransaction(block: suspend () -> R): R = db.withTransaction(block)
     val gameSaveFlow: Flow<GameSave?> = db.gameSaveDao().getGameSaveFlow()
     val allTeamsFlow: Flow<List<Team>> = db.teamDao().getAllTeamsFlow()
@@ -93,6 +94,11 @@ class GameRepository(private val db: AppDatabase) {
     }
     suspend fun deleteFixtures() = db.fixtureDao().deleteFixtures()
     suspend fun deleteFixturesByIds(ids: List<Long>) = db.fixtureDao().deleteFixturesByIds(ids)
+    /**
+     * Purges old match fixtures and transaction history to preserve DB size and performance.
+     * Note: HistoricoEvolucao, HistoricalRecord, and ClubLegend tables are intentionally
+     * preserved to keep historical titles, trophies, and career records intact.
+     */
     suspend fun purgeOldData(currentSeason: Int) = db.withTransaction {
         db.fixtureDao().deleteOldSeasonFixtures(currentSeason)
         db.transactionRecordDao().deleteOldTransactions(currentSeason)
