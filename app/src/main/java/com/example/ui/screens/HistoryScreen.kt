@@ -130,7 +130,6 @@ fun HistoryTab(viewModel: GameViewModel) {
                 val titleCont1 = DefaultData.getCompetitionName("CONTINENTAL_T1", selectedCountry)
                 val titleCont2 = DefaultData.getCompetitionName("CONTINENTAL_T2", selectedCountry)
                 val titleCopa = DefaultData.getCompetitionName("COPA", selectedCountry)
-                val titleEstadual = DefaultData.getCompetitionName("ESTADUAL", selectedCountry)
                 val titleMundial = DefaultData.getCompetitionName("WORLD_CUP", selectedCountry)
                 val titleSerieA = DefaultData.getCompetitionName("SERIE_A", selectedCountry)
                 val titleSerieB = DefaultData.getCompetitionName("SERIE_B", selectedCountry)
@@ -140,14 +139,13 @@ fun HistoryTab(viewModel: GameViewModel) {
                 val cont1Titles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleCont1 || it.competitionName.contains("Libertadores") || it.competitionName.contains("Champions") || it.competitionName.contains("CONCACAF") || it.competitionName.contains("CAF") || it.competitionName.contains("AFC")) }
                 val cont2Titles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleCont2 || it.competitionName.contains("Sudamericana") || it.competitionName.contains("Europa") || it.competitionName.contains("Conference")) }
                 val copaTitles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleCopa || it.competitionName.contains("Copa") || it.competitionName.contains("Cup") || it.competitionName.contains("Taça")) }
-                val estadualTitles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleEstadual || it.competitionName.contains("Estadual") || it.competitionName.contains("Carabao") || it.competitionName.contains("Local")) }
                 val mundialTitles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleMundial || it.competitionName.contains("Mundial") || it.competitionName.contains("World")) }
                 val serieATitles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleSerieA || it.competitionName.contains("Série A") || it.competitionName.contains("1ª") || it.competitionName.contains("Premier") || it.competitionName.contains("La Liga") || it.competitionName.contains("Liga")) }
                 val serieBTitles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleSerieB || it.competitionName.contains("Série B") || it.competitionName.contains("2ª") || it.competitionName.contains("Championship")) }
                 val serieCTitles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleSerieC || it.competitionName.contains("Série C") || it.competitionName.contains("3ª") || it.competitionName.contains("League One")) }
                 val serieDTitles = historicalRecords.count { it.championTeamName == teamName && (it.competitionName == titleSerieD || it.competitionName.contains("Série D") || it.competitionName.contains("4ª") || it.competitionName.contains("League Two")) }
 
-                val totalTitles = cont1Titles + cont2Titles + copaTitles + estadualTitles + mundialTitles + serieATitles + serieBTitles + serieCTitles + serieDTitles
+                val totalTitles = cont1Titles + cont2Titles + copaTitles + mundialTitles + serieATitles + serieBTitles + serieCTitles + serieDTitles
 
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -214,7 +212,6 @@ fun HistoryTab(viewModel: GameViewModel) {
                         Triple(titleCont1, "A Glória Eterna! O torneio continental mais prestigiado.", cont1Titles),
                         Triple(titleCont2, "A grande conquista continental secundária.", cont2Titles),
                         Triple(titleCopa, "O torneio nacional eliminatório e mais democrático do país.", copaTitles),
-                        Triple(titleEstadual, "O torneio regional/secundário de orgulho local.", estadualTitles),
                         Triple(titleMundial, "O topo absoluto do futebol mundial.", mundialTitles),
                         Triple(titleSerieA, "O ápice do futebol nacional. O campeonato de maior prestígio da divisão principal.", serieATitles),
                         Triple(titleSerieB, "A competitiva divisão de acesso para a elite.", serieBTitles),

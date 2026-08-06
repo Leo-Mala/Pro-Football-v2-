@@ -284,9 +284,7 @@ fun GameApp(
                     TeamAndPlayerEditorScreen(
                         viewModel = viewModel,
                         onBack = {
-                            if (viewModel.gameSave.value == null) {
-                                viewModel.exitToSavesMenu()
-                            }
+                            viewModel.exitToSavesMenu()
                             menuScreenState = "MAIN_MENU"
                         }
                     )

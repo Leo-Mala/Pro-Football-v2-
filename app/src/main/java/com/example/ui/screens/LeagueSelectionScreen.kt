@@ -286,9 +286,6 @@ fun LeagueSelectionScreen(
                         if (selected.isEmpty()) {
                             Toast.makeText(context, "Por favor, selecione ao menos uma liga!", Toast.LENGTH_SHORT).show()
                         } else {
-                            if (gameViewModel.currentSaveId.value == null) {
-                                gameViewModel.selectSaveSlot("1")
-                            }
                             gameViewModel.syncMultipleLeagues(selected) { success ->
                                 if (success) {
                                     Toast.makeText(context, "Sincronização de ligas concluída!", Toast.LENGTH_LONG).show()

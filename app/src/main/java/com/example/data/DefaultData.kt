@@ -1431,6 +1431,8 @@ object DefaultData {
             mappedType = "CONTINENTAL_T1"
         } else if (mappedType.startsWith("CONTINENTAL_T2_GP_")) {
             mappedType = "CONTINENTAL_T2"
+        } else if (mappedType.startsWith("WORLD_CUP_GP_")) {
+            mappedType = "WORLD_CUP"
         }
         return when (country) {
             "Inglaterra" -> when (mappedType) {

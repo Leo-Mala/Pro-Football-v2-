@@ -67,7 +67,7 @@ class SimulateWeekUseCase(private val repository: GameRepository) {
 
             var homePen: Int? = null
             var awayPen: Int? = null
-            if (homeScore == awayScore && (fixture.competitionType == "CUP" || fixture.competitionType == "CONTINENTAL_T1" || fixture.competitionType == "CONTINENTAL_T2")) {
+            if (homeScore == awayScore && (fixture.competitionType == "CUP" || fixture.competitionType == "CONTINENTAL_T1" || fixture.competitionType == "CONTINENTAL_T2" || fixture.competitionType == "WORLD_CUP")) {
                 val hP = Random.nextInt(3, 6)
                 var aP = Random.nextInt(3, 6)
                 if (hP == aP) aP += 1

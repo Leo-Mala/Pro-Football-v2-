@@ -84,9 +84,6 @@ fun StandingsTab(viewModel: GameViewModel) {
         val hierarchy = remember(selectedCountry) { LeagueHierarchyLoader.getHierarchyForCountry(selectedCountry) }
         val labels = remember(hierarchy, selectedCountry) {
             val list = mutableListOf<Pair<String, String>>()
-            if (selectedCountry != "Brasil") {
-                list.add(Pair("ESTADUAL", hierarchy.cupName))
-            }
             list.addAll(listOf(
                 Pair("SERIE_A", hierarchy.divisions.find { it.code == "SERIE_A" }?.name ?: "Série A"),
                 Pair("SERIE_B", hierarchy.divisions.find { it.code == "SERIE_B" }?.name ?: "Série B"),
@@ -137,7 +134,7 @@ fun StandingsTab(viewModel: GameViewModel) {
             }
         }
 
-        val isContinentalWithGroups = selectedLeague in listOf("CONTINENTAL_T1", "CONTINENTAL_T2")
+        val isContinentalWithGroups = selectedLeague in listOf("CONTINENTAL_T1", "CONTINENTAL_T2", "WORLD_CUP")
 
         if (isContinentalWithGroups) {
             Row(
@@ -169,7 +166,7 @@ fun StandingsTab(viewModel: GameViewModel) {
         val isKnockout = if (isContinentalWithGroups) {
             selectedSubTab == "eliminatoria"
         } else {
-            selectedLeague in listOf("COPA", "CONTINENTAL_T3", "WORLD_CUP")
+            selectedLeague in listOf("COPA", "CONTINENTAL_T3")
         }
 
         if (isContinentalWithGroups && selectedSubTab == "grupos") {
@@ -446,22 +443,13 @@ fun StandingsTab(viewModel: GameViewModel) {
                                     else -> "Copa do Brasil (Semana $weekNum)"
                                 }
                             }
-                            selectedLeague == "ESTADUAL" -> {
-                                when (weekNum) {
-                                    2 -> "1ª Fase"
-                                    5 -> "Oitavas de Final"
-                                    8 -> "Quartas de Final"
-                                    11 -> "Semifinais"
-                                    14 -> "🏆 GRANDE FINAL"
-                                    else -> "Fase Eliminatória (Semana $weekNum)"
-                                }
-                            }
                             selectedLeague == "WORLD" || selectedLeague == "WORLD_CUP" -> {
                                 when (weekNum) {
-                                    36 -> "Quartas de Final"
-                                    37 -> "Semifinais"
-                                    38 -> "🏆 GRANDE FINAL DO MUNDIAL"
-                                    else -> "Mundial de Clubes"
+                                    37 -> "Oitavas de Final"
+                                    38 -> "Quartas de Final"
+                                    39 -> "Semifinais"
+                                    40 -> "🏆 GRANDE FINAL DO SUPER MUNDIAL DE CLUBES 🌍"
+                                    else -> "Super Mundial de Clubes (Semana $weekNum)"
                                 }
                             }
                             selectedLeague.startsWith("SERIE_D_") -> {
@@ -569,7 +557,7 @@ fun StandingsTab(viewModel: GameViewModel) {
                                     }
 
                                     // Champion banner if final played
-                                    val isFinal = weekNum == 36 || (selectedLeague == "COPA" && weekNum == 35) || (selectedLeague == "ESTADUAL" && weekNum == 14) || (selectedLeague == "WORLD" && weekNum == 38)
+                                    val isFinal = weekNum == 36 || (selectedLeague == "COPA" && weekNum == 35) || (selectedLeague == "WORLD" && weekNum == 38)
                                     if (f.isPlayed && isFinal && f.homeScore != null && f.awayScore != null) {
                                         val winnerId = when {
                                             f.homeScore > f.awayScore -> f.homeTeamId
@@ -606,8 +594,6 @@ fun StandingsTab(viewModel: GameViewModel) {
                 if (selectedLeague == "SERIE_C_PH2_A" || selectedLeague == "SERIE_C_PH2_B") {
                     val teamIds = allFixtures.filter { it.competitionType == selectedLeague }.flatMap { listOf(it.homeTeamId, it.awayTeamId) }.distinct()
                     teamIds.contains(it.id)
-                } else if (selectedLeague == "ESTADUAL") {
-                    it.country == selectedCountry && (it.state == "MG" || it.division == 1)
                 } else {
                     it.country == selectedCountry && it.division == when (selectedLeague) {
                         "SERIE_A" -> 1
