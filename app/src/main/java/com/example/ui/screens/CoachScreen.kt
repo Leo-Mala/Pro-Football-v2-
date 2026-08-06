@@ -54,7 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.example.data.PlayerDataParser
 import com.example.data.ParsedJsonResult
-import com.aistudio.brasfutretro.R
+import com.example.R
 import com.example.data.*
 import com.example.ui.viewmodel.GameViewModel
 import com.example.ui.viewmodel.MatchViewModel
