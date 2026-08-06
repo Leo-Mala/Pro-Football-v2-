@@ -121,6 +121,9 @@ interface FixtureDao {
     @Query("DELETE FROM fixtures")
     suspend fun deleteFixtures()
 
+    @Query("DELETE FROM fixtures WHERE season < :currentSeason")
+    suspend fun deleteOldSeasonFixtures(currentSeason: Int)
+
     @Query("DELETE FROM fixtures WHERE id IN (:ids)")
     suspend fun deleteFixturesByIds(ids: List<Long>)
 }
@@ -177,6 +180,9 @@ interface TransactionRecordDao {
 
     @Query("DELETE FROM transaction_history")
     suspend fun deleteTransactions()
+
+    @Query("DELETE FROM transaction_history WHERE season < :currentSeason - 1")
+    suspend fun deleteOldTransactions(currentSeason: Int)
 }
 
 @Dao
@@ -198,6 +204,9 @@ interface TransferOrderDao {
 
     @Query("DELETE FROM transfer_orders")
     suspend fun deleteOrders()
+
+    @Query("DELETE FROM transfer_orders WHERE season < :currentSeason - 1")
+    suspend fun deleteOldOrders(currentSeason: Int)
 }
 
 @Dao

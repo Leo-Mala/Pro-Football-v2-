@@ -15,6 +15,7 @@ data class DashboardUiState(
     val opponentTeam: Team? = null,
     val squadPlayers: List<Player> = emptyList(),
     val isSimulating: Boolean = false,
+    val isLoading: Boolean = false,
     val simulationWeek: Int = 1,
     val simulationCompName: String = "",
     val simulationMatchInfo: String = ""

@@ -93,6 +93,11 @@ class GameRepository(private val db: AppDatabase) {
     }
     suspend fun deleteFixtures() = db.fixtureDao().deleteFixtures()
     suspend fun deleteFixturesByIds(ids: List<Long>) = db.fixtureDao().deleteFixturesByIds(ids)
+    suspend fun purgeOldData(currentSeason: Int) = db.withTransaction {
+        db.fixtureDao().deleteOldSeasonFixtures(currentSeason)
+        db.transactionRecordDao().deleteOldTransactions(currentSeason)
+        db.transferOrderDao().deleteOldOrders(currentSeason)
+    }
 
     suspend fun saveLegend(legend: ClubLegend) = db.clubLegendDao().insertLegend(legend)
     suspend fun updateLegend(legend: ClubLegend) = db.clubLegendDao().updateLegend(legend)

@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -330,6 +332,7 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
     internal var currentMatchEvents: List<GameEngine.MatchEventDetail> = emptyList()
     internal var liveMatchJob: kotlinx.coroutines.Job? = null
     internal var hasSelfHealedThisSave = false
+    private val simulationMutex = Mutex()
     val isStartingNewGame = MutableStateFlow(false)
 
     val liveHomeFormation = MutableStateFlow("4-4-2")
@@ -967,7 +970,8 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         _isSimulatingSeason,
         _simulationCurrentWeek,
         _simulationCompetitionName,
-        _simulationMatchInfo
+        _simulationMatchInfo,
+        isStartingNewGame
     ) { args ->
         val save = args[0] as? GameSave
         val team = args[1] as? Team
@@ -978,6 +982,7 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         val simWeek = (args[5] as? Int) ?: 1
         val simComp = (args[6] as? String) ?: ""
         val simMatch = (args[7] as? String) ?: ""
+        val isStartingNew = (args[8] as? Boolean) ?: false
 
         DashboardUiState(
             save = save,
@@ -985,6 +990,7 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
             nextFixture = nextFix,
             squadPlayers = roster,
             isSimulating = isSim,
+            isLoading = isSim || isStartingNew,
             simulationWeek = simWeek,
             simulationCompName = simComp,
             simulationMatchInfo = simMatch
@@ -1241,8 +1247,8 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         }
     }
 
-    suspend fun simulateOneWeek() {
-        val save = repo.getGameSave() ?: return
+    suspend fun simulateOneWeek() = simulationMutex.withLock {
+        val save = repo.getGameSave() ?: return@withLock
         cleanupDuplicateUnplayedFixtures(save.currentSeason)
         var weekFixtures = repo.getFixturesForWeek(save.currentSeason, save.currentWeek)
         var userFixture = weekFixtures.find { !it.isPlayed && (it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId) }
@@ -1266,80 +1272,82 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         gameSave.value?.let { _simulationCurrentWeek.value = it.currentWeek }
         
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val initialSave = repo.getGameSave()
-                if (initialSave != null) {
-                    cleanupDuplicateUnplayedFixtures(initialSave.currentSeason)
-                }
-                while (_isSimulatingSeason.value) {
-                    val save = repo.getGameSave()
-                    if (save == null) {
-                        _isSimulatingSeason.value = false
-                        break
+            simulationMutex.withLock {
+                try {
+                    val initialSave = repo.getGameSave()
+                    if (initialSave != null) {
+                        cleanupDuplicateUnplayedFixtures(initialSave.currentSeason)
                     }
-                    
-                    // Auto-generate season fixtures if missing
-                    val seasonFixtures = repo.getAllFixtures().filter { it.season == save.currentSeason }
-                    if (seasonFixtures.isEmpty()) {
-                        val allTeams = repo.getAllTeams()
-                        if (allTeams.isNotEmpty()) {
-                            val newFixtures = generateFixturesForSeason(save.currentSeason, allTeams, save.playerTeamId)
-                            repo.saveFixtures(newFixtures)
+                    while (_isSimulatingSeason.value) {
+                        val save = repo.getGameSave()
+                        if (save == null) {
+                            _isSimulatingSeason.value = false
+                            break
                         }
-                    }
-                    
-                    val currentWeekNum = save.currentWeek
-                    _simulationCurrentWeek.value = currentWeekNum
-                    
-                    val weekFixtures = repo.getFixturesForWeek(save.currentSeason, currentWeekNum)
-                    val userUnplayedFixtures = weekFixtures.filter { !it.isPlayed && (it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId) }
-                    
-                    if (userUnplayedFixtures.isNotEmpty()) {
-                        for (uf in userUnplayedFixtures) {
-                            if (!_isSimulatingSeason.value) break
-                            
-                            val compName = DefaultData.getCompetitionName(uf.competitionType, _selectedCountry.value)
-                            _simulationCompetitionName.value = compName
-                            
-                            val updatedFixture = simulateSingleUserFixture(uf, save)
-                            
-                            val homeTeam = repo.getTeam(updatedFixture.homeTeamId) ?: GlobalFootballSystem.getVirtualTeam(updatedFixture.homeTeamId)
-                            val awayTeam = repo.getTeam(updatedFixture.awayTeamId) ?: GlobalFootballSystem.getVirtualTeam(updatedFixture.awayTeamId)
-                            val resText = "${homeTeam.name} ${updatedFixture.homeScore} - ${updatedFixture.awayScore} ${awayTeam.name}"
-                            
-                            _simulationMatchInfo.value = resText
-                            val logItem = "Temp. ${save.currentSeason} | Sem. $currentWeekNum | $compName: $resText"
+                        
+                        // Auto-generate season fixtures if missing
+                        val seasonFixtures = repo.getAllFixtures().filter { it.season == save.currentSeason }
+                        if (seasonFixtures.isEmpty()) {
+                            val allTeams = repo.getAllTeams()
+                            if (allTeams.isNotEmpty()) {
+                                val newFixtures = generateFixturesForSeason(save.currentSeason, allTeams, save.playerTeamId)
+                                repo.saveFixtures(newFixtures)
+                            }
+                        }
+                        
+                        val currentWeekNum = save.currentWeek
+                        _simulationCurrentWeek.value = currentWeekNum
+                        
+                        val weekFixtures = repo.getFixturesForWeek(save.currentSeason, currentWeekNum)
+                        val userUnplayedFixtures = weekFixtures.filter { !it.isPlayed && (it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId) }
+                        
+                        if (userUnplayedFixtures.isNotEmpty()) {
+                            for (uf in userUnplayedFixtures) {
+                                if (!_isSimulatingSeason.value) break
+                                
+                                val compName = DefaultData.getCompetitionName(uf.competitionType, _selectedCountry.value)
+                                _simulationCompetitionName.value = compName
+                                
+                                val updatedFixture = simulateSingleUserFixture(uf, save)
+                                
+                                val homeTeam = repo.getTeam(updatedFixture.homeTeamId) ?: GlobalFootballSystem.getVirtualTeam(updatedFixture.homeTeamId)
+                                val awayTeam = repo.getTeam(updatedFixture.awayTeamId) ?: GlobalFootballSystem.getVirtualTeam(updatedFixture.awayTeamId)
+                                val resText = "${homeTeam.name} ${updatedFixture.homeScore} - ${updatedFixture.awayScore} ${awayTeam.name}"
+                                
+                                _simulationMatchInfo.value = resText
+                                val logItem = "Temp. ${save.currentSeason} | Sem. $currentWeekNum | $compName: $resText"
+                                _simulationLogs.value = (listOf(logItem) + _simulationLogs.value).take(25)
+                                
+                                delay(1200)
+                            }
+                        } else {
+                            _simulationCompetitionName.value = "Sem Jogo / Descanso"
+                            _simulationMatchInfo.value = "Seu clube esteve de folga."
+                            val logItem = "Temp. ${save.currentSeason} | Sem. $currentWeekNum | Descanso"
                             _simulationLogs.value = (listOf(logItem) + _simulationLogs.value).take(25)
-                            
-                            delay(1200)
+                            delay(600)
                         }
-                    } else {
-                        _simulationCompetitionName.value = "Sem Jogo / Descanso"
-                        _simulationMatchInfo.value = "Seu clube esteve de folga."
-                        val logItem = "Temp. ${save.currentSeason} | Sem. $currentWeekNum | Descanso"
-                        _simulationLogs.value = (listOf(logItem) + _simulationLogs.value).take(25)
-                        delay(600)
+                        
+                        if (!_isSimulatingSeason.value) break
+                        
+                        simulateCpuMatchesForCurrentWeek()
+                        processWeekEndEconomicAndEvolution()
+                        
+                        val updatedSave = repo.getGameSave() ?: break
+                        if (updatedSave.currentWeek == 1 && currentWeekNum >= 38) {
+                            val nextLog = "🏆 Temporada ${save.currentSeason} finalizada com sucesso! Iniciando Temporada ${updatedSave.currentSeason}..."
+                            _simulationLogs.value = (listOf(nextLog) + _simulationLogs.value).take(25)
+                            delay(1500)
+                        }
                     }
-                    
-                    if (!_isSimulatingSeason.value) break
-                    
-                    simulateCpuMatchesForCurrentWeek()
-                    processWeekEndEconomicAndEvolution()
-                    
-                    val updatedSave = repo.getGameSave() ?: break
-                    if (updatedSave.currentWeek == 1 && currentWeekNum >= 38) {
-                        val nextLog = "🏆 Temporada ${save.currentSeason} finalizada com sucesso! Iniciando Temporada ${updatedSave.currentSeason}..."
-                        _simulationLogs.value = (listOf(nextLog) + _simulationLogs.value).take(25)
-                        delay(1500)
+                } catch (e: Exception) {
+                    android.util.Log.e("GameViewModel", "Erro durante a simulação de temporada", e)
+                    _simulationLogs.value = listOf("Erro na simulação: ${e.localizedMessage ?: "Erro desconhecido"}") + _simulationLogs.value
+                } finally {
+                    _isSimulatingSeason.value = false
+                    if (_autoSaveEnabled.value) {
+                        saveGame(manual = false)
                     }
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("GameViewModel", "Erro durante a simulação de temporada", e)
-                _simulationLogs.value = listOf("Erro na simulação: ${e.localizedMessage ?: "Erro desconhecido"}") + _simulationLogs.value
-            } finally {
-                _isSimulatingSeason.value = false
-                if (_autoSaveEnabled.value) {
-                    saveGame(manual = false)
                 }
             }
         }
@@ -1377,35 +1385,37 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
 
     fun saveGame(manual: Boolean, onComplete: (() -> Unit)? = null) {
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                backupCurrentDatabase()
-                val save = repo.getGameSave()
-                if (save != null) {
-                    val team = repo.getTeam(save.playerTeamId)
-                    updateSlotMetadata(
-                        saveId = _currentSaveId.value ?: "1",
-                        coachName = save.coachName,
-                        teamName = team?.name ?: "Sem Clube",
-                        season = save.currentSeason,
-                        week = save.currentWeek,
-                        balance = save.bankBalance
-                    )
-                    withContext(Dispatchers.Main) {
-                        _saveStatus.value = if (manual) "Jogo salvo manualmente com sucesso!" else "Jogo salvo automaticamente..."
-                    }
-                    delay(3000)
-                    withContext(Dispatchers.Main) {
-                        if (_saveStatus.value == (if (manual) "Jogo salvo manualmente com sucesso!" else "Jogo salvo automaticamente...")) {
-                            _saveStatus.value = null
+            simulationMutex.withLock {
+                try {
+                    backupCurrentDatabase()
+                    val save = repo.getGameSave()
+                    if (save != null) {
+                        val team = repo.getTeam(save.playerTeamId)
+                        updateSlotMetadata(
+                            saveId = _currentSaveId.value ?: "1",
+                            coachName = save.coachName,
+                            teamName = team?.name ?: "Sem Clube",
+                            season = save.currentSeason,
+                            week = save.currentWeek,
+                            balance = save.bankBalance
+                        )
+                        withContext(Dispatchers.Main) {
+                            _saveStatus.value = if (manual) "Jogo salvo manualmente com sucesso!" else "Jogo salvo automaticamente..."
+                        }
+                        delay(3000)
+                        withContext(Dispatchers.Main) {
+                            if (_saveStatus.value == (if (manual) "Jogo salvo manualmente com sucesso!" else "Jogo salvo automaticamente...")) {
+                                _saveStatus.value = null
+                            }
                         }
                     }
-                }
-                withContext(Dispatchers.Main) {
-                    onComplete?.invoke()
-                }
-            } catch (_: Exception) {
-                withContext(Dispatchers.Main) {
-                    _saveStatus.value = "Erro ao salvar o jogo."
+                    withContext(Dispatchers.Main) {
+                        onComplete?.invoke()
+                    }
+                } catch (_: Exception) {
+                    withContext(Dispatchers.Main) {
+                        _saveStatus.value = "Erro ao salvar o jogo."
+                    }
                 }
             }
         }
@@ -2196,8 +2206,9 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         if (isStartingNewGame.value) return
         isStartingNewGame.value = true
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val activeCountry = _selectedCountry.value
+            simulationMutex.withLock {
+                try {
+                    val activeCountry = _selectedCountry.value
 
                 repo.runInTransaction {
                     // 1. Reset old save data
@@ -2287,5 +2298,6 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
             }
         }
     }
+}
 
 }

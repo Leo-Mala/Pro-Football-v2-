@@ -202,37 +202,42 @@ suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
 
 suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
     val nextSeason = save.currentSeason + 1
-    val allTeams = repo.getAllTeams()
-    val allPlayers = repo.getAllPlayers()
+    repo.runInTransaction {
+        val allTeams = repo.getAllTeams()
+        val allPlayers = repo.getAllPlayers()
 
-    // 1. Increment player ages and reset seasonal match status
-    val updatedPlayers = allPlayers.map { p ->
-        p.copy(
-            age = p.age + 1,
-            energy = 100,
-            moral = 80,
-            injuryWeeksRemaining = 0,
-            suspensionWeeksRemaining = 0,
-            yellowCardsAccumulated = 0
+        // 1. Increment player ages and reset seasonal match status
+        val updatedPlayers = allPlayers.map { p ->
+            p.copy(
+                age = p.age + 1,
+                energy = 100,
+                moral = 80,
+                injuryWeeksRemaining = 0,
+                suspensionWeeksRemaining = 0,
+                yellowCardsAccumulated = 0
+            )
+        }
+        repo.updatePlayers(updatedPlayers)
+
+        // 2. Validate roster size and repair depleted rosters
+        val integrityUseCase = DatabaseIntegrityUseCase(repo)
+        integrityUseCase.validateAndRepairDatabase()
+
+        // 3. Purge obsolete fixture logs and transaction history from old seasons
+        repo.purgeOldData(nextSeason)
+
+        // 4. Generate fixtures for the new season
+        repo.deleteFixtures()
+        val newFixtures = generateFixturesForSeason(nextSeason, allTeams, save.playerTeamId)
+        repo.saveFixtures(newFixtures)
+
+        // 5. Save updated game save with reset week and incremented season
+        val newSave = save.copy(
+            currentSeason = nextSeason,
+            currentWeek = 1
         )
+        repo.saveGameSave(newSave)
     }
-    repo.updatePlayers(updatedPlayers)
-
-    // 2. Validate roster size and repair depleted rosters
-    val integrityUseCase = DatabaseIntegrityUseCase(repo)
-    integrityUseCase.validateAndRepairDatabase()
-
-    // 3. Generate fixtures for the new season
-    repo.deleteFixtures()
-    val newFixtures = generateFixturesForSeason(nextSeason, allTeams, save.playerTeamId)
-    repo.saveFixtures(newFixtures)
-
-    // 4. Save updated game save with reset week and incremented season
-    val newSave = save.copy(
-        currentSeason = nextSeason,
-        currentWeek = 1
-    )
-    repo.saveGameSave(newSave)
 }
 
 fun GameViewModel.generateFixturesForSeason(season: Int, teams: List<Team>, userTeamId: Long): List<Fixture> {

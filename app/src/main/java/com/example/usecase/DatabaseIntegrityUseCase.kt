@@ -22,7 +22,7 @@ class DatabaseIntegrityUseCase(private val repository: GameRepository) {
     /**
      * Executa varredura e reparo preventivo no banco de dados ativo.
      */
-    suspend fun validateAndRepairDatabase(): IntegrityCheckReport {
+    suspend fun validateAndRepairDatabase(): IntegrityCheckReport = repository.runInTransaction {
         val teams = repository.getAllTeams()
         val allPlayers = repository.getAllPlayers()
 
@@ -83,7 +83,7 @@ class DatabaseIntegrityUseCase(private val repository: GameRepository) {
             }
         }
 
-        return IntegrityCheckReport(
+        IntegrityCheckReport(
             totalTeamsChecked = teams.size,
             teamsRepaired = repairedTeamsCount,
             playersAddedCount = addedPlayersCount,
