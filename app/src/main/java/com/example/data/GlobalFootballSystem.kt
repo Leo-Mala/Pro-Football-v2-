@@ -95,11 +95,20 @@ object GlobalFootballSystem {
 
     fun getGlobalId(country: String, teamName: String): Long {
         val countryIndex = keys.indexOf(country)
-        if (countryIndex == -1) return 9999L
-        val teams = DefaultData.countriesMap[country]?.teams ?: return 9999L
-        val teamIndex = teams.indexOfFirst { it.name == teamName }
-        if (teamIndex == -1) return 9999L
-        return (countryIndex * 200 + teamIndex + 1).toLong()
+        if (countryIndex != -1) {
+            val teams = DefaultData.countriesMap[country]?.teams
+            if (teams != null) {
+                val teamIndex = teams.indexOfFirst { it.name.equals(teamName, ignoreCase = true) }
+                if (teamIndex != -1) {
+                    return (countryIndex * 200 + teamIndex + 1).toLong()
+                }
+            }
+        }
+        val h1 = country.hashCode().toLong()
+        val h2 = teamName.hashCode().toLong()
+        val combined = (h1 shl 16) xor h2
+        val positiveHash = (combined and 0x7FFFFFFF_FFFFFFFFL) % 800_000L
+        return 200_000L + positiveHash
     }
 
     fun getTeamByGlobalId(id: Long): Team? {

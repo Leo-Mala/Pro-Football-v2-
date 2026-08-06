@@ -42,24 +42,26 @@ object SuperMundialSystem {
                 }
             } else {
                 val globalId = GlobalFootballSystem.getGlobalId("Mundial", clubName)
-                selectedTeams.add(
-                    Team(
-                        id = globalId,
-                        name = clubName,
-                        city = "Mundial",
-                        state = "FIFA",
-                        country = "Mundial",
-                        division = 1,
-                        rating = when {
-                            clubName in listOf("Real Madrid", "Manchester City", "Bayern München") -> 88
-                            clubName in listOf("Paris Saint-Germain", "Inter de Milão", "Chelsea") -> 85
-                            clubName in listOf("Palmeiras", "Flamengo", "River Plate", "Al Hilal", "Cruzeiro") -> 82
-                            else -> 77
-                        },
-                        stadiumName = "Estádio Mundial",
-                        logoUrl = DefaultData.getLogoForTeam(clubName, "Mundial")
+                if (selectedTeams.none { it.id == globalId }) {
+                    selectedTeams.add(
+                        Team(
+                            id = globalId,
+                            name = clubName,
+                            city = "Mundial",
+                            state = "FIFA",
+                            country = "Mundial",
+                            division = 1,
+                            rating = when {
+                                clubName in listOf("Real Madrid", "Manchester City", "Bayern München") -> 88
+                                clubName in listOf("Paris Saint-Germain", "Inter de Milão", "Chelsea") -> 85
+                                clubName in listOf("Palmeiras", "Flamengo", "River Plate", "Al Hilal", "Cruzeiro") -> 82
+                                else -> 77
+                            },
+                            stadiumName = "Estádio Mundial",
+                            logoUrl = DefaultData.getLogoForTeam(clubName, "Mundial")
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -81,13 +83,40 @@ object SuperMundialSystem {
             selectedTeams.addAll(remaining)
         }
 
-        val shuffled = selectedTeams.take(32).shuffled(Random(season))
+        // Fallback padding loop to guarantee at least 32 teams
+        var dummyCounter = 1
+        while (selectedTeams.size < 32) {
+            val dummyName = "Clube Mundial $dummyCounter"
+            val dummyId = GlobalFootballSystem.getGlobalId("Mundial", dummyName)
+            if (selectedTeams.none { it.id == dummyId }) {
+                selectedTeams.add(
+                    Team(
+                        id = dummyId,
+                        name = dummyName,
+                        city = "Mundial",
+                        state = "FIFA",
+                        country = "Mundial",
+                        division = 1,
+                        rating = 75,
+                        stadiumName = "Estádio Mundial",
+                        logoUrl = null
+                    )
+                )
+            }
+            dummyCounter++
+        }
+
+        val shuffled = selectedTeams.take(32).shuffled(Random(season.toLong()))
         val groupLetters = listOf("A", "B", "C", "D", "E", "F", "G", "H")
         val fixtures = mutableListOf<Fixture>()
 
         for (i in 0 until 8) {
             val groupLetter = groupLetters[i]
-            val groupTeams = shuffled.subList(i * 4, (i + 1) * 4)
+            val startIndex = i * 4
+            val endIndex = (i + 1) * 4
+            if (endIndex > shuffled.size) break
+
+            val groupTeams = shuffled.subList(startIndex, endIndex)
             val compCode = "WORLD_CUP_GP_$groupLetter"
 
             val t1 = groupTeams[0].id

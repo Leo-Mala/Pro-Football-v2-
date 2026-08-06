@@ -1049,6 +1049,13 @@ object DefaultData {
         return countriesMap[country] ?: countriesMap["Brasil"]!!
     }
 
+private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
+    val min = minOf(fromInclusive, toInclusive)
+    val max = maxOf(fromInclusive, toInclusive)
+    if (min == max) return min
+    return nextInt(min, max + 1)
+}
+
     fun generateRosterForTeam(teamId: Long, teamRating: Int, teamName: String, country: String): List<Player> {
         val list = mutableListOf<Player>()
         val rand = Random(teamId + teamRating * 17L)
@@ -1088,23 +1095,22 @@ object DefaultData {
             }
 
             val force = if (matchedStar != null) {
-                matchedStar.force
+                matchedStar.force.coerceIn(15, 99)
             } else {
-                var f = teamRating + rand.nextInt(-5, 6)
-                f.coerceIn(15, 95)
+                (teamRating + rand.safeNextInt(-5, 5)).coerceIn(15, 99)
             }
 
             val age = if (matchedStar != null) {
                 matchedStar.age.coerceIn(17, 38)
             } else {
                 when (rand.nextDouble()) {
-                    in 0.0..0.2 -> rand.nextInt(17, 21)
-                    in 0.2..0.7 -> rand.nextInt(21, 29)
-                    else -> rand.nextInt(29, 39) // 29 to 38
+                    in 0.0..0.2 -> rand.safeNextInt(17, 20)
+                    in 0.2..0.7 -> rand.safeNextInt(21, 28)
+                    else -> rand.safeNextInt(29, 38)
                 }
             }
 
-            val contractWeeks = rand.nextInt(26, 156)
+            val contractWeeks = rand.safeNextInt(26, 155)
 
             val currentCount = currentPosCounts.getOrDefault(pos, 0)
             val isStarter = currentCount < (starterLimits[pos] ?: 0)
@@ -1114,43 +1120,43 @@ object DefaultData {
             val demand = demandLevels[rand.nextInt(demandLevels.size)]
 
             val finishingAttr = when (pos) {
-                "ATA" -> rand.nextInt(force - 3, force + 5)
-                "MEI" -> rand.nextInt(force - 8, force + 2)
-                "GOL" -> rand.nextInt(5, 15)
-                else -> rand.nextInt(force / 3, force / 2)
+                "ATA" -> rand.safeNextInt(force - 3, force + 4)
+                "MEI" -> rand.safeNextInt(force - 8, force + 1)
+                "GOL" -> rand.safeNextInt(5, 15)
+                else -> rand.safeNextInt(force / 3, force / 2)
             }.coerceIn(10, 99)
 
             val passingAttr = when (pos) {
-                "MEI", "VOL", "LAT" -> rand.nextInt(force - 4, force + 4)
-                "ATA" -> rand.nextInt(force - 10, force + 1)
-                "GOL" -> rand.nextInt(15, 45)
-                else -> rand.nextInt(force / 2, force * 2 / 3)
+                "MEI", "VOL", "LAT" -> rand.safeNextInt(force - 4, force + 3)
+                "ATA" -> rand.safeNextInt(force - 10, force)
+                "GOL" -> rand.safeNextInt(15, 45)
+                else -> rand.safeNextInt(force / 2, force * 2 / 3)
             }.coerceIn(10, 99)
 
             val paceAttr = when (pos) {
-                "ATA", "LAT" -> rand.nextInt(force - 2, force + 6)
-                "MEI", "ZAG" -> rand.nextInt(force - 10, force + 2)
-                "GOL" -> rand.nextInt(20, 50)
-                else -> rand.nextInt(force - 8, force + 2)
+                "ATA", "LAT" -> rand.safeNextInt(force - 2, force + 5)
+                "MEI", "ZAG" -> rand.safeNextInt(force - 10, force + 1)
+                "GOL" -> rand.safeNextInt(20, 50)
+                else -> rand.safeNextInt(force - 8, force + 1)
             }.coerceIn(10, 99)
 
             val strengthAttr = when (pos) {
-                "ZAG", "VOL" -> rand.nextInt(force - 2, force + 6)
-                "ATA", "GOL" -> rand.nextInt(force - 8, force + 2)
-                else -> rand.nextInt(force - 15, force + 1)
+                "ZAG", "VOL" -> rand.safeNextInt(force - 2, force + 5)
+                "ATA", "GOL" -> rand.safeNextInt(force - 8, force + 1)
+                else -> rand.safeNextInt(force - 15, force)
             }.coerceIn(10, 99)
 
             val visionAttr = when (pos) {
-                "MEI" -> rand.nextInt(force - 3, force + 5)
-                "VOL", "LAT" -> rand.nextInt(force - 10, force + 2)
-                else -> rand.nextInt(15, force - 5)
+                "MEI" -> rand.safeNextInt(force - 3, force + 4)
+                "VOL", "LAT" -> rand.safeNextInt(force - 10, force + 1)
+                else -> rand.safeNextInt(15, force - 5)
             }.coerceIn(10, 99)
 
             val defenseAttr = when (pos) {
-                "ZAG", "VOL" -> rand.nextInt(force - 3, force + 5)
-                "GOL" -> rand.nextInt(force - 2, force + 6)
-                "LAT" -> rand.nextInt(force - 8, force + 2)
-                else -> rand.nextInt(10, 40)
+                "ZAG", "VOL" -> rand.safeNextInt(force - 3, force + 4)
+                "GOL" -> rand.safeNextInt(force - 2, force + 5)
+                "LAT" -> rand.safeNextInt(force - 8, force + 1)
+                else -> rand.safeNextInt(10, 40)
             }.coerceIn(10, 99)
 
             val basePlayer = Player(
@@ -1161,13 +1167,13 @@ object DefaultData {
                 position = pos,
                 force = force,
                 energy = 100,
-                moral = rand.nextInt(75, 95),
+                moral = rand.safeNextInt(75, 94),
                 salary = 0L,
                 contractDurationWeeks = contractWeeks,
                 isFromAcademy = false,
                 isStarter = isStarter,
-                careerApps = rand.nextInt(0, 150),
-                careerGoals = if (pos == "ATA" || pos == "MEI") rand.nextInt(0, 55) else rand.nextInt(0, 8),
+                careerApps = rand.safeNextInt(0, 150),
+                careerGoals = if (pos == "ATA" || pos == "MEI") rand.safeNextInt(0, 55) else rand.safeNextInt(0, 8),
                 demand_level = demand,
                 finishing = finishingAttr,
                 passing = passingAttr,
