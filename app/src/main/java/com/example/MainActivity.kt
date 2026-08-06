@@ -23,8 +23,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Configure Coil to support SVG rendering and set User-Agent header
+        // Configure Coil to support SVG rendering, hardware bitmaps and set User-Agent header
         val imageLoader = ImageLoader.Builder(this)
+            .allowHardware(true)
             .okHttpClient {
                 OkHttpClient.Builder()
                     .addInterceptor { chain ->

@@ -868,6 +868,15 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         liveMatchAwayTeam = null
         liveMatchHomePlayers = emptyList()
         liveMatchAwayPlayers = emptyList()
+        viewModelScope.launch(Dispatchers.IO) {
+            val save = repo.getGameSave() ?: return@launch
+            val weekFixtures = repo.getFixturesForWeek(save.currentSeason, save.currentWeek)
+            val userFixture = weekFixtures.find { it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId }
+            if (userFixture == null || userFixture.isPlayed) {
+                simulateCpuMatchesForCurrentWeek()
+                processWeekEndEconomicAndEvolution()
+            }
+        }
     }
 
     // Watchlist StateFlow
@@ -1269,6 +1278,16 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
                         break
                     }
                     
+                    // Auto-generate season fixtures if missing
+                    val seasonFixtures = repo.getAllFixtures().filter { it.season == save.currentSeason }
+                    if (seasonFixtures.isEmpty()) {
+                        val allTeams = repo.getAllTeams()
+                        if (allTeams.isNotEmpty()) {
+                            val newFixtures = generateFixturesForSeason(save.currentSeason, allTeams, save.playerTeamId)
+                            repo.saveFixtures(newFixtures)
+                        }
+                    }
+                    
                     val currentWeekNum = save.currentWeek
                     _simulationCurrentWeek.value = currentWeekNum
                     
@@ -1289,17 +1308,17 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
                             val resText = "${homeTeam.name} ${updatedFixture.homeScore} - ${updatedFixture.awayScore} ${awayTeam.name}"
                             
                             _simulationMatchInfo.value = resText
-                            val logItem = "Semana $currentWeekNum | $compName: $resText"
+                            val logItem = "Temp. ${save.currentSeason} | Sem. $currentWeekNum | $compName: $resText"
                             _simulationLogs.value = (listOf(logItem) + _simulationLogs.value).take(25)
                             
-                            delay(3000)
+                            delay(1200)
                         }
                     } else {
                         _simulationCompetitionName.value = "Sem Jogo / Descanso"
                         _simulationMatchInfo.value = "Seu clube esteve de folga."
-                        val logItem = "Semana $currentWeekNum | Descanso: Seu clube esteve de folga."
+                        val logItem = "Temp. ${save.currentSeason} | Sem. $currentWeekNum | Descanso"
                         _simulationLogs.value = (listOf(logItem) + _simulationLogs.value).take(25)
-                        delay(3000)
+                        delay(600)
                     }
                     
                     if (!_isSimulatingSeason.value) break
@@ -1308,11 +1327,10 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
                     processWeekEndEconomicAndEvolution()
                     
                     val updatedSave = repo.getGameSave() ?: break
-                    if (updatedSave.currentWeek == 1 && currentWeekNum > 40) {
-                        _simulationLogs.value = listOf("Temporada finalizada com sucesso! 🎉") + _simulationLogs.value
-                        delay(2000)
-                        _isSimulatingSeason.value = false
-                        break
+                    if (updatedSave.currentWeek == 1 && currentWeekNum >= 38) {
+                        val nextLog = "🏆 Temporada ${save.currentSeason} finalizada com sucesso! Iniciando Temporada ${updatedSave.currentSeason}..."
+                        _simulationLogs.value = (listOf(nextLog) + _simulationLogs.value).take(25)
+                        delay(1500)
                     }
                 }
             } catch (e: Exception) {
@@ -1881,6 +1899,15 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
             }
             // Always run robust roster repair to guarantee complete rosters for all clubs
             repairRostersIfNecessary()
+
+            // Auto-heal missing season fixtures
+            if (save != null) {
+                val seasonFixtures = repo.getAllFixtures().filter { it.season == save.currentSeason }
+                if (seasonFixtures.isEmpty() && teams.isNotEmpty()) {
+                    val newFixtures = generateFixturesForSeason(save.currentSeason, teams, save.playerTeamId)
+                    repo.saveFixtures(newFixtures)
+                }
+            }
         }
     }
 

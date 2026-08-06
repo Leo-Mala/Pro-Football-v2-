@@ -23,15 +23,23 @@ fun GameViewModel.resumeLiveMatch() {
 fun GameViewModel.skipLiveMatch(fixture: Fixture? = null) {
     viewModelScope.launch(Dispatchers.IO) {
         val save = repo.getGameSave() ?: return@launch
-        if (fixture != null) {
-            simulateSingleUserFixture(fixture, save)
-        } else {
-            val weekFixtures = repo.getFixturesForWeek(save.currentSeason, save.currentWeek)
-            val uf = weekFixtures.find { !it.isPlayed && (it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId) }
-            if (uf != null) {
-                simulateSingleUserFixture(uf, save)
+        val seasonFixtures = repo.getAllFixtures().filter { it.season == save.currentSeason }
+        if (seasonFixtures.isEmpty()) {
+            val teams = repo.getAllTeams()
+            if (teams.isNotEmpty()) {
+                val newFixtures = generateFixturesForSeason(save.currentSeason, teams, save.playerTeamId)
+                repo.saveFixtures(newFixtures)
             }
         }
+        val targetFixture = fixture ?: run {
+            val weekFixtures = repo.getFixturesForWeek(save.currentSeason, save.currentWeek)
+            weekFixtures.find { !it.isPlayed && (it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId) }
+        }
+        if (targetFixture != null && !targetFixture.isPlayed) {
+            simulateSingleUserFixture(targetFixture, save)
+        }
+        simulateCpuMatchesForCurrentWeek()
+        processWeekEndEconomicAndEvolution()
     }
 }
 
@@ -41,28 +49,24 @@ fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: List<Any>
     }
 }
 
-fun GameViewModel.simulateCpuMatchesForCurrentWeek() {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        simulateWeekUseCase.simulateCpuMatchesForWeek(save.currentSeason, save.currentWeek)
-    }
+suspend fun GameViewModel.simulateCpuMatchesForCurrentWeek() {
+    val save = repo.getGameSave() ?: return
+    simulateWeekUseCase.simulateCpuMatchesForWeek(save.currentSeason, save.currentWeek)
 }
 
-fun GameViewModel.processWeekEndEconomicAndEvolution() {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        val updatedSave = financeUseCase.processWeeklyFinances(save, true)
-        playerEvolutionUseCase.executeMonthlyEvolution(save, "S${save.currentSeason}_W${save.currentWeek}")
+suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
+    val save = repo.getGameSave() ?: return
+    val updatedSave = financeUseCase.processWeeklyFinances(save, true)
+    playerEvolutionUseCase.executeMonthlyEvolution(save, "S${save.currentSeason}_W${save.currentWeek}")
 
-        // Progress Super Mundial de Clubes knockouts / champion recording
-        SuperMundialSystem.processProgression(save.currentSeason, save.currentWeek, repo)
+    // Progress Super Mundial de Clubes knockouts / champion recording
+    SuperMundialSystem.processProgression(save.currentSeason, save.currentWeek, repo)
 
-        if (updatedSave.currentWeek >= 40) {
-            advanceToNextSeason(updatedSave)
-        } else {
-            val nextWeekSave = updatedSave.copy(currentWeek = updatedSave.currentWeek + 1)
-            repo.saveGameSave(nextWeekSave)
-        }
+    if (updatedSave.currentWeek >= 40) {
+        advanceToNextSeason(updatedSave)
+    } else {
+        val nextWeekSave = updatedSave.copy(currentWeek = updatedSave.currentWeek + 1)
+        repo.saveGameSave(nextWeekSave)
     }
 }
 
@@ -106,7 +110,13 @@ fun GameViewModel.generateFixturesForSeason(season: Int, teams: List<Team>, user
     val groupedTeams = teams.groupBy { Pair(it.country, it.division) }
     for ((_, teamGroup) in groupedTeams) {
         if (teamGroup.size >= 2) {
-            val groupFixtures = generateCalendarUseCase.generateRoundRobinFixtures(season, teamGroup, "NACIONAL", 1)
+            val divCode = when (teamGroup.firstOrNull()?.division) {
+                1 -> "SERIE_A"
+                2 -> "SERIE_B"
+                3 -> "SERIE_C"
+                else -> "SERIE_D"
+            }
+            val groupFixtures = generateCalendarUseCase.generateRoundRobinFixtures(season, teamGroup, divCode, 1)
             allFixtures.addAll(groupFixtures)
         }
     }

@@ -134,6 +134,29 @@ class SaveManagerViewModel @Inject constructor(
                 repo.saveGameSave(newSave)
             }
 
+            // Generate initial fixtures for Season 2026
+            val teams = repo.getAllTeams()
+            if (teams.isNotEmpty()) {
+                val calendarUseCase = com.example.usecase.GenerateCalendarUseCase(repo)
+                val initialFixtures = mutableListOf<com.example.data.Fixture>()
+                val groupedTeams = teams.groupBy { Pair(it.country, it.division) }
+                for ((_, teamGroup) in groupedTeams) {
+                    if (teamGroup.size >= 2) {
+                        val divCode = when (teamGroup.firstOrNull()?.division) {
+                            1 -> "SERIE_A"
+                            2 -> "SERIE_B"
+                            3 -> "SERIE_C"
+                            else -> "SERIE_D"
+                        }
+                        val groupFixtures = calendarUseCase.generateRoundRobinFixtures(2026, teamGroup, divCode, 1)
+                        initialFixtures.addAll(groupFixtures)
+                    }
+                }
+                val worldCupFixtures = com.example.data.SuperMundialSystem.generateGroupStageFixtures(2026, teams, selectedTeam.id)
+                initialFixtures.addAll(worldCupFixtures)
+                repo.saveFixtures(initialFixtures)
+            }
+
             _currentSaveId.value = slotId
             _gameSave.value = newSave
 
