@@ -85,6 +85,9 @@ jobs:
           fi
           cp debug.keystore ~/.android/debug.keystore
 
+      - name: Create dummy .env.example
+        run: touch .env.example
+
       - name: Grant execute permission for gradlew
         run: test -f gradlew && chmod +x gradlew || true
 
