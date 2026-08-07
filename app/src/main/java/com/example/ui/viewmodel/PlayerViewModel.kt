@@ -30,8 +30,7 @@ sealed interface PlayerListUiState {
 
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
-    private val gameRepository: GameRepository,
-    @ApplicationContext private val context: Context
+    private val gameRepository: GameRepository
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")

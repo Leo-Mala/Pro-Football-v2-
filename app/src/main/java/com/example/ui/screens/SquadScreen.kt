@@ -132,8 +132,9 @@ fun SquadTab(viewModel: GameViewModel) {
 
         if (activeSubTab == "CARDS_RETRO") {
             val context = LocalContext.current
+            val factory = remember(context) { AppViewModelFactory(context.applicationContext as android.app.Application) }
             val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = AppViewModelFactory(context.applicationContext as android.app.Application)
+                factory = factory
             )
             PlayerListScreen(
                 viewModel = playerViewModel,
@@ -198,7 +199,7 @@ fun SquadTab(viewModel: GameViewModel) {
                     )
                 }
 
-                items(startersList) { player ->
+                items(startersList, key = { it.id }) { player ->
                     PlayerCard(player = player) { selectedPlayerForDialog = player }
                 }
 
@@ -213,7 +214,7 @@ fun SquadTab(viewModel: GameViewModel) {
                         )
                     }
 
-                    items(reservesList) { player ->
+                    items(reservesList, key = { it.id }) { player ->
                         PlayerCard(player = player) { selectedPlayerForDialog = player }
                     }
                 }

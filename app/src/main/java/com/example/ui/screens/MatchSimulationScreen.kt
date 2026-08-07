@@ -362,7 +362,7 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     reverseLayout = true // keeps latest events at top
                 ) {
-                    items(events.reversed()) { event ->
+                    items(events.reversed(), key = { "${it.minute}_${it.description.hashCode()}" }) { event ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically

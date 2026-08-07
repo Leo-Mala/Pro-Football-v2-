@@ -67,6 +67,12 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
 
     val saveSlots = MutableStateFlow<List<SaveSlot>>(emptyList())
 
+    internal val preferencesRepo by lazy {
+        GamePreferencesRepository(getApplication<Application>().dataStore, getApplication<Application>())
+    }
+    internal val youthAcademyUseCase by lazy { com.example.usecase.YouthAcademyUseCase() }
+    internal val tacticsUseCase by lazy { com.example.usecase.TacticsUseCase() }
+
     // Active repository flow
     internal val activeRepositoryFlow: Flow<GameRepository?> = _currentSaveId.map { saveId ->
         if (saveId == null) {
@@ -293,9 +299,14 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         save?.let { s -> fixtures.filter { it.season == s.currentSeason && it.week == s.currentWeek } } ?: emptyList()
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val playerNextFixture: StateFlow<Fixture?> = combine(gameSave, currentWeekFixtures) { save, fixtures ->
-        save?.let { s ->
-            fixtures.find { !it.isPlayed && (it.homeTeamId == s.playerTeamId || it.awayTeamId == s.playerTeamId) }
+    val playerNextFixture: StateFlow<Fixture?> = combine(allFixtures, gameSave) { fixtures, save ->
+        if (save == null) null
+        else {
+            fixtures.filter { 
+                !it.isPlayed && 
+                it.week >= save.currentWeek && 
+                (it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId) 
+            }.minByOrNull { it.week }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
@@ -795,8 +806,8 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         }
     }
 
-    internal fun makeApiCall(urlString: String): String? {
-        return try {
+    internal suspend fun makeApiCall(urlString: String): String? = withContext(Dispatchers.IO) {
+        try {
             val url = java.net.URL(urlString)
             val connection = url.openConnection() as java.net.HttpURLConnection
             connection.requestMethod = "GET"
@@ -890,21 +901,18 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
     val watchlist: StateFlow<Set<Long>> = _watchlist.asStateFlow()
 
     internal fun loadWatchlist() {
-        val prefs = getApplication<Application>().getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-        val set = prefs.getStringSet("watchlist_players", emptySet()) ?: emptySet()
-        _watchlist.value = set.mapNotNull { it.toLongOrNull() }.toSet()
+        viewModelScope.launch(Dispatchers.IO) {
+            preferencesRepo.watchlistPlayers.collect { set ->
+                _watchlist.value = set
+            }
+        }
     }
 
     fun toggleWatchlistPlayer(playerId: Long) {
-        val current = _watchlist.value.toMutableSet()
-        if (current.contains(playerId)) {
-            current.remove(playerId)
-        } else {
-            current.add(playerId)
+        viewModelScope.launch(Dispatchers.IO) {
+            val updated = preferencesRepo.toggleWatchlistPlayer(playerId)
+            _watchlist.value = updated
         }
-        _watchlist.value = current
-        val prefs = getApplication<Application>().getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-        prefs.edit().putStringSet("watchlist_players", current.map { it.toString() }.toSet()).apply()
     }
 
     // Tactical defaults inside the VM mapping directly from gameSave flow for database persistence
@@ -1038,16 +1046,14 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
     fun setAutoSaveEnabled(enabled: Boolean) {
         _autoSaveEnabled.value = enabled
         viewModelScope.launch(Dispatchers.IO) {
-            val prefs = getApplication<Application>().getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-            prefs.edit().putBoolean("autosave_enabled", enabled).apply()
+            preferencesRepo.setAutoSaveEnabled(enabled)
         }
     }
 
     fun setInfiniteStaminaEnabled(enabled: Boolean) {
         _infiniteStaminaEnabled.value = enabled
         viewModelScope.launch(Dispatchers.IO) {
-            val prefs = getApplication<Application>().getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-            prefs.edit().putBoolean("infinite_stamina_enabled", enabled).apply()
+            preferencesRepo.setInfiniteStaminaEnabled(enabled)
             if (enabled) {
                 val save = repo.getGameSave()
                 if (save != null) {
@@ -1065,31 +1071,12 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
     fun setAutoLineupEnabled(enabled: Boolean) {
         _autoLineupEnabled.value = enabled
         viewModelScope.launch(Dispatchers.IO) {
-            val prefs = getApplication<Application>().getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-            prefs.edit().putBoolean("autolineup_enabled", enabled).apply()
+            preferencesRepo.setAutoLineupEnabled(enabled)
         }
     }
 
     internal fun getFormationRoles(formation: String): List<String> {
-        return when (formation) {
-            "4-4-2" -> listOf("LAT", "ZAG", "ZAG", "LAT", "MEI", "VOL", "VOL", "MEI", "ATA", "ATA")
-            "4-4-1-1" -> listOf("LAT", "ZAG", "ZAG", "LAT", "MEI", "VOL", "VOL", "MEI", "MEI", "ATA")
-            "4-5-1" -> listOf("LAT", "ZAG", "ZAG", "LAT", "MEI", "VOL", "VOL", "VOL", "MEI", "ATA")
-            "4-3-3" -> listOf("LAT", "ZAG", "ZAG", "LAT", "VOL", "VOL", "VOL", "ATA", "ATA", "ATA")
-            "4-3-2-1" -> listOf("LAT", "ZAG", "ZAG", "LAT", "VOL", "VOL", "VOL", "MEI", "MEI", "ATA")
-            "4-1-3-2" -> listOf("LAT", "ZAG", "ZAG", "LAT", "VOL", "MEI", "MEI", "MEI", "ATA", "ATA")
-            "5-4-1" -> listOf("LAT", "ZAG", "ZAG", "ZAG", "LAT", "MEI", "VOL", "VOL", "MEI", "ATA")
-            "4-1-2-1-2 Diamond" -> listOf("LAT", "ZAG", "ZAG", "LAT", "VOL", "VOL", "VOL", "MEI", "ATA", "ATA")
-            "3-5-2" -> listOf("ZAG", "ZAG", "ZAG", "LAT", "VOL", "VOL", "VOL", "LAT", "ATA", "ATA")
-            "5-3-2" -> listOf("LAT", "ZAG", "ZAG", "ZAG", "LAT", "VOL", "VOL", "VOL", "ATA", "ATA")
-            "4-2-3-1" -> listOf("LAT", "ZAG", "ZAG", "LAT", "VOL", "VOL", "MEI", "MEI", "MEI", "ATA")
-            "3-4-3" -> listOf("ZAG", "ZAG", "ZAG", "MEI", "VOL", "VOL", "MEI", "ATA", "ATA", "ATA")
-            "3-2-4-1" -> listOf("ZAG", "ZAG", "ZAG", "VOL", "VOL", "MEI", "MEI", "MEI", "MEI", "ATA")
-            "3-2-5", "3-2-5 (W-M)" -> listOf("ZAG", "ZAG", "ZAG", "VOL", "VOL", "MEI", "MEI", "ATA", "ATA", "ATA")
-            "2-3-2-3" -> listOf("ZAG", "ZAG", "LAT", "VOL", "LAT", "MEI", "MEI", "ATA", "ATA", "ATA")
-            "4-2-4" -> listOf("LAT", "ZAG", "ZAG", "LAT", "VOL", "VOL", "ATA", "ATA", "ATA", "ATA")
-            else -> listOf("LAT", "ZAG", "ZAG", "LAT", "MEI", "VOL", "VOL", "MEI", "ATA", "ATA")
-        }
+        return tacticsUseCase.getFormationRoles(formation)
     }
 
     fun autoLineup(teamId: Long, showToast: Boolean = false): kotlinx.coroutines.Job {
@@ -1675,10 +1662,15 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
 
     init {
         loadWatchlist()
-        val prefs = application.getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-        _autoSaveEnabled.value = prefs.getBoolean("autosave_enabled", true)
-        _infiniteStaminaEnabled.value = prefs.getBoolean("infinite_stamina_enabled", false)
-        _autoLineupEnabled.value = prefs.getBoolean("autolineup_enabled", false)
+        viewModelScope.launch(Dispatchers.IO) {
+            preferencesRepo.autoSaveEnabled.collect { _autoSaveEnabled.value = it }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            preferencesRepo.infiniteStaminaEnabled.collect { _infiniteStaminaEnabled.value = it }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            preferencesRepo.autoLineupEnabled.collect { _autoLineupEnabled.value = it }
+        }
 
         // 1. Maintain volatile currentRepo reference
         viewModelScope.launch {
@@ -1780,7 +1772,8 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
 
         // 4. Migrate database from old version to Slot 1 if it exists
         val context = application.applicationContext
-        val slot1Exists = prefs.getBoolean("slot_1_exists", false)
+        val legacyPrefs = application.getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
+        val slot1Exists = legacyPrefs.getBoolean("slot_1_exists", false)
         val dbFile = context.getDatabasePath("brasfut_retro_database")
         if (!slot1Exists && dbFile.exists()) {
             viewModelScope.launch(Dispatchers.IO) {
@@ -1810,25 +1803,9 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
     }
 
     fun loadSaveSlots() {
-        val prefs = getApplication<Application>().getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-        val list = (1..5).map { i ->
-            val id = i.toString()
-            val exists = prefs.getBoolean("slot_${id}_exists", false)
-            if (exists) {
-                SaveSlot(
-                    id = id,
-                    exists = true,
-                    coachName = prefs.getString("slot_${id}_coach_name", "") ?: "",
-                    teamName = prefs.getString("slot_${id}_team_name", "") ?: "",
-                    season = prefs.getInt("slot_${id}_season", 2026),
-                    week = prefs.getInt("slot_${id}_week", 1),
-                    balance = prefs.getLong("slot_${id}_balance", 0L)
-                )
-            } else {
-                SaveSlot(id = id, exists = false)
-            }
+        viewModelScope.launch(Dispatchers.IO) {
+            saveSlots.value = preferencesRepo.loadSaveSlots()
         }
-        saveSlots.value = list
     }
 
     fun updateSlotMetadata(
@@ -1839,29 +1816,17 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         week: Int,
         balance: Long
     ) {
-        val prefs = getApplication<Application>().getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-        prefs.edit()
-            .putBoolean("slot_${saveId}_exists", true)
-            .putString("slot_${saveId}_coach_name", coachName)
-            .putString("slot_${saveId}_team_name", teamName)
-            .putInt("slot_${saveId}_season", season)
-            .putInt("slot_${saveId}_week", week)
-            .putLong("slot_${saveId}_balance", balance)
-            .apply()
-        loadSaveSlots()
+        viewModelScope.launch(Dispatchers.IO) {
+            preferencesRepo.updateSlotMetadata(saveId, coachName, teamName, season, week, balance)
+            loadSaveSlots()
+        }
     }
 
     fun removeSlotMetadata(saveId: String) {
-        val prefs = getApplication<Application>().getSharedPreferences("brasfut_retro_saves", android.content.Context.MODE_PRIVATE)
-        prefs.edit()
-            .remove("slot_${saveId}_exists")
-            .remove("slot_${saveId}_coach_name")
-            .remove("slot_${saveId}_team_name")
-            .remove("slot_${saveId}_season")
-            .remove("slot_${saveId}_week")
-            .remove("slot_${saveId}_balance")
-            .apply()
-        loadSaveSlots()
+        viewModelScope.launch(Dispatchers.IO) {
+            preferencesRepo.removeSlotMetadata(saveId)
+            loadSaveSlots()
+        }
     }
 
     internal suspend fun seedAllDefaultTeams() {
@@ -2193,26 +2158,7 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
     }
 
     fun generateInitialProspects(country: String): String {
-        return try {
-            val countryInfo = DefaultData.getCountryInfo(country)
-            val positions = listOf("GOL", "ZAG", "LAT", "VOL", "MEI", "ATA")
-            
-            val p1Name = "${countryInfo.firstNames.random()} ${countryInfo.lastNames.random()}"
-            val p1Pos = positions.random()
-            val p1Age = Random.nextInt(15, 17)
-            val p1Force = Random.nextInt(38, 48)
-            val p1Pot = Random.nextInt(68, 78)
-            
-            val p2Name = "${countryInfo.firstNames.random()} ${countryInfo.lastNames.random()}"
-            val p2Pos = positions.random()
-            val p2Age = Random.nextInt(15, 17)
-            val p2Force = Random.nextInt(40, 50)
-            val p2Pot = Random.nextInt(72, 82)
-            
-            "$p1Name;$p1Age;$p1Pos;$p1Force;$p1Pot|$p2Name;$p2Age;$p2Pos;$p2Force;$p2Pot"
-        } catch (e: Exception) {
-            "Bruno Mendes;15;ZAG;40;75|Rodrigo Silva;16;ATA;44;82"
-        }
+        return youthAcademyUseCase.generateInitialProspects(country)
     }
 
     private suspend fun performStartNewGameInternal(coachName: String, teamId: Long) {
@@ -2221,13 +2167,40 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         repo.withTransaction {
             // 1. Reset old save data & fixtures
             repo.deleteSave()
-            repo.deletePlayers()
             repo.deleteFixtures()
             repo.deleteOffers()
             repo.deleteOrders()
             repo.deleteTransactions()
 
-            // 2. Fetch or seed default teams across all countries
+            // 2. Resetar estado de todos os jogadores para início de temporada limpo
+            val allPlayers = repo.getAllPlayers()
+            if (allPlayers.isNotEmpty()) {
+                val resetPlayers = allPlayers.map { p ->
+                    p.copy(
+                        energy = 100,
+                        condicao = 100,
+                        moral = 85,
+                        injuryWeeksRemaining = 0,
+                        suspensionWeeksRemaining = 0,
+                        yellowCardsAccumulated = 0,
+                        gols = 0,
+                        assistencias = 0,
+                        partidasDisputadas = 0,
+                        minutosJogados = 0,
+                        mediaNotas = 0.0,
+                        ratingSum = 0.0,
+                        ratingCount = 0,
+                        careerGoals = 0,
+                        careerApps = 0,
+                        careerAssists = 0,
+                        careerTackles = 0,
+                        careerSaves = 0
+                    )
+                }
+                repo.updatePlayers(resetPlayers)
+            }
+
+            // 3. Fetch or seed default teams across all countries
             var dbTeams = repo.getAllTeams()
             if (dbTeams.isEmpty() || dbTeams.size < 100) {
                 val newTeamsToSeed = mutableListOf<Team>()
@@ -2261,15 +2234,18 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
                 dbTeams = finalTeams
             }
 
-            // 3. Generate fresh, procedurally aligned players for active country clubs
-            val allPlayersToSave = mutableListOf<Player>()
-            for (t in dbTeams) {
-                if (t.country == activeCountry || t.id == teamId) {
-                    val roster = DefaultData.generateRosterForTeam(t.id, t.rating, t.name, t.country)
-                    allPlayersToSave.addAll(roster)
+            // 4. Generate fresh players if roster list is empty
+            val currentPlayersAfterReset = repo.getAllPlayers()
+            if (currentPlayersAfterReset.isEmpty()) {
+                val allPlayersToSave = mutableListOf<Player>()
+                for (t in dbTeams) {
+                    if (t.country == activeCountry || t.id == teamId) {
+                        val roster = DefaultData.generateRosterForTeam(t.id, t.rating, t.name, t.country)
+                        allPlayersToSave.addAll(roster)
+                    }
                 }
+                repo.savePlayers(allPlayersToSave)
             }
-            repo.savePlayers(allPlayersToSave)
 
             // 4. Generate Fixtures!
             val season = 2026

@@ -8,6 +8,7 @@ import com.example.data.ClubLegendDao
 import com.example.data.CoachOfferDao
 import com.example.data.FixtureDao
 import com.example.data.GameRepository
+import com.example.data.GamePreferencesRepository
 import com.example.data.GameSaveDao
 import com.example.data.HistoricalRecordDao
 import com.example.data.LeaguesRepository
@@ -142,5 +143,14 @@ object RepositoryModule {
         dataStore: DataStore<Preferences>
     ): LeaguesRepository {
         return LeaguesRepository(apiService, dataStore)
+    }
+
+    @Provides
+    @Singleton
+    fun provideGamePreferencesRepository(
+        dataStore: DataStore<Preferences>,
+        @ApplicationContext context: Context
+    ): GamePreferencesRepository {
+        return GamePreferencesRepository(dataStore, context)
     }
 }

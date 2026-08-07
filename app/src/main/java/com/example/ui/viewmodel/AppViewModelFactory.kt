@@ -40,7 +40,7 @@ class AppViewModelFactory(
                 LeagueSelectionViewModel(leaguesRepository, application) as T
             }
             modelClass.isAssignableFrom(PlayerViewModel::class.java) -> {
-                PlayerViewModel(gameRepository, application) as T
+                PlayerViewModel(gameRepository) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

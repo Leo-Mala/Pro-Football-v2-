@@ -59,4 +59,16 @@ object AppModule {
     fun provideGenerateCalendarUseCase(repository: GameRepository): GenerateCalendarUseCase {
         return GenerateCalendarUseCase(repository)
     }
+
+    @Provides
+    @Singleton
+    fun provideYouthAcademyUseCase(): com.example.usecase.YouthAcademyUseCase {
+        return com.example.usecase.YouthAcademyUseCase()
+    }
+
+    @Provides
+    @Singleton
+    fun provideTacticsUseCase(): com.example.usecase.TacticsUseCase {
+        return com.example.usecase.TacticsUseCase()
+    }
 }

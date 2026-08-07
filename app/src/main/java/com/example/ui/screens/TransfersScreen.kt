@@ -210,7 +210,7 @@ fun MarketTab(viewModel: GameViewModel) {
                         Text("📩 PROPOSTAS RECEBIDAS PELO SEU ELENCO (${incomingOffers.size})", color = AccentLime, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         Spacer(modifier = Modifier.height(4.dp))
                     }
-                    items(incomingOffers) { offer ->
+                    items(incomingOffers, key = { it.id }) { offer ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -449,7 +449,7 @@ fun MarketTab(viewModel: GameViewModel) {
                         }
                     }
                 } else {
-                    items(availablePlayers) { player ->
+                    items(availablePlayers, key = { it.id }) { player ->
                         val club = allTeams.find { it.id == player.teamId } ?: GlobalFootballSystem.getTeamByGlobalId(player.teamId)
                         val isGlobalReveal = save?.globalScoutRevealWeeksRemaining ?: 0 > 0
                         val scoutedLevel = player.scoutedLevel

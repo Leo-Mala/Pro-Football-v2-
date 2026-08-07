@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 fun GameViewModel.importBanData(data: String, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
     viewModelScope.launch(Dispatchers.IO) {
@@ -136,23 +137,34 @@ fun GameViewModel.saveTeamStrength(teamId: Long, attack: Int, mid: Int, def: Int
         val team = repo.getTeam(teamId) ?: return@launch
         repo.updateTeam(team.copy(rating = newRating))
 
-        // Atualizar também os atributos individuais dos jogadores do time
+        // Atualizar também os atributos individuais dos jogadores do time proporcionalmente
         val players = repo.getPlayersByTeam(teamId)
         val updatedPlayers = players.map { player ->
-            val posEnum = Posicao.fromCode(player.position)
-            val newAttributes = CalculadoraNota.gerarAtributosAleatorios(posEnum, targetBaseForce = newRating)
-            val newJson = AtributosConverter.atributosToJson(newAttributes)
-            
+            val currentAttr = player.getAtributosObject()
+            val oldForce = player.force.coerceAtLeast(1)
+            val ratio = newRating.toDouble() / oldForce.toDouble()
+
+            // Escala os atributos mantendo as proporções originais do atleta
+            val scaledAttr = currentAttr.copy(
+                finalizacao = (currentAttr.finalizacao * ratio).roundToInt().coerceIn(10, 99),
+                passe = (currentAttr.passe * ratio).roundToInt().coerceIn(10, 99),
+                velocidade = (currentAttr.velocidade * ratio).roundToInt().coerceIn(10, 99),
+                forca = (currentAttr.forca * ratio).roundToInt().coerceIn(10, 99),
+                visaoJogo = (currentAttr.visaoJogo * ratio).roundToInt().coerceIn(10, 99),
+                desarme = (currentAttr.desarme * ratio).roundToInt().coerceIn(10, 99)
+            )
+
+            val newJson = AtributosConverter.atributosToJson(scaledAttr)
             player.copy(
                 force = newRating,
                 potential = maxOf(player.potential, newRating + 3).coerceIn(15, 99),
                 atributosJson = newJson,
-                finishing = newAttributes.finalizacao,
-                passing = newAttributes.passe,
-                pace = newAttributes.velocidade,
-                strength = newAttributes.forca,
-                vision = newAttributes.visaoJogo,
-                defense = newAttributes.desarme
+                finishing = scaledAttr.finalizacao,
+                passing = scaledAttr.passe,
+                pace = scaledAttr.velocidade,
+                strength = scaledAttr.forca,
+                vision = scaledAttr.visaoJogo,
+                defense = scaledAttr.desarme
             )
         }
         repo.updatePlayers(updatedPlayers)
