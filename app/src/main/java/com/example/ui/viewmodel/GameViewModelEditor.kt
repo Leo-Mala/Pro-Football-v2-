@@ -130,6 +130,17 @@ fun GameViewModel.saveTeamFromEditor(team: Team) {
     }
 }
 
+fun GameViewModel.saveTeamStrength(teamId: Long, newAttack: Int, newMid: Int, newDef: Int) {
+    val calculatedRating = ((newAttack + newMid + newDef) / 3).coerceIn(30, 99)
+    viewModelScope.launch(Dispatchers.IO) {
+        val existingTeam = repo.getTeam(teamId)
+        if (existingTeam != null) {
+            val updatedTeam = existingTeam.copy(rating = calculatedRating)
+            repo.saveTeams(listOf(updatedTeam))
+        }
+    }
+}
+
 fun GameViewModel.deleteTeamFromEditor(teamId: Long) {
     viewModelScope.launch(Dispatchers.IO) {
         repo.deleteTeam(teamId)

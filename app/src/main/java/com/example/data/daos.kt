@@ -23,6 +23,9 @@ interface TeamDao {
     @Query("SELECT * FROM teams ORDER BY division ASC, rating DESC, name ASC")
     fun getAllTeamsFlow(): Flow<List<Team>>
 
+    @Query("SELECT * FROM teams WHERE country = :leagueCountry ORDER BY division ASC, rating DESC, name ASC")
+    fun getTeamsByLeagueFlow(leagueCountry: String): Flow<List<Team>>
+
     @Query("SELECT * FROM teams ORDER BY division ASC, rating DESC, name ASC")
     suspend fun getAllTeams(): List<Team>
 

@@ -56,6 +56,16 @@ class LeagueSelectionViewModel @Inject constructor(
         _selectedLeagues.value = current
     }
 
+    fun refreshTeams() {
+        loadLeagues()
+    }
+
+    fun loadTeamsForLeague(leagueName: String) {
+        viewModelScope.launch {
+            loadLeagues()
+        }
+    }
+
     fun saveSelection() {
         viewModelScope.launch {
             repository.saveSelectedLeagues(_selectedLeagues.value)

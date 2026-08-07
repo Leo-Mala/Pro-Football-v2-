@@ -8,6 +8,7 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun <R> runInTransaction(block: suspend () -> R): R = db.withTransaction(block)
     val gameSaveFlow: Flow<GameSave?> = db.gameSaveDao().getGameSaveFlow()
     val allTeamsFlow: Flow<List<Team>> = db.teamDao().getAllTeamsFlow()
+    fun getTeamsByLeagueFlow(leagueCountry: String): Flow<List<Team>> = db.teamDao().getTeamsByLeagueFlow(leagueCountry)
     val allPlayersFlow: Flow<List<Player>> = db.playerDao().getAllPlayersFlow()
     val allLeaguesFlow: Flow<List<League>> = db.leagueDao().getAllLeaguesFlow()
     val allFixturesFlow: Flow<List<Fixture>> = db.fixtureDao().getFixturesFlow()

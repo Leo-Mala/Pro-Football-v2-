@@ -46,6 +46,11 @@ fun LeagueSelectionScreen(
     selectionViewModel: LeagueSelectionViewModel = viewModel()
 ) {
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        selectionViewModel.refreshTeams()
+    }
+
     val allLeagues by selectionViewModel.allLeagues.collectAsStateWithLifecycle()
     val selectedLeagues by selectionViewModel.selectedLeagues.collectAsStateWithLifecycle()
     val isLoadingLeagues by selectionViewModel.isLoading.collectAsStateWithLifecycle()
