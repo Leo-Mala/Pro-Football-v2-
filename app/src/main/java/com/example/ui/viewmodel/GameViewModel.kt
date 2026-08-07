@@ -2219,11 +2219,13 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         val activeCountry = _selectedCountry.value
 
         repo.withTransaction {
-            // 1. Reset old save data
+            // 1. Reset old save data & fixtures
             repo.deleteSave()
             repo.deletePlayers()
             repo.deleteFixtures()
             repo.deleteOffers()
+            repo.deleteOrders()
+            repo.deleteTransactions()
 
             // 2. Fetch or seed default teams across all countries
             var dbTeams = repo.getAllTeams()
@@ -2274,7 +2276,7 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
             val allGeneratedFixtures = generateFixturesForSeason(season, dbTeams, teamId)
             repo.saveFixtures(allGeneratedFixtures)
 
-            // 5. Create GameSave metadata
+            // 5. Create GameSave metadata POR ÚLTIMO (navega na UI/emite somente quando tudo estiver pronto)
             val playerSelectedTeam = dbTeams.find { it.id == teamId }
             val initialAcademyProspects = generateInitialProspects(activeCountry)
             val initialSocioTorcedores = (playerSelectedTeam?.rating ?: 50) * 400

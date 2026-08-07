@@ -747,6 +747,22 @@ fun DashboardTab(
     val nextFixture by viewModel.playerNextFixture.collectAsStateWithLifecycle()
     val playerTeam by viewModel.playerTeam.collectAsStateWithLifecycle()
     val allTeams by viewModel.allTeams.collectAsStateWithLifecycle()
+
+    // Buscar times com fallback seguro para time virtual caso seja nulo ou carregando
+    val homeTeam = remember(nextFixture, allTeams) {
+        nextFixture?.let { fix ->
+            allTeams.find { it.id == fix.homeTeamId } 
+                ?: GlobalFootballSystem.getVirtualTeam(fix.homeTeamId)
+        }
+    }
+
+    val awayTeam = remember(nextFixture, allTeams) {
+        nextFixture?.let { fix ->
+            allTeams.find { it.id == fix.awayTeamId } 
+                ?: GlobalFootballSystem.getVirtualTeam(fix.awayTeamId)
+        }
+    }
+
     val roster by viewModel.playerRoster.collectAsStateWithLifecycle()
     val allFixtures by viewModel.allFixtures.collectAsStateWithLifecycle()
     val formation by viewModel.playerFormation.collectAsStateWithLifecycle()

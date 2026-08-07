@@ -130,14 +130,32 @@ fun GameViewModel.saveTeamFromEditor(team: Team) {
     }
 }
 
-fun GameViewModel.saveTeamStrength(teamId: Long, newAttack: Int, newMid: Int, newDef: Int) {
-    val calculatedRating = ((newAttack + newMid + newDef) / 3).coerceIn(30, 99)
+fun GameViewModel.saveTeamStrength(teamId: Long, attack: Int, mid: Int, def: Int) {
     viewModelScope.launch(Dispatchers.IO) {
-        val existingTeam = repo.getTeam(teamId)
-        if (existingTeam != null) {
-            val updatedTeam = existingTeam.copy(rating = calculatedRating)
-            repo.saveTeams(listOf(updatedTeam))
+        val newRating = ((attack + mid + def) / 3).coerceIn(15, 99)
+        val team = repo.getTeam(teamId) ?: return@launch
+        repo.updateTeam(team.copy(rating = newRating))
+
+        // Atualizar também os atributos individuais dos jogadores do time
+        val players = repo.getPlayersByTeam(teamId)
+        val updatedPlayers = players.map { player ->
+            val posEnum = Posicao.fromCode(player.position)
+            val newAttributes = CalculadoraNota.gerarAtributosAleatorios(posEnum, targetBaseForce = newRating)
+            val newJson = AtributosConverter.atributosToJson(newAttributes)
+            
+            player.copy(
+                force = newRating,
+                potential = maxOf(player.potential, newRating + 3).coerceIn(15, 99),
+                atributosJson = newJson,
+                finishing = newAttributes.finalizacao,
+                passing = newAttributes.passe,
+                pace = newAttributes.velocidade,
+                strength = newAttributes.forca,
+                vision = newAttributes.visaoJogo,
+                defense = newAttributes.desarme
+            )
         }
+        repo.updatePlayers(updatedPlayers)
     }
 }
 
