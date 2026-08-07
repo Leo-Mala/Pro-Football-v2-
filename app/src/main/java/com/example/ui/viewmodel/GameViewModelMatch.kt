@@ -72,7 +72,17 @@ suspend fun GameViewModel.runMatchSimulationLoop() {
         _matchHomeScore.value = eventsUpToM.count { it.type == "GOAL" && it.isHomeEvent }
         _matchAwayScore.value = eventsUpToM.count { it.type == "GOAL" && !it.isHomeEvent }
 
-        delay(getDelayForSpeed(liveMatchSpeed.value))
+        var remainingMs = getDelayForSpeed(liveMatchSpeed.value)
+        while (remainingMs > 0 && _matchState.value == GameViewModel.MatchState.PLAYING) {
+            val step = 50L.coerceAtMost(remainingMs)
+            delay(step)
+            val currentTargetDelay = getDelayForSpeed(liveMatchSpeed.value)
+            if (currentTargetDelay < remainingMs) {
+                remainingMs = currentTargetDelay
+            } else {
+                remainingMs -= step
+            }
+        }
     }
 
     if (m >= 90 && _matchState.value == GameViewModel.MatchState.PLAYING) {

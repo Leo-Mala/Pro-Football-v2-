@@ -856,10 +856,13 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
 
     fun getDelayForSpeed(speed: String): Long {
         return when (speed) {
-            "Tempo Real" -> 2000L
-            "1.5x" -> 1333L
-            "2x" -> 1000L
-            else -> 2000L
+            "Tempo Real", "1x", "TR" -> 1600L
+            "1.5x" -> 1100L
+            "2x" -> 800L
+            "4x" -> 350L
+            "8x" -> 150L
+            "10x", "MAX" -> 50L
+            else -> 1600L
         }
     }
 

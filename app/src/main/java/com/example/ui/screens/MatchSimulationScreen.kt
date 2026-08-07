@@ -245,7 +245,7 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                listOf("Tempo Real", "2x", "4x").forEach { speedItem ->
+                listOf("Tempo Real", "2x", "4x", "8x").forEach { speedItem ->
                     val isSelected = (liveMatchSpeed == speedItem)
                     val label = if (speedItem == "Tempo Real") "TR" else speedItem
                     Box(

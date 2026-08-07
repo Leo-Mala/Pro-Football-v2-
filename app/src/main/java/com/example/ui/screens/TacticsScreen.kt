@@ -1219,6 +1219,51 @@ fun TacticalControlDialog(
                                     fontWeight = FontWeight.Bold
                                 )
 
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = CardSurfaceDark),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .padding(16.dp)
+                                            .fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = "Velocidade da Simulação em Tempo Real",
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            listOf("Tempo Real", "2x", "4x", "8x").forEach { spd ->
+                                                val isSel = (liveMatchSpeed == spd)
+                                                Button(
+                                                    onClick = { viewModel.changeLiveMatchSpeed(spd) },
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = if (isSel) AccentGold else Color.White.copy(alpha = 0.1f),
+                                                        contentColor = if (isSel) TurfDeepGreen else Color.White
+                                                    ),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    modifier = Modifier.weight(1f),
+                                                    contentPadding = PaddingValues(vertical = 6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (spd == "Tempo Real") "TR" else spd,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 val infiniteStaminaEnabled by viewModel.infiniteStaminaEnabled.collectAsStateWithLifecycle()
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
