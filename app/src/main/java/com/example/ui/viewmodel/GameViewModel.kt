@@ -1346,7 +1346,9 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
                             }
                         }
                     } catch (e: Exception) {
-                        android.util.Log.e("GameViewModel", "Erro durante a simulação de temporada", e)
+                        if (com.example.BuildConfig.DEBUG) {
+                            android.util.Log.e("GameViewModel", "Erro durante a simulação de temporada", e)
+                        }
                         _simulationLogs.value = listOf("Erro na simulação: ${e.localizedMessage ?: "Erro desconhecido"}") + _simulationLogs.value
                     } finally {
                         _isSimulatingSeason.value = false

@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import androidx.annotation.Keep
 import com.squareup.moshi.FromJson
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonAdapter
@@ -16,6 +17,7 @@ import java.io.InputStream
 import java.time.LocalDate
 import java.time.Period
 
+@Keep
 @JsonClass(generateAdapter = true)
 data class PlayerJson(
     @Json(name = "id") val id: Long? = null,
@@ -44,6 +46,7 @@ data class PlayerJson(
     @Json(name = "defense") val defense: Int? = null
 )
 
+@Keep
 @JsonClass(generateAdapter = true)
 data class PlayerAttributesJson(
     @Json(name = "finishing") val finishing: Int? = 50,
@@ -54,6 +57,7 @@ data class PlayerAttributesJson(
     @Json(name = "defense") val defense: Int? = 50
 )
 
+@Keep
 @JsonClass(generateAdapter = true)
 data class TeamJson(
     @Json(name = "id") val id: Long? = null,
@@ -64,23 +68,27 @@ data class TeamJson(
     @Json(name = "badge_url") val badgeUrl: String? = null
 )
 
+@Keep
 @JsonClass(generateAdapter = true)
 data class FullJsonDatabaseResponse(
     @Json(name = "teams") val teams: List<TeamJson>? = null,
     @Json(name = "players") val players: List<PlayerJson>? = null
 )
 
+@Keep
 data class ParsedJsonResult(
     val teams: List<Team> = emptyList(),
     val players: List<Player> = emptyList()
 )
 
+@Keep
 @JsonClass(generateAdapter = true)
 data class PlayerListJsonResponse(
     @Json(name = "players") val players: List<PlayerJson>? = null,
     @Json(name = "teams") val teams: List<TeamJson>? = null
 )
 
+@Keep
 @JsonClass(generateAdapter = true)
 data class ApiPlayer(
     @Json(name = "idPlayer") val idPlayer: String? = null,
@@ -93,6 +101,7 @@ data class ApiPlayer(
     @Json(name = "strThumb") val strThumb: String? = null
 )
 
+@Keep
 @JsonClass(generateAdapter = true)
 data class SportsDbPlayersResponse(
     @Json(name = "player") val player: List<ApiPlayer>? = null,
