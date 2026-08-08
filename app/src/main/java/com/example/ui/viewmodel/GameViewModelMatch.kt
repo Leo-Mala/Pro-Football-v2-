@@ -139,53 +139,51 @@ fun GameViewModel.skipLiveMatch(fixture: Fixture? = null) {
     }
 }
 
-fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: List<Any>) {
-    viewModelScope.launch(Dispatchers.IO) {
-        @Suppress("UNCHECKED_CAST")
-        val detailEvents = events as? List<GameEngine.MatchEventDetail> ?: return@launch
-        val playerIds = detailEvents.mapNotNull { it.playerId }.distinct()
-        if (playerIds.isEmpty()) return@launch
+suspend fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: List<Any>) {
+    @Suppress("UNCHECKED_CAST")
+    val detailEvents = events as? List<GameEngine.MatchEventDetail> ?: return
+    val playerIds = detailEvents.mapNotNull { it.playerId }.distinct()
+    if (playerIds.isEmpty()) return
 
-        val playersToUpdate = mutableListOf<Player>()
-        for (pid in playerIds) {
-            val p = repo.getPlayer(pid) ?: continue
-            var goals = p.careerGoals
-            var yellow = p.yellowCardsAccumulated
-            var isSuspended = p.suspensionWeeksRemaining
-            var injury = p.injuryWeeksRemaining
+    val playersToUpdate = mutableListOf<Player>()
+    for (pid in playerIds) {
+        val p = repo.getPlayer(pid) ?: continue
+        var goals = p.careerGoals
+        var yellow = p.yellowCardsAccumulated
+        var isSuspended = p.suspensionWeeksRemaining
+        var injury = p.injuryWeeksRemaining
 
-            val pEvents = detailEvents.filter { it.playerId == pid || it.scorerId == pid }
-            for (ev in pEvents) {
-                when (ev.type) {
-                    "GOAL" -> if (ev.scorerId == pid) goals += 1
-                    "CARD_YELLOW" -> {
-                        yellow += 1
-                        if (yellow >= 3) {
-                            yellow = 0
-                            isSuspended = 1
-                        }
-                    }
-                    "CARD_RED" -> {
+        val pEvents = detailEvents.filter { it.playerId == pid || it.scorerId == pid }
+        for (ev in pEvents) {
+            when (ev.type) {
+                "GOAL" -> if (ev.scorerId == pid) goals += 1
+                "CARD_YELLOW" -> {
+                    yellow += 1
+                    if (yellow >= 3) {
+                        yellow = 0
                         isSuspended = 1
                     }
-                    "INJURY" -> {
-                        injury = (1..4).random()
-                    }
+                }
+                "CARD_RED" -> {
+                    isSuspended = 1
+                }
+                "INJURY" -> {
+                    injury = (1..4).random()
                 }
             }
-            playersToUpdate.add(
-                p.copy(
-                    careerGoals = goals,
-                    careerApps = p.careerApps + 1,
-                    yellowCardsAccumulated = yellow,
-                    suspensionWeeksRemaining = isSuspended,
-                    injuryWeeksRemaining = injury
-                )
+        }
+        playersToUpdate.add(
+            p.copy(
+                careerGoals = goals,
+                careerApps = p.careerApps + 1,
+                yellowCardsAccumulated = yellow,
+                suspensionWeeksRemaining = isSuspended,
+                injuryWeeksRemaining = injury
             )
-        }
-        if (playersToUpdate.isNotEmpty()) {
-            repo.updatePlayers(playersToUpdate)
-        }
+        )
+    }
+    if (playersToUpdate.isNotEmpty()) {
+        repo.updatePlayers(playersToUpdate)
     }
 }
 
@@ -254,8 +252,10 @@ suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
                 val lowerTeams = teamsByDiv[div + 1] ?: emptyList()
 
                 if (upperTeams.size >= 4 && lowerTeams.size >= 4) {
-                    val upperStandings = calculateSeasonStandings(upperTeams, seasonFixtures, "DIV_$div")
-                    val lowerStandings = calculateSeasonStandings(lowerTeams, seasonFixtures, "DIV_${div + 1}")
+                    val upperCode = when (div) { 1 -> "SERIE_A"; 2 -> "SERIE_B"; 3 -> "SERIE_C"; else -> "SERIE_D" }
+                    val lowerCode = when (div + 1) { 1 -> "SERIE_A"; 2 -> "SERIE_B"; 3 -> "SERIE_C"; else -> "SERIE_D" }
+                    val upperStandings = calculateSeasonStandings(upperTeams, seasonFixtures, upperCode)
+                    val lowerStandings = calculateSeasonStandings(lowerTeams, seasonFixtures, lowerCode)
 
                     val relegated = upperStandings.takeLast(4).map { it.first }
                     val promoted = lowerStandings.take(4).map { it.first }
@@ -307,7 +307,18 @@ suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
 
 private fun calculateSeasonStandings(teams: List<Team>, fixtures: List<Fixture>, compType: String): List<Pair<Team, SeasonStandingRow>> {
     val map = teams.associateWith { SeasonStandingRow(it.name) }.toMutableMap()
-    val relevantFixtures = fixtures.filter { it.competitionType == compType && it.isPlayed }
+    val altCompType = when (compType) {
+        "SERIE_A" -> "DIV_1"
+        "SERIE_B" -> "DIV_2"
+        "SERIE_C" -> "DIV_3"
+        "SERIE_D" -> "DIV_4"
+        "DIV_1" -> "SERIE_A"
+        "DIV_2" -> "SERIE_B"
+        "DIV_3" -> "SERIE_C"
+        "DIV_4" -> "SERIE_D"
+        else -> compType
+    }
+    val relevantFixtures = fixtures.filter { (it.competitionType == compType || it.competitionType == altCompType) && it.isPlayed }
 
     for (f in relevantFixtures) {
         val homeT = teams.find { it.id == f.homeTeamId }

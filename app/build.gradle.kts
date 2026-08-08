@@ -99,6 +99,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
+  implementation("com.google.code.gson:gson:2.10.1")
   implementation(libs.okhttp)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

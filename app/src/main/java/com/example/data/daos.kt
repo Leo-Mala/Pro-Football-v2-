@@ -184,6 +184,9 @@ interface TransactionRecordDao {
     @Query("SELECT * FROM transaction_history ORDER BY id DESC")
     fun getAllTransactionsFlow(): Flow<List<TransactionRecord>>
 
+    @Query("SELECT * FROM transaction_history ORDER BY id DESC")
+    suspend fun getAllTransactions(): List<TransactionRecord>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: TransactionRecord)
 

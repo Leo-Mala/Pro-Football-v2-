@@ -57,13 +57,17 @@ class SimulateWeekUseCase(private val repository: GameRepository) {
         val updatedFixtures = mutableListOf<Fixture>()
 
         for (fixture in unplayedFixtures) {
-            val homeTeam = teamMap[fixture.homeTeamId]
-            val awayTeam = teamMap[fixture.awayTeamId]
+            val homeTeam = teamMap[fixture.homeTeamId] ?: com.example.data.Team(id = fixture.homeTeamId, name = "Time A", city = "Cidade", state = "BR", division = 1, rating = 50)
+            val awayTeam = teamMap[fixture.awayTeamId] ?: com.example.data.Team(id = fixture.awayTeamId, name = "Time B", city = "Cidade", state = "BR", division = 1, rating = 50)
 
-            val homeRating = homeTeam?.rating ?: 50
-            val awayRating = awayTeam?.rating ?: 50
-
-            val (homeScore, awayScore) = calculateCpuMatchScore(homeRating, awayRating)
+            val isRivalry = (homeTeam.rivalTeamId == awayTeam.id)
+            val seed = (season * 1000L + week * 100L + fixture.id)
+            val (homeScore, awayScore) = com.example.data.GameEngine.simulateMatchInstant(
+                homeTeam = homeTeam,
+                awayTeam = awayTeam,
+                isRivalry = isRivalry,
+                randomSeed = seed
+            )
 
             var homePen: Int? = null
             var awayPen: Int? = null

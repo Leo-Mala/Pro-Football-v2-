@@ -25,6 +25,7 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun deleteSave() = db.gameSaveDao().deleteSave()
     
     suspend fun saveTransaction(record: TransactionRecord) = db.transactionRecordDao().insertTransaction(record)
+    suspend fun getAllTransactions(): List<TransactionRecord> = db.transactionRecordDao().getAllTransactions()
     suspend fun deleteTransactions() = db.transactionRecordDao().deleteTransactions()
 
     suspend fun getOrders(): List<TransferOrder> = db.transferOrderDao().getAllOrders()

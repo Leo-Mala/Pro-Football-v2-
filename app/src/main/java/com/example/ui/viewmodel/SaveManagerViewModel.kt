@@ -5,10 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
 import com.example.data.DefaultData
+import com.example.data.Fixture
 import com.example.data.GameCalendar
 import com.example.data.GameRepository
 import com.example.data.GameSave
+import com.example.data.HistoricalRecord
+import com.example.data.Player
 import com.example.data.Team
+import com.example.data.TransactionRecord
+import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -139,16 +144,16 @@ class SaveManagerViewModel(
                 // Save Game State
                 repo.saveGameSave(newSave)
 
-                // Populate default teams and players into the new save database
-                var defaultTeams = defaultRepository.getAllTeams()
-                var defaultPlayers = defaultRepository.getAllPlayers()
+                // Populate fresh immutable initial game data for all countries/leagues
+                val initialTeams = mutableListOf<Team>()
+                val initialPlayers = mutableListOf<Player>()
 
-                if (defaultTeams.isEmpty()) {
-                    val countryKey = selectedTeam.country ?: "Brasil"
+                for (countryKey in com.example.data.GlobalFootballSystem.keys) {
                     val countryTeams = DefaultData.getTeamsForCountry(countryKey)
-                    val generatedTeams = countryTeams.map { t ->
+                    for (t in countryTeams) {
                         val globalId = com.example.data.GlobalFootballSystem.getGlobalId(countryKey, t.name)
-                        Team(
+                        val isUserTeam = (globalId == selectedTeam.id)
+                        val teamObj = Team(
                             id = globalId,
                             name = t.name,
                             city = t.city,
@@ -157,18 +162,17 @@ class SaveManagerViewModel(
                             division = t.division,
                             rating = t.rating,
                             stadiumName = t.stadium,
-                            logoUrl = DefaultData.getLogoForTeam(t.name, countryKey)
+                            logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
+                            isPlayerControlled = isUserTeam
                         )
+                        initialTeams.add(teamObj)
+                        val roster = DefaultData.generateRosterForTeam(globalId, t.rating, t.name, countryKey)
+                        initialPlayers.addAll(roster)
                     }
-                    val generatedPlayers = generatedTeams.flatMap { t ->
-                        DefaultData.generateRosterForTeam(t.id, t.rating, t.name, countryKey)
-                    }
-                    defaultTeams = generatedTeams
-                    defaultPlayers = generatedPlayers
                 }
 
-                repo.saveTeams(defaultTeams)
-                repo.savePlayers(defaultPlayers)
+                repo.saveTeams(initialTeams)
+                repo.savePlayers(initialPlayers)
             }
 
             // Generate initial fixtures for Season 2026
@@ -235,5 +239,70 @@ class SaveManagerViewModel(
         _currentSaveId.value = null
         _gameSave.value = null
         loadSaveSlots()
+    }
+
+    private fun getRepositoryForSlot(slotId: String): GameRepository {
+        val dbName = if (slotId == "1") "brasfut_retro_database" else "brasfut_retro_database_$slotId"
+        val dbInstance = AppDatabase.getDatabaseWithName(context, dbName)
+        return GameRepository(dbInstance)
+    }
+
+    data class SaveBackupData(
+        val save: GameSave,
+        val teams: List<Team>,
+        val players: List<Player>,
+        val fixtures: List<Fixture>,
+        val records: List<HistoricalRecord>,
+        val transactions: List<TransactionRecord>
+    )
+
+    suspend fun exportSaveToJson(slotId: String): String {
+        return try {
+            val repo = getRepositoryForSlot(slotId)
+            val save = repo.getGameSave() ?: return ""
+            val teams = repo.getAllTeams()
+            val players = repo.getAllPlayers()
+            val fixtures = repo.getAllFixtures()
+            val records = repo.getAllHistoricalRecords()
+            val transactions = repo.getAllTransactions()
+
+            val backup = SaveBackupData(save, teams, players, fixtures, records, transactions)
+            Gson().toJson(backup)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    suspend fun importSaveFromJson(slotId: String, jsonStr: String): Boolean {
+        return try {
+            val gson = Gson()
+            val backup = gson.fromJson(jsonStr, SaveBackupData::class.java) ?: return false
+            val repo = getRepositoryForSlot(slotId)
+            repo.withTransaction {
+                repo.deleteSave()
+                repo.deleteTeams()
+                repo.deletePlayers()
+                repo.deleteFixtures()
+                repo.deleteRecords()
+                repo.deleteTransactions()
+
+                repo.saveGameSave(backup.save)
+                repo.saveTeams(backup.teams)
+                repo.savePlayers(backup.players)
+                repo.saveFixtures(backup.fixtures)
+                val recordsList = backup.records ?: emptyList()
+                for (rec in recordsList) {
+                    repo.saveRecord(rec)
+                }
+                val txList = backup.transactions ?: emptyList()
+                for (tx in txList) {
+                    repo.saveTransaction(tx)
+                }
+            }
+            loadSaveSlots()
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 }

@@ -1315,7 +1315,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             if (!hasSelfHealedThisSave) {
                                 hasSelfHealedThisSave = true
                                 val allPlayers = currentRepository.allPlayersFlow.first()
-                                val duplicatesGrouped = allPlayers.groupBy { Pair(it.teamId, it.name) }
+                                val duplicatesGrouped = allPlayers.groupBy { Pair(Pair(it.teamId, it.name), Triple(it.age, it.position, it.force)) }
                                 val idsToDelete = mutableListOf<Long>()
                                 for ((key, group) in duplicatesGrouped) {
                                     if (group.size > 1) {

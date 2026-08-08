@@ -957,7 +957,8 @@ object DefaultData {
 
     fun generateTeamsForCountry(country: String, sizes: List<Int>, preDefined: List<TeamTemplate>): List<TeamTemplate> {
         val list = mutableListOf<TeamTemplate>()
-        val random = java.util.Random()
+        val countrySeed = country.hashCode().toLong() and 0x7FFFFFFF
+        val random = java.util.Random(countrySeed)
         
         for (divisionIndex in sizes.indices) {
             val div = divisionIndex + 1

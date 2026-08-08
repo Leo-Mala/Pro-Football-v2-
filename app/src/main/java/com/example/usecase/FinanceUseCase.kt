@@ -10,6 +10,10 @@ import com.example.data.TransactionRecord
  */
 class FinanceUseCase(private val repository: GameRepository) {
 
+    companion object {
+        const val BANK_LOAN_WEEKLY_INTEREST_RATE = 0.002
+    }
+
     sealed class FinanceResult {
         data class Success(val updatedSave: GameSave, val message: String) : FinanceResult()
         data class Error(val reason: String) : FinanceResult()
@@ -55,10 +59,11 @@ class FinanceUseCase(private val repository: GameRepository) {
         val totalWeeklyIncome = socioRevenue + sponsorRevenue + ticketRevenue
         
         // Folha salarial semanal dos jogadores
-        val playerSalaries = if (userPlayers.isNotEmpty()) userPlayers.sumOf { it.salary } else 150000L
+        val roster = if (userPlayers.isNotEmpty()) userPlayers else repository.getPlayersByTeam(save.playerTeamId)
+        val playerSalaries = roster.sumOf { it.salary }.coerceAtLeast(30000L)
 
-        // Pagamento de juros de empréstimo (5% semanal do valor devido)
-        val loanInterest = if (save.loanAmount > 0L) (save.loanAmount * 0.05).toLong() else 0L
+        // Pagamento de juros de empréstimo (0.2% semanal do valor devido)
+        val loanInterest = if (save.loanAmount > 0L) (save.loanAmount * BANK_LOAN_WEEKLY_INTEREST_RATE).toLong() else 0L
 
         // Manutenção de estádio
         val maintenanceCost = (save.stadiumCapacity * 2L)
