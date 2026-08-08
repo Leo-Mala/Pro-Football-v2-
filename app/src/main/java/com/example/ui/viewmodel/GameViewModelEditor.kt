@@ -8,36 +8,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-fun GameViewModel.importBanData(data: String, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
-    viewModelScope.launch(Dispatchers.IO) {
-        try {
-            onSuccess("Dados BAN importados com sucesso!")
-        } catch (e: Exception) {
-            onError(e.message ?: "Erro ao importar BAN data")
-        }
-    }
-}
-
-fun GameViewModel.importCustomData(jsonString: String, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
-    viewModelScope.launch(Dispatchers.IO) {
-        try {
-            onSuccess("Dados customizados importados com sucesso!")
-        } catch (e: Exception) {
-            onError(e.message ?: "Erro ao importar dados customizados")
-        }
-    }
-}
-
-fun GameViewModel.importModFile(uri: Any? = null, context: Any? = null, onSuccess: (String) -> Unit, onError: (String) -> Unit, uriStr: String = "") {
-    viewModelScope.launch(Dispatchers.IO) {
-        try {
-            onSuccess("Mod importado com sucesso!")
-        } catch (e: Exception) {
-            onError(e.message ?: "Erro ao importar mod")
-        }
-    }
-}
-
 fun GameViewModel.ensureSaveActiveForEditor() {
     viewModelScope.launch(Dispatchers.IO) {
         if (_currentSaveId.value == null) {

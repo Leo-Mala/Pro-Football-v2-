@@ -11,7 +11,6 @@ import androidx.room.TypeConverters
         GameSave::class,
         Team::class,
         Player::class,
-        League::class,
         Fixture::class,
         ClubLegend::class,
         HistoricalRecord::class,
@@ -28,7 +27,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun gameSaveDao(): GameSaveDao
     abstract fun teamDao(): TeamDao
     abstract fun playerDao(): PlayerDao
-    abstract fun leagueDao(): LeagueDao
     abstract fun fixtureDao(): FixtureDao
     abstract fun clubLegendDao(): ClubLegendDao
     abstract fun historicalRecordDao(): HistoricalRecordDao

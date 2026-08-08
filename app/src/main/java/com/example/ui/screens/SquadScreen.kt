@@ -61,7 +61,6 @@ import com.example.ui.viewmodel.MatchViewModel
 import com.example.ui.viewmodel.TransfersViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
-import com.example.ui.viewmodel.LeagueSelectionViewModel
 import com.example.ui.viewmodel.AppViewModelFactory
 import coil.compose.rememberAsyncImagePainter
 
@@ -74,7 +73,6 @@ fun SquadTab(viewModel: GameViewModel) {
     var activeSubTab by remember { mutableStateOf("PROFISSIONAL") }
     var selectedPlayerForDialog by remember { mutableStateOf<Player?>(null) }
     var showAcademyDialog by remember { mutableStateOf(false) }
-    var showJsonImportDialog by remember { mutableStateOf(false) }
 
     val s = saveState
     if (s == null) return
@@ -137,8 +135,7 @@ fun SquadTab(viewModel: GameViewModel) {
                 factory = factory
             )
             PlayerListScreen(
-                viewModel = playerViewModel,
-                onImportJsonClick = { showJsonImportDialog = true }
+                viewModel = playerViewModel
             )
         } else if (activeSubTab == "PROFISSIONAL") {
             Row(
@@ -153,30 +150,15 @@ fun SquadTab(viewModel: GameViewModel) {
                     fontSize = 15.sp
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { showJsonImportDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = CardSurfaceDark, contentColor = AccentLime),
-                        border = BorderStroke(1.dp, AccentLime.copy(alpha = 0.5f)),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.testTag("import_json_squad_button")
-                    ) {
-                        Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("IMPORTAR JSON", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    Button(
-                        onClick = { showAcademyDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = TurfDeepGreen, contentColor = AccentLime),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("REVELAR DA BASE", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
+                Button(
+                    onClick = { showAcademyDialog = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = TurfDeepGreen, contentColor = AccentLime),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("REVELAR DA BASE", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -421,13 +403,6 @@ fun SquadTab(viewModel: GameViewModel) {
                     viewModel.promoteYouthAcademy()
                     showAcademyDialog = false
                 }
-            )
-        }
-
-        if (showJsonImportDialog) {
-            JsonImportDialog(
-                viewModel = viewModel,
-                onDismiss = { showJsonImportDialog = false }
             )
         }
     }

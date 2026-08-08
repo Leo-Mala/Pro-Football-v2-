@@ -101,13 +101,6 @@ data class ApiPlayer(
     @Json(name = "strThumb") val strThumb: String? = null
 )
 
-@Keep
-@JsonClass(generateAdapter = true)
-data class SportsDbPlayersResponse(
-    @Json(name = "player") val player: List<ApiPlayer>? = null,
-    @Json(name = "players") val players: List<ApiPlayer>? = null
-)
-
 fun ApiPlayer.toDomainPlayer(teamId: Long): Player {
     val calculatedAge = try {
         if (!dateBorn.isNullOrEmpty()) {
@@ -250,7 +243,6 @@ class PlayerDataParser(private val moshi: Moshi = defaultMoshi) {
     private val playerListType = Types.newParameterizedType(List::class.java, Player::class.java)
     private val playerListAdapter: JsonAdapter<List<Player>> = moshi.adapter(playerListType)
     private val playerListJsonResponseAdapter: JsonAdapter<PlayerListJsonResponse> = moshi.adapter(PlayerListJsonResponse::class.java)
-    private val sportsDbResponseAdapter: JsonAdapter<SportsDbPlayersResponse> = moshi.adapter(SportsDbPlayersResponse::class.java)
 
     private val teamJsonAdapter: JsonAdapter<TeamJson> = moshi.adapter(TeamJson::class.java)
 
@@ -389,15 +381,6 @@ class PlayerDataParser(private val moshi: Moshi = defaultMoshi) {
                 }
             }.getOrNull()
             ?: emptyList()
-    }
-
-    /**
-     * Deserialize a SportsDB JSON response into domain [Player] objects.
-     */
-    fun parseSportsDbPlayers(jsonString: String, teamId: Long): List<Player> {
-        val response = runCatching { sportsDbResponseAdapter.fromJson(jsonString) }.getOrNull()
-        val apiPlayers = response?.player ?: response?.players ?: emptyList()
-        return apiPlayers.map { it.toDomainPlayer(teamId) }
     }
 
     /**

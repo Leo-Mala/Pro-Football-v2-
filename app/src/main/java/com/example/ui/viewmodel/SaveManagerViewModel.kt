@@ -8,7 +8,6 @@ import com.example.data.DefaultData
 import com.example.data.GameCalendar
 import com.example.data.GameRepository
 import com.example.data.GameSave
-import com.example.data.LeaguesRepository
 import com.example.data.Team
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,7 +33,6 @@ data class SaveSlot(
 @HiltViewModel
 class SaveManagerViewModel @Inject constructor(
     private val defaultRepository: GameRepository,
-    private val leaguesRepository: LeaguesRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 

@@ -29,8 +29,7 @@ import com.example.ui.viewmodel.PlayerViewModel
 @Composable
 fun PlayerListScreen(
     viewModel: PlayerViewModel,
-    modifier: Modifier = Modifier,
-    onImportJsonClick: (() -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -63,19 +62,6 @@ fun PlayerListScreen(
                     color = Color.LightGray,
                     fontSize = 12.sp
                 )
-            }
-
-            if (onImportJsonClick != null) {
-                IconButton(
-                    onClick = onImportJsonClick,
-                    modifier = Modifier.testTag("import_json_header_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.FileUpload,
-                        contentDescription = "Importar JSON",
-                        tint = AccentLime
-                    )
-                }
             }
         }
 

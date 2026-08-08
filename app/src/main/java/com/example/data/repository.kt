@@ -10,7 +10,6 @@ class GameRepository(private val db: AppDatabase) {
     val allTeamsFlow: Flow<List<Team>> = db.teamDao().getAllTeamsFlow()
     fun getTeamsByLeagueFlow(leagueCountry: String): Flow<List<Team>> = db.teamDao().getTeamsByLeagueFlow(leagueCountry)
     val allPlayersFlow: Flow<List<Player>> = db.playerDao().getAllPlayersFlow()
-    val allLeaguesFlow: Flow<List<League>> = db.leagueDao().getAllLeaguesFlow()
     val allFixturesFlow: Flow<List<Fixture>> = db.fixtureDao().getFixturesFlow()
     val allRecordsFlow: Flow<List<HistoricalRecord>> = db.historicalRecordDao().getAllRecordsFlow()
     val coachOffersFlow: Flow<List<CoachOffer>> = db.coachOfferDao().getCoachOffersFlow()
@@ -117,8 +116,4 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun saveOffers(offers: List<CoachOffer>) = db.coachOfferDao().insertOffers(offers)
     suspend fun deleteOffers() = db.coachOfferDao().deleteOffers()
 
-    suspend fun getAllLeagues(): List<League> = db.leagueDao().getAllLeagues()
-    suspend fun getLeague(id: String): League? = db.leagueDao().getLeague(id)
-    suspend fun saveLeagues(leagues: List<League>) = db.leagueDao().insertLeagues(leagues)
-    suspend fun deleteLeagues() = db.leagueDao().deleteLeagues()
 }

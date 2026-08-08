@@ -61,7 +61,6 @@ import com.example.ui.viewmodel.MatchViewModel
 import com.example.ui.viewmodel.TransfersViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
-import com.example.ui.viewmodel.LeagueSelectionViewModel
 import com.example.ui.viewmodel.AppViewModelFactory
 import coil.compose.rememberAsyncImagePainter
 
@@ -305,7 +304,6 @@ fun MainMenuScreen(
     viewModel: GameViewModel,
     onNewGame: () -> Unit,
     onOpenSaves: () -> Unit,
-    onConfigureLeagues: () -> Unit,
     onOpenEditor: () -> Unit
 ) {
     val gameSave by viewModel.gameSave.collectAsStateWithLifecycle()
@@ -490,40 +488,6 @@ fun MainMenuScreen(
 
 
         Spacer(modifier = Modifier.height(30.dp))
-
-        val isSyncing = viewModel.isSyncing.value
-        val syncProgress = viewModel.syncProgress.value
-
-        if (isSyncing) {
-            Dialog(onDismissRequest = {}) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = NeonMidnightSurface),
-                    shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.5.dp, NeonCyanAccent),
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = NeonCyanAccent,
-                            strokeWidth = 4.dp
-                        )
-                        Text(
-                            text = syncProgress ?: "Sincronizando...",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

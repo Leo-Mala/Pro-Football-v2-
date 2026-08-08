@@ -212,22 +212,3 @@ interface TransferOrderDao {
     suspend fun deleteOldOrders(currentSeason: Int)
 }
 
-@Dao
-interface LeagueDao {
-    @Query("SELECT * FROM leagues ORDER BY name ASC")
-    fun getAllLeaguesFlow(): Flow<List<League>>
-
-    @Query("SELECT * FROM leagues ORDER BY name ASC")
-    suspend fun getAllLeagues(): List<League>
-
-    @Query("SELECT * FROM leagues WHERE id = :id")
-    suspend fun getLeague(id: String): League?
-
-    @Transaction
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertLeagues(leagues: List<League>)
-
-    @Query("DELETE FROM leagues")
-    suspend fun deleteLeagues()
-}
-

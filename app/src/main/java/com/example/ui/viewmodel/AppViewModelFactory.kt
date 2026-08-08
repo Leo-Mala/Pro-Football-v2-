@@ -5,9 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.example.data.AppDatabase
 import com.example.data.GameRepository
-import com.example.data.LeaguesRepository
-import com.example.data.TheSportsDbService
-import com.example.data.dataStore
 
 class AppViewModelFactory(
     private val application: Application
@@ -15,8 +12,6 @@ class AppViewModelFactory(
 
     private val db by lazy { AppDatabase.getDatabase(application) }
     private val gameRepository by lazy { GameRepository(db) }
-    private val apiService by lazy { TheSportsDbService.create() }
-    private val leaguesRepository by lazy { LeaguesRepository(apiService, application.dataStore) }
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -34,10 +29,7 @@ class AppViewModelFactory(
                 SquadViewModel(gameRepository) as T
             }
             modelClass.isAssignableFrom(SaveManagerViewModel::class.java) -> {
-                SaveManagerViewModel(gameRepository, leaguesRepository, application) as T
-            }
-            modelClass.isAssignableFrom(LeagueSelectionViewModel::class.java) -> {
-                LeagueSelectionViewModel(leaguesRepository, application) as T
+                SaveManagerViewModel(gameRepository, application) as T
             }
             modelClass.isAssignableFrom(PlayerViewModel::class.java) -> {
                 PlayerViewModel(gameRepository) as T

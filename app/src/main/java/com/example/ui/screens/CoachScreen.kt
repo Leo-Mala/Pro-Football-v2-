@@ -61,7 +61,6 @@ import com.example.ui.viewmodel.MatchViewModel
 import com.example.ui.viewmodel.TransfersViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
-import com.example.ui.viewmodel.LeagueSelectionViewModel
 import com.example.ui.viewmodel.AppViewModelFactory
 import coil.compose.rememberAsyncImagePainter
 
@@ -74,7 +73,6 @@ fun CoachTab(viewModel: GameViewModel) {
     val allFixtures by viewModel.allFixtures.collectAsStateWithLifecycle()
     val allTeams by viewModel.allTeams.collectAsStateWithLifecycle()
 
-    var showJsonImportDialog by remember { mutableStateOf(false) }
     var showEditorDialog by remember { mutableStateOf(false) }
 
     if (showEditorDialog) {
@@ -750,43 +748,7 @@ fun CoachTab(viewModel: GameViewModel) {
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                Divider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "Importação Externa de Jogadores (JSON)",
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Importe plantéis customizados ou listas de jogadores via arquivo .JSON ou texto.",
-                    color = Color.Gray,
-                    fontSize = 11.sp
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    onClick = { showJsonImportDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = TurfDeepGreen, contentColor = AccentLime),
-                    modifier = Modifier.fillMaxWidth().testTag("open_json_import_dialog_button"),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("IMPORTAR JOGADORES (JSON)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
             }
-        }
-
-        if (showJsonImportDialog) {
-            JsonImportDialog(
-                viewModel = viewModel,
-                onDismiss = { showJsonImportDialog = false }
-            )
         }
     }
 }

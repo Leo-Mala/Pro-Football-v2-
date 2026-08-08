@@ -276,23 +276,4 @@ class PlayerViewModel @Inject constructor(
             gameRepository.deletePlayer(playerId)
         }
     }
-
-    fun importPlayersFromJson(jsonString: String, replace: Boolean = false, onComplete: (Boolean, Int, String) -> Unit) {
-        viewModelScope.launch {
-            try {
-                val parsed = PlayerDataParser().parsePlayerList(jsonString)
-                if (parsed.isEmpty()) {
-                    onComplete(false, 0, "Nenhum jogador válido encontrado no JSON fornecido.")
-                    return@launch
-                }
-                if (replace) {
-                    gameRepository.deletePlayers()
-                }
-                gameRepository.savePlayers(parsed)
-                onComplete(true, parsed.size, "Com sucesso! ${parsed.size} jogadores importados no Room.")
-            } catch (e: Exception) {
-                onComplete(false, 0, "Erro ao importar JSON: ${e.message}")
-            }
-        }
-    }
 }
