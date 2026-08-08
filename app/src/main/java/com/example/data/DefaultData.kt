@@ -1160,7 +1160,9 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
                 else -> rand.safeNextInt(10, 40)
             }.coerceIn(10, 99)
 
+            val playerId = if (teamId > 0) (teamId * 1000L + (i + 1L)) else 0L
             val basePlayer = Player(
+                id = playerId,
                 teamId = teamId,
                 name = name,
                 age = age,
