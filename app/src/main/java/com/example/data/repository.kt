@@ -72,6 +72,7 @@ class GameRepository(private val db: AppDatabase) {
         db.historicoEvolucaoDao().insertAll(list)
     }
     suspend fun getHistoricoPorJogador(jogadorId: Long): List<HistoricoEvolucao> = db.historicoEvolucaoDao().getHistoricoPorJogador(jogadorId)
+    suspend fun deleteAllHistorico() = db.historicoEvolucaoDao().deleteAll()
     suspend fun deletePlayer(id: Long) = db.playerDao().deletePlayer(id)
     suspend fun deletePlayers() = db.playerDao().deletePlayers()
 

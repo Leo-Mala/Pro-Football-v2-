@@ -32,19 +32,15 @@ class DatabaseIntegrityUseCase(private val repository: GameRepository) {
         var addedPlayersCount = 0
         var orphanFixedCount = 0
 
-        // 1. Corrigir jogadores órfãos (com teamId inexistente)
-        val orphanPlayers = allPlayers.filter { it.teamId !in teamIds }
-        if (orphanPlayers.isNotEmpty() && teams.isNotEmpty()) {
-            val fixedOrphans = mutableListOf<Player>()
-            var teamIndex = 0
-            for (orphan in orphanPlayers) {
-                val targetTeam = teams[teamIndex % teams.size]
-                fixedOrphans.add(orphan.copy(teamId = targetTeam.id))
-                teamIndex++
+        // 1. Corrigir jogadores órfãos (com teamId inexistente) -> Tornar Agentes Livres (teamId = 0L)
+        val orphanPlayers = allPlayers.filter { it.teamId != 0L && it.teamId !in teamIds }
+        if (orphanPlayers.isNotEmpty()) {
+            val fixedOrphans = orphanPlayers.map { orphan ->
+                orphan.copy(teamId = 0L, isStarter = false)
             }
             repository.updatePlayers(fixedOrphans)
             orphanFixedCount = fixedOrphans.size
-            issues.add("Corrigidos %d jogadores órfãos distribuídos entre os clubes.".format(orphanFixedCount))
+            issues.add("Convertidos %d jogadores órfãos em Agentes Livres (Sem Clube).".format(orphanFixedCount))
         }
 
         // 2. Garantir que todo time tenha no mínimo 16 jogadores e 1 goleiro

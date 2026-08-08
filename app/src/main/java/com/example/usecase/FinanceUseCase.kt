@@ -16,11 +16,32 @@ class FinanceUseCase(private val repository: GameRepository) {
     }
 
     /**
-     * Processa a renda semanal de bilheteria, sócios-torcedores e patrocinadores.
+     * Processa a renda semanal de bilheteria, sócios-torcedores e patrocinadores,
+     * bem como folha salarial, academia, parcelas e empréstimos.
      */
-    suspend fun processWeeklyFinances(save: GameSave, isHomeMatch: Boolean): GameSave {
+    suspend fun processWeeklyFinances(
+        save: GameSave,
+        isHomeMatch: Boolean,
+        userPlayers: List<com.example.data.Player> = emptyList()
+    ): GameSave {
         val socioRevenue = (save.socioTorcedoresCount * 45.0).toLong()
-        val sponsorRevenue = (300000.0 + (save.coachReputation * 15000.0)).toLong()
+        
+        // Sponsor processing
+        var sponsorName = save.sponsorName
+        var sponsorWeekly = save.sponsorWeekly
+        var sponsorWeeksRemaining = save.sponsorWeeksRemaining
+        val sponsorRevenue: Long
+        
+        if (sponsorWeeksRemaining > 0) {
+            sponsorRevenue = sponsorWeekly
+            sponsorWeeksRemaining--
+            if (sponsorWeeksRemaining == 0) {
+                sponsorName = "Nenhum"
+                sponsorWeekly = 0L
+            }
+        } else {
+            sponsorRevenue = (300000.0 + (save.coachReputation * 15000.0)).toLong()
+        }
         
         var ticketRevenue = 0L
         if (isHomeMatch) {
@@ -33,16 +54,43 @@ class FinanceUseCase(private val repository: GameRepository) {
 
         val totalWeeklyIncome = socioRevenue + sponsorRevenue + ticketRevenue
         
+        // Folha salarial semanal dos jogadores
+        val playerSalaries = if (userPlayers.isNotEmpty()) userPlayers.sumOf { it.salary } else 150000L
+
         // Pagamento de juros de empréstimo (5% semanal do valor devido)
         val loanInterest = if (save.loanAmount > 0L) (save.loanAmount * 0.05).toLong() else 0L
 
         // Manutenção de estádio
         val maintenanceCost = (save.stadiumCapacity * 2L)
 
-        val netWeeklyBalance = totalWeeklyIncome - (loanInterest + maintenanceCost)
+        // Investimento em academia de base
+        val academyCost = save.academyWeeklyInvestment.coerceAtLeast(0L)
+
+        // Parcelas de transferências
+        var installmentDeduction = 0L
+        var newInstallmentWeeks = save.installmentWeeksRemaining
+        var newInstallmentDeduction = save.installmentWeeklyDeduction
+
+        if (newInstallmentWeeks > 0) {
+            installmentDeduction = newInstallmentDeduction
+            newInstallmentWeeks--
+            if (newInstallmentWeeks == 0) {
+                newInstallmentDeduction = 0L
+            }
+        }
+
+        val totalExpenses = playerSalaries + loanInterest + maintenanceCost + academyCost + installmentDeduction
+        val netWeeklyBalance = totalWeeklyIncome - totalExpenses
         val newBankBalance = (save.bankBalance + netWeeklyBalance).coerceAtLeast(-1000000000L)
 
-        val updatedSave = save.copy(bankBalance = newBankBalance)
+        val updatedSave = save.copy(
+            bankBalance = newBankBalance,
+            sponsorName = sponsorName,
+            sponsorWeekly = sponsorWeekly,
+            sponsorWeeksRemaining = sponsorWeeksRemaining,
+            installmentWeeklyDeduction = newInstallmentDeduction,
+            installmentWeeksRemaining = newInstallmentWeeks
+        )
         repository.saveGameSave(updatedSave)
 
         if (totalWeeklyIncome > 0) {
@@ -58,14 +106,16 @@ class FinanceUseCase(private val repository: GameRepository) {
             )
         }
 
-        if (maintenanceCost + loanInterest > 0) {
+        if (totalExpenses > 0) {
             repository.saveTransaction(
                 TransactionRecord(
                     week = save.currentWeek,
                     season = save.currentSeason,
-                    type = "DESPESA_MANUTENCAO",
-                    description = "Despesas (Manutenção: R$ %,d, Juros Empréstimo: R$ %,d)".format(maintenanceCost, loanInterest),
-                    amount = maintenanceCost + loanInterest,
+                    type = "DESPESA_SEMANAL",
+                    description = "Despesas (Salários: R$ %,d, Juros: R$ %,d, Estádio/Base: R$ %,d, Parcelas: R$ %,d)".format(
+                        playerSalaries, loanInterest, maintenanceCost + academyCost, installmentDeduction
+                    ),
+                    amount = totalExpenses,
                     isIncome = false
                 )
             )

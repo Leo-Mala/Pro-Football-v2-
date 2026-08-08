@@ -78,5 +78,18 @@ abstract class AppDatabase : RoomDatabase() {
         fun getDatabase(context: Context): AppDatabase {
             return getDatabaseWithName(context, "brasfut_retro_database")
         }
+
+        fun closeAndRemoveDatabase(name: String) {
+            synchronized(lock) {
+                val instance = INSTANCES.remove(name)
+                if (instance != null && instance.isOpen) {
+                    try {
+                        instance.close()
+                    } catch (_: Throwable) {
+                        // Ignore close error if already closed
+                    }
+                }
+            }
+        }
     }
 }

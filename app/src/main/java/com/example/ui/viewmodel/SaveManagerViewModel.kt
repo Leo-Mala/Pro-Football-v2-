@@ -35,6 +35,10 @@ class SaveManagerViewModel(
     private val context: Context
 ) : ViewModel() {
 
+    companion object {
+        const val MAX_SAVE_SLOTS = 5
+    }
+
     private val _currentSaveId = MutableStateFlow<String?>(null)
     val currentSaveId: StateFlow<String?> = _currentSaveId.asStateFlow()
 
@@ -57,7 +61,8 @@ class SaveManagerViewModel(
     fun loadSaveSlots() {
         viewModelScope.launch(Dispatchers.IO) {
             val slots = mutableListOf<SaveSlot>()
-            for (slotId in listOf("1", "2", "3")) {
+            for (i in 1..MAX_SAVE_SLOTS) {
+                val slotId = i.toString()
                 val dbName = if (slotId == "1") "brasfut_retro_database" else "brasfut_retro_database_$slotId"
                 val dbInstance = AppDatabase.getDatabaseWithName(context, dbName)
                 val repo = GameRepository(dbInstance)
@@ -119,13 +124,17 @@ class SaveManagerViewModel(
             )
 
             repo.withTransaction {
-                // Clear old data in slot
+                // Clear all old tables in slot for clean start
                 repo.deleteSave()
                 repo.deleteTeams()
                 repo.deletePlayers()
                 repo.deleteFixtures()
                 repo.deleteTransactions()
                 repo.deleteOrders()
+                repo.deleteLegends()
+                repo.deleteRecords()
+                repo.deleteOffers()
+                repo.deleteAllHistorico()
 
                 // Save Game State
                 repo.saveGameSave(newSave)
@@ -205,6 +214,12 @@ class SaveManagerViewModel(
             repo.deleteFixtures()
             repo.deleteTransactions()
             repo.deleteOrders()
+            repo.deleteLegends()
+            repo.deleteRecords()
+            repo.deleteOffers()
+            repo.deleteAllHistorico()
+
+            AppDatabase.closeAndRemoveDatabase(dbName)
 
             if (_currentSaveId.value == slotId) {
                 _currentSaveId.value = null

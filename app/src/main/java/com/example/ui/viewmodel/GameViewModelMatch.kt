@@ -201,7 +201,11 @@ suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
     val userFixture = currentWeekFixtures.find { it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId }
     val isHomeMatch = userFixture != null && userFixture.homeTeamId == save.playerTeamId
 
-    val updatedSave = financeUseCase.processWeeklyFinances(save, isHomeMatch)
+    val userPlayers = repo.getPlayersByTeam(save.playerTeamId)
+    val updatedSave = financeUseCase.processWeeklyFinances(save, isHomeMatch, userPlayers)
+
+    // Process weekly contracts and loans
+    processTransfersUseCase.processWeeklyContractsAndLoans()
 
     // Execute monthly evolution only every 4 weeks (weeks 4, 8, 12, 16, 20, 24, 28, 32, 36, 40)
     if (save.currentWeek % 4 == 0) {
@@ -219,13 +223,55 @@ suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
     }
 }
 
+data class SeasonStandingRow(
+    val teamName: String,
+    var pts: Int = 0,
+    var gp: Int = 0,
+    var w: Int = 0,
+    var d: Int = 0,
+    var l: Int = 0,
+    var gf: Int = 0,
+    var ga: Int = 0
+) {
+    val gd: Int get() = gf - ga
+}
+
 suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
     val nextSeason = save.currentSeason + 1
     repo.withTransaction {
         val allTeams = repo.getAllTeams()
         val allPlayers = repo.getAllPlayers()
+        val seasonFixtures = repo.getFixturesForSeason(save.currentSeason)
 
-        // 1. Increment player ages and reset seasonal match status
+        // 1. Process Promotion & Relegation for Divisions 1..4 per country
+        val updatedTeamsMap = allTeams.associateBy { it.id }.toMutableMap()
+        val teamsByCountry = allTeams.groupBy { it.country }
+
+        for ((country, countryTeams) in teamsByCountry) {
+            val teamsByDiv = countryTeams.groupBy { it.division }
+            for (div in 1..3) {
+                val upperTeams = teamsByDiv[div] ?: emptyList()
+                val lowerTeams = teamsByDiv[div + 1] ?: emptyList()
+
+                if (upperTeams.size >= 4 && lowerTeams.size >= 4) {
+                    val upperStandings = calculateSeasonStandings(upperTeams, seasonFixtures, "DIV_$div")
+                    val lowerStandings = calculateSeasonStandings(lowerTeams, seasonFixtures, "DIV_${div + 1}")
+
+                    val relegated = upperStandings.takeLast(4).map { it.first }
+                    val promoted = lowerStandings.take(4).map { it.first }
+
+                    for (t in relegated) {
+                        updatedTeamsMap[t.id] = t.copy(division = div + 1)
+                    }
+                    for (t in promoted) {
+                        updatedTeamsMap[t.id] = t.copy(division = div)
+                    }
+                }
+            }
+        }
+        updatedTeamsMap.values.forEach { repo.updateTeam(it) }
+
+        // 2. Increment player ages and reset seasonal match status
         val updatedPlayers = allPlayers.map { p ->
             p.copy(
                 age = p.age + 1,
@@ -238,25 +284,76 @@ suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
         }
         repo.updatePlayers(updatedPlayers)
 
-        // 2. Validate roster size and repair depleted rosters
+        // 3. Validate roster size and repair depleted rosters
         val integrityUseCase = DatabaseIntegrityUseCase(repo)
         integrityUseCase.validateAndRepairDatabase()
 
-        // 3. Purge obsolete fixture logs and transaction history from old seasons
+        // 4. Purge obsolete fixture logs and transaction history from old seasons
         repo.purgeOldData(nextSeason)
 
-        // 4. Generate fixtures for the new season
+        // 5. Generate fixtures for the new season with updated teams
         repo.deleteFixtures()
-        val newFixtures = generateFixturesForSeason(nextSeason, allTeams, save.playerTeamId)
+        val newFixtures = generateFixturesForSeason(nextSeason, updatedTeamsMap.values.toList(), save.playerTeamId)
         repo.saveFixtures(newFixtures)
 
-        // 5. Save updated game save with reset week and incremented season
+        // 6. Save updated game save with reset week and incremented season
         val newSave = save.copy(
             currentSeason = nextSeason,
             currentWeek = 1
         )
         repo.saveGameSave(newSave)
     }
+}
+
+private fun calculateSeasonStandings(teams: List<Team>, fixtures: List<Fixture>, compType: String): List<Pair<Team, SeasonStandingRow>> {
+    val map = teams.associateWith { SeasonStandingRow(it.name) }.toMutableMap()
+    val relevantFixtures = fixtures.filter { it.competitionType == compType && it.isPlayed }
+
+    for (f in relevantFixtures) {
+        val homeT = teams.find { it.id == f.homeTeamId }
+        val awayT = teams.find { it.id == f.awayTeamId }
+        val hG = f.homeScore ?: 0
+        val aG = f.awayScore ?: 0
+
+        if (homeT != null && awayT != null) {
+            val hRow = map[homeT] ?: continue
+            val aRow = map[awayT] ?: continue
+
+            hRow.gf += hG
+            hRow.ga += aG
+            aRow.gf += aG
+            aRow.ga += hG
+
+            hRow.gp += 1
+            aRow.gp += 1
+
+            when {
+                hG > aG -> {
+                    hRow.pts += 3
+                    hRow.w += 1
+                    aRow.l += 1
+                }
+                aG > hG -> {
+                    aRow.pts += 3
+                    aRow.w += 1
+                    hRow.l += 1
+                }
+                else -> {
+                    hRow.pts += 1
+                    aRow.pts += 1
+                    hRow.d += 1
+                    aRow.d += 1
+                }
+            }
+        }
+    }
+
+    return map.entries.map { Pair(it.key, it.value) }.sortedWith(
+        compareByDescending<Pair<Team, SeasonStandingRow>> { it.second.pts }
+            .thenByDescending { it.second.w }
+            .thenByDescending { it.second.gd }
+            .thenByDescending { it.second.gf }
+    )
 }
 
 fun GameViewModel.generateFixturesForSeason(season: Int, teams: List<Team>, userTeamId: Long): List<Fixture> {

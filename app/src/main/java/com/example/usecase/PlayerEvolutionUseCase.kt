@@ -108,4 +108,18 @@ class PlayerEvolutionUseCase(private val repository: GameRepository) {
         repository.savePlayers(listOf(youthPlayer))
         return Pair(true, "Jovem promessa ${youthPlayer.name} (${youthPlayer.position}, Força: ${youthPlayer.force}) promovido com sucesso!")
     }
+
+    /**
+     * Processa a experiência de pós-partida dos atletas e atualiza a persistência.
+     */
+    suspend fun processPostMatchExperience(
+        players: List<Player>,
+        matchRatings: Map<Long, Double>
+    ): List<Player> {
+        val updated = PlayerEvolutionSystem.processPostMatchExperience(players, matchRatings)
+        if (updated.isNotEmpty()) {
+            repository.updatePlayers(updated)
+        }
+        return updated
+    }
 }
