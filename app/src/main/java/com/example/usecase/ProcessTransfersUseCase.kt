@@ -64,16 +64,13 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         }
 
         val remainingPrice = offerPrice - downPayment
-        val weeklyInstallment = remainingPrice / 12
+        val remainingWeeks = (installments - 1).coerceAtLeast(1)
+        val weeklyInstallment = remainingPrice / remainingWeeks
         val newPlayerSalary = player.calculateSalary(save.coachReputation.toDouble())
 
         return repository.withTransaction {
             val newBalance = (save.bankBalance - downPayment).coerceAtLeast(0L)
-            val updatedSave = save.copy(
-                bankBalance = newBalance,
-                installmentWeeklyDeduction = save.installmentWeeklyDeduction + weeklyInstallment,
-                installmentWeeksRemaining = 12
-            )
+            val updatedSave = save.copy(bankBalance = newBalance)
             val updatedPlayer = player.copy(
                 teamId = save.playerTeamId,
                 moral = 90,
@@ -84,12 +81,29 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             repository.saveGameSave(updatedSave)
             repository.updatePlayers(listOf(updatedPlayer))
 
+            repository.saveInstallment(
+                com.example.data.TransferInstallment(
+                    transferId = System.currentTimeMillis(),
+                    playerId = player.id,
+                    buyerTeamId = save.playerTeamId,
+                    sellerTeamId = player.teamId,
+                    totalAmount = offerPrice,
+                    downPayment = downPayment,
+                    installmentAmount = weeklyInstallment,
+                    totalInstallments = remainingWeeks,
+                    remainingInstallments = remainingWeeks,
+                    nextDueWeek = save.currentWeek + 1,
+                    season = save.currentSeason,
+                    status = "ACTIVE"
+                )
+            )
+
             repository.saveTransaction(
                 TransactionRecord(
                     week = save.currentWeek,
                     season = save.currentSeason,
                     type = "COMPRA_PARCELADA",
-                    description = "Entrada da compra parcelada do jogador ${player.name} (%dx de R$ %,d)".format(installments, weeklyInstallment),
+                    description = "Entrada da compra parcelada do jogador ${player.name} (%dx de R$ %,d)".format(remainingWeeks, weeklyInstallment),
                     amount = downPayment,
                     isIncome = false
                 )
@@ -98,7 +112,7 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             TransferResult.Success(
                 updatedSave = updatedSave,
                 updatedPlayer = updatedPlayer,
-                message = "Jogador ${player.name} contratado parcelado! Entrada: R$ %,d + 12x R$ %,d/sem.".format(downPayment, weeklyInstallment)
+                message = "Jogador ${player.name} contratado parcelado! Entrada: R$ %,d + %dx R$ %,d/sem.".format(downPayment, remainingWeeks, weeklyInstallment)
             )
         }
     }
@@ -130,6 +144,20 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             )
             repository.updatePlayers(listOf(updatedPlayer))
 
+            repository.saveLoan(
+                com.example.data.PlayerLoan(
+                    playerId = player.id,
+                    ownerTeamId = player.originalTeamId.takeIf { it != 0L } ?: player.teamId,
+                    borrowerTeamId = save.playerTeamId,
+                    startSeason = save.currentSeason,
+                    startWeek = save.currentWeek,
+                    durationWeeks = loanWeeks,
+                    remainingWeeks = loanWeeks,
+                    weeklyFee = weeklyFee,
+                    status = "ACTIVE"
+                )
+            )
+
             TransferResult.Success(
                 updatedSave = save,
                 updatedPlayer = updatedPlayer,
@@ -137,6 +165,7 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             )
         }
     }
+
 
     /**
      * Processa a regressão de contratos e o encerramento de empréstimos semanais.

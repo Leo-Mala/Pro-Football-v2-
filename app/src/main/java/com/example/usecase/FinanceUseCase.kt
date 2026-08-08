@@ -28,7 +28,8 @@ class FinanceUseCase(private val repository: GameRepository) {
         isHomeMatch: Boolean,
         userPlayers: List<com.example.data.Player> = emptyList()
     ): GameSave {
-        val socioRevenue = (save.socioTorcedoresCount * 45.0).toLong()
+        val effectiveSocios = save.socioTorcedoresCount.toLong().coerceAtLeast(save.coachReputation * 150L)
+        val socioRevenue = (effectiveSocios * 30.0).toLong()
         
         // Sponsor processing
         var sponsorName = save.sponsorName
@@ -71,63 +72,118 @@ class FinanceUseCase(private val repository: GameRepository) {
         // Investimento em academia de base
         val academyCost = save.academyWeeklyInvestment.coerceAtLeast(0L)
 
-        // Parcelas de transferências
-        var installmentDeduction = 0L
-        var newInstallmentWeeks = save.installmentWeeksRemaining
-        var newInstallmentDeduction = save.installmentWeeklyDeduction
+        // Processar parcelas ativas de transferências do time do jogador
+        var totalInstallmentPaid = 0L
+        var totalInstallmentReceived = 0L
+        val activeInstallments = repository.getActiveInstallments()
+        val updatedInstallments = mutableListOf<com.example.data.TransferInstallment>()
 
-        if (newInstallmentWeeks > 0) {
-            installmentDeduction = newInstallmentDeduction
-            newInstallmentWeeks--
-            if (newInstallmentWeeks == 0) {
-                newInstallmentDeduction = 0L
+        for (inst in activeInstallments) {
+            var updated = inst
+            if (inst.buyerTeamId == save.playerTeamId) {
+                totalInstallmentPaid += inst.installmentAmount
+                val rem = inst.remainingInstallments - 1
+                updated = inst.copy(
+                    remainingInstallments = rem,
+                    status = if (rem <= 0) "COMPLETED" else "ACTIVE"
+                )
+                updatedInstallments.add(updated)
+            } else if (inst.sellerTeamId == save.playerTeamId) {
+                totalInstallmentReceived += inst.installmentAmount
+                val rem = inst.remainingInstallments - 1
+                updated = inst.copy(
+                    remainingInstallments = rem,
+                    status = if (rem <= 0) "COMPLETED" else "ACTIVE"
+                )
+                updatedInstallments.add(updated)
             }
         }
 
-        val totalExpenses = playerSalaries + loanInterest + maintenanceCost + academyCost + installmentDeduction
-        val netWeeklyBalance = totalWeeklyIncome - totalExpenses
+        // Processar empréstimos de jogadores ativos
+        var loanFeesPaid = 0L
+        val activeLoans = repository.getActiveLoans()
+        val updatedLoans = mutableListOf<com.example.data.PlayerLoan>()
+
+        for (loan in activeLoans) {
+            if (loan.borrowerTeamId == save.playerTeamId) {
+                loanFeesPaid += loan.weeklyFee
+            }
+            val rem = loan.remainingWeeks - 1
+            val newStatus = if (rem <= 0) "COMPLETED" else "ACTIVE"
+            val updated = loan.copy(remainingWeeks = rem, status = newStatus)
+            updatedLoans.add(updated)
+
+            if (rem <= 0) {
+                // Atleta retorna ao clube de origem
+                val player = repository.getPlayer(loan.playerId)
+                if (player != null && player.teamId == loan.borrowerTeamId) {
+                    repository.updatePlayer(
+                        player.copy(
+                            teamId = loan.ownerTeamId,
+                            isOnLoan = false,
+                            loanWeeksRemaining = 0,
+                            isStarter = false
+                        )
+                    )
+                }
+            }
+        }
+
+        val totalExpenses = playerSalaries + loanInterest + maintenanceCost + academyCost + totalInstallmentPaid + loanFeesPaid
+        val netWeeklyBalance = totalWeeklyIncome + totalInstallmentReceived - totalExpenses
         val newBankBalance = (save.bankBalance + netWeeklyBalance).coerceAtLeast(-1000000000L)
 
         val updatedSave = save.copy(
             bankBalance = newBankBalance,
             sponsorName = sponsorName,
             sponsorWeekly = sponsorWeekly,
-            sponsorWeeksRemaining = sponsorWeeksRemaining,
-            installmentWeeklyDeduction = newInstallmentDeduction,
-            installmentWeeksRemaining = newInstallmentWeeks
+            sponsorWeeksRemaining = sponsorWeeksRemaining
         )
-        repository.saveGameSave(updatedSave)
 
-        if (totalWeeklyIncome > 0) {
-            repository.saveTransaction(
-                TransactionRecord(
-                    week = save.currentWeek,
-                    season = save.currentSeason,
-                    type = "RECEITA_SEMANAL",
-                    description = "Receita Semanal (Sócios: R$ %,d, Patrocínio: R$ %,d, Bilheteria: R$ %,d)".format(socioRevenue, sponsorRevenue, ticketRevenue),
-                    amount = totalWeeklyIncome,
-                    isIncome = true
+        return repository.withTransaction {
+            repository.saveGameSave(updatedSave)
+
+            for (inst in updatedInstallments) {
+                repository.updateInstallment(inst)
+            }
+            for (loan in updatedLoans) {
+                repository.updateLoan(loan)
+            }
+
+            if (totalWeeklyIncome + totalInstallmentReceived > 0) {
+                repository.saveTransaction(
+                    TransactionRecord(
+                        week = save.currentWeek,
+                        season = save.currentSeason,
+                        type = "RECEITA_SEMANAL",
+                        description = "Receita Semanal (Sócios: R$ %,d, Patrocínio: R$ %,d, Bilheteria: R$ %,d, Parcelas Rec: R$ %,d)".format(
+                            socioRevenue, sponsorRevenue, ticketRevenue, totalInstallmentReceived
+                        ),
+                        amount = totalWeeklyIncome + totalInstallmentReceived,
+                        isIncome = true
+                    )
                 )
-            )
-        }
+            }
 
-        if (totalExpenses > 0) {
-            repository.saveTransaction(
-                TransactionRecord(
-                    week = save.currentWeek,
-                    season = save.currentSeason,
-                    type = "DESPESA_SEMANAL",
-                    description = "Despesas (Salários: R$ %,d, Juros: R$ %,d, Estádio/Base: R$ %,d, Parcelas: R$ %,d)".format(
-                        playerSalaries, loanInterest, maintenanceCost + academyCost, installmentDeduction
-                    ),
-                    amount = totalExpenses,
-                    isIncome = false
+            if (totalExpenses > 0) {
+                repository.saveTransaction(
+                    TransactionRecord(
+                        week = save.currentWeek,
+                        season = save.currentSeason,
+                        type = "DESPESA_SEMANAL",
+                        description = "Despesas (Salários: R$ %,d, Juros: R$ %,d, Estádio/Base: R$ %,d, Parcelas Pagas: R$ %,d)".format(
+                            playerSalaries, loanInterest, maintenanceCost + academyCost, totalInstallmentPaid
+                        ),
+                        amount = totalExpenses,
+                        isIncome = false
+                    )
                 )
-            )
-        }
+            }
 
-        return updatedSave
+            updatedSave
+        }
     }
+
 
     /**
      * Solicita um empréstimo bancário.
@@ -219,5 +275,61 @@ class FinanceUseCase(private val repository: GameRepository) {
         )
 
         return FinanceResult.Success(updatedSave, "Estádio expandido para %,d lugares com sucesso!".format(newCapacity))
+    }
+
+    /**
+     * Premiação por término de competição (Série A, Copa do Brasil, Libertadores, Super Mundial)
+     */
+    suspend fun awardCompetitionPrizeMoney(
+        save: GameSave,
+        competitionName: String,
+        position: Int
+    ): GameSave = repository.withTransaction {
+        val prizeAmount = when {
+            competitionName.contains("Série A") || competitionName.contains("Brasileiro") -> when (position) {
+                1 -> 45_000_000L
+                2 -> 30_000_000L
+                3 -> 25_000_000L
+                4 -> 20_000_000L
+                else -> 10_000_000L
+            }
+            competitionName.contains("Copa do Brasil") -> when (position) {
+                1 -> 70_000_000L
+                2 -> 30_000_000L
+                else -> 15_000_000L
+            }
+            competitionName.contains("Libertadores") -> when (position) {
+                1 -> 100_000_000L
+                2 -> 40_000_000L
+                else -> 20_000_000L
+            }
+            competitionName.contains("Mundial") -> when (position) {
+                1 -> 150_000_000L
+                2 -> 70_000_000L
+                else -> 30_000_000L
+            }
+            else -> 10_000_000L
+        }
+
+        val newSocios = (save.socioTorcedoresCount + (if (position == 1) 1500 else 500)).coerceAtMost(100_000)
+        val newBalance = save.bankBalance + prizeAmount
+        val updatedSave = save.copy(
+            bankBalance = newBalance,
+            socioTorcedoresCount = newSocios
+        )
+
+        repository.saveGameSave(updatedSave)
+        repository.saveTransaction(
+            TransactionRecord(
+                week = save.currentWeek,
+                season = save.currentSeason,
+                type = "PREMIACAO",
+                description = "Premiação $competitionName (Posição: ${position}º)",
+                amount = prizeAmount,
+                isIncome = true
+            )
+        )
+
+        updatedSave
     }
 }

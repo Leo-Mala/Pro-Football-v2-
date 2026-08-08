@@ -120,4 +120,21 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun saveOffers(offers: List<CoachOffer>) = db.coachOfferDao().insertOffers(offers)
     suspend fun deleteOffers() = db.coachOfferDao().deleteOffers()
 
+    // Transfer Installment operations
+    suspend fun getActiveInstallments(): List<TransferInstallment> = db.transferInstallmentDao().getActiveInstallments()
+    suspend fun getAllInstallments(): List<TransferInstallment> = db.transferInstallmentDao().getAllInstallments()
+    suspend fun saveInstallment(installment: TransferInstallment): Long = db.transferInstallmentDao().insertInstallment(installment)
+    suspend fun saveInstallments(installments: List<TransferInstallment>) = db.transferInstallmentDao().insertInstallments(installments)
+    suspend fun updateInstallment(installment: TransferInstallment) = db.transferInstallmentDao().updateInstallment(installment)
+    suspend fun deleteInstallments() = db.transferInstallmentDao().deleteInstallments()
+
+    // Player Loan operations
+    suspend fun getActiveLoans(): List<PlayerLoan> = db.playerLoanDao().getActiveLoans()
+    suspend fun getAllLoans(): List<PlayerLoan> = db.playerLoanDao().getAllLoans()
+    suspend fun saveLoan(loan: PlayerLoan): Long = db.playerLoanDao().insertLoan(loan)
+    suspend fun saveLoans(loans: List<PlayerLoan>) = db.playerLoanDao().insertLoans(loans)
+    suspend fun updateLoan(loan: PlayerLoan) = db.playerLoanDao().updateLoan(loan)
+    suspend fun deleteLoans() = db.playerLoanDao().deleteLoans()
+
 }
+

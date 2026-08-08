@@ -354,4 +354,77 @@ data class TransferOrder(
     val timestamp: Long = System.currentTimeMillis()
 )
 
+enum class CompetitionType(val code: String, val displayName: String, val level: Int) {
+    SERIE_A("SERIE_A", "Série A", 1),
+    SERIE_B("SERIE_B", "Série B", 2),
+    SERIE_C("SERIE_C", "Série C", 3),
+    SERIE_D("SERIE_D", "Série D", 4),
+    CUP("CUP", "Copa do Brasil", 0),
+    STATE("STATE", "Campeonato Estadual", 0),
+    CONTINENTAL_T1("CONTINENTAL_T1", "Copa Libertadores", 0),
+    CONTINENTAL_T2("CONTINENTAL_T2", "Copa Sul-Americana", 0),
+    WORLD_CUP("WORLD_CUP", "Super Mundial de Clubes", 0);
+
+    companion object {
+        fun fromCode(code: String): CompetitionType {
+            return entries.find { it.code.equals(code, ignoreCase = true) || it.name.equals(code, ignoreCase = true) }
+                ?: when (code.uppercase()) {
+                    "DIV_1" -> SERIE_A
+                    "DIV_2" -> SERIE_B
+                    "DIV_3" -> SERIE_C
+                    "DIV_4" -> SERIE_D
+                    else -> SERIE_A
+                }
+        }
+    }
+}
+
+@Entity(
+    tableName = "transfer_installments",
+    indices = [
+        Index(value = ["buyerTeamId"]),
+        Index(value = ["sellerTeamId"]),
+        Index(value = ["status"])
+    ]
+)
+data class TransferInstallment(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val transferId: Long = 0L,
+    val playerId: Long,
+    val buyerTeamId: Long,
+    val sellerTeamId: Long,
+    val totalAmount: Long,
+    val downPayment: Long,
+    val installmentAmount: Long,
+    val totalInstallments: Int,
+    val remainingInstallments: Int,
+    val nextDueWeek: Int,
+    val season: Int,
+    val status: String = "ACTIVE" // "ACTIVE", "COMPLETED", "DEFAULTED"
+)
+
+@Entity(
+    tableName = "player_loans",
+    indices = [
+        Index(value = ["playerId"]),
+        Index(value = ["ownerTeamId"]),
+        Index(value = ["borrowerTeamId"]),
+        Index(value = ["status"])
+    ]
+)
+data class PlayerLoan(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val playerId: Long,
+    val ownerTeamId: Long,
+    val borrowerTeamId: Long,
+    val startSeason: Int,
+    val startWeek: Int,
+    val durationWeeks: Int,
+    val remainingWeeks: Int,
+    val weeklyFee: Long = 0L,
+    val buyoutOptionPrice: Long? = null,
+    val status: String = "ACTIVE" // "ACTIVE", "COMPLETED", "BOUGHT_OUT"
+)
+
+
 

@@ -13,6 +13,8 @@ import com.example.data.HistoricalRecord
 import com.example.data.Player
 import com.example.data.Team
 import com.example.data.TransactionRecord
+import com.example.data.TransferInstallment
+import com.example.data.PlayerLoan
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -140,6 +142,8 @@ class SaveManagerViewModel(
                 repo.deleteRecords()
                 repo.deleteOffers()
                 repo.deleteAllHistorico()
+                repo.deleteInstallments()
+                repo.deleteLoans()
 
                 // Save Game State
                 repo.saveGameSave(newSave)
@@ -222,6 +226,8 @@ class SaveManagerViewModel(
             repo.deleteRecords()
             repo.deleteOffers()
             repo.deleteAllHistorico()
+            repo.deleteInstallments()
+            repo.deleteLoans()
 
             AppDatabase.closeAndRemoveDatabase(dbName)
 
@@ -252,8 +258,10 @@ class SaveManagerViewModel(
         val teams: List<Team>,
         val players: List<Player>,
         val fixtures: List<Fixture>,
-        val records: List<HistoricalRecord>,
-        val transactions: List<TransactionRecord>
+        val records: List<HistoricalRecord>? = emptyList(),
+        val transactions: List<TransactionRecord>? = emptyList(),
+        val installments: List<TransferInstallment>? = emptyList(),
+        val loans: List<PlayerLoan>? = emptyList()
     )
 
     suspend fun exportSaveToJson(slotId: String): String {
@@ -265,8 +273,10 @@ class SaveManagerViewModel(
             val fixtures = repo.getAllFixtures()
             val records = repo.getAllHistoricalRecords()
             val transactions = repo.getAllTransactions()
+            val installments = repo.getAllInstallments()
+            val loans = repo.getAllLoans()
 
-            val backup = SaveBackupData(save, teams, players, fixtures, records, transactions)
+            val backup = SaveBackupData(save, teams, players, fixtures, records, transactions, installments, loans)
             Gson().toJson(backup)
         } catch (_: Exception) {
             ""
@@ -285,6 +295,8 @@ class SaveManagerViewModel(
                 repo.deleteFixtures()
                 repo.deleteRecords()
                 repo.deleteTransactions()
+                repo.deleteInstallments()
+                repo.deleteLoans()
 
                 repo.saveGameSave(backup.save)
                 repo.saveTeams(backup.teams)
@@ -298,6 +310,14 @@ class SaveManagerViewModel(
                 for (tx in txList) {
                     repo.saveTransaction(tx)
                 }
+                val instList = backup.installments ?: emptyList()
+                if (instList.isNotEmpty()) {
+                    repo.saveInstallments(instList)
+                }
+                val loansList = backup.loans ?: emptyList()
+                if (loansList.isNotEmpty()) {
+                    repo.saveLoans(loansList)
+                }
             }
             loadSaveSlots()
             true
@@ -305,4 +325,5 @@ class SaveManagerViewModel(
             false
         }
     }
+
 }

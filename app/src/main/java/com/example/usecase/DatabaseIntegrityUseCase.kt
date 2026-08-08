@@ -53,7 +53,9 @@ class DatabaseIntegrityUseCase(private val repository: GameRepository) {
             val hasGoleiro = roster.any { it.position == "GOL" }
             if (!hasGoleiro) {
                 needsRepair = true
+                val gkId = team.id * 1000L + (roster.size + 1)
                 val gk = Player(
+                    id = gkId,
                     teamId = team.id,
                     name = "Goleiro ${team.name.take(6)}",
                     age = Random.nextInt(20, 32),

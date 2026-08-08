@@ -17,9 +17,11 @@ import androidx.room.TypeConverters
         CoachOffer::class,
         TransactionRecord::class,
         TransferOrder::class,
-        HistoricoEvolucao::class
+        HistoricoEvolucao::class,
+        TransferInstallment::class,
+        PlayerLoan::class
     ],
-    version = 16,
+    version = 17,
     exportSchema = false
 )
 @TypeConverters(AtributosConverter::class)
@@ -34,6 +36,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun transactionRecordDao(): TransactionRecordDao
     abstract fun transferOrderDao(): TransferOrderDao
     abstract fun historicoEvolucaoDao(): HistoricoEvolucaoDao
+    abstract fun transferInstallmentDao(): TransferInstallmentDao
+    abstract fun playerLoanDao(): PlayerLoanDao
 
     companion object {
         private val INSTANCES = java.util.concurrent.ConcurrentHashMap<String, AppDatabase>()
@@ -65,10 +69,12 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 .addMigrations(
                     com.example.data.migrations.MIGRATION_14_15,
-                    com.example.data.migrations.MIGRATION_15_16
+                    com.example.data.migrations.MIGRATION_15_16,
+                    com.example.data.migrations.MIGRATION_16_17
                 )
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
+
 
                 INSTANCES[name] = newInstance
                 return newInstance

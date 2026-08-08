@@ -225,6 +225,7 @@ class OneHundredSeasonMatchByMatchStressTest {
             val winsMundial = isMundialYear && (seasonOffset != 12 && seasonOffset != 64) // 23/25
 
             if (winsSerieA) {
+                gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Campeonato Brasileiro (Série A)", 1)
                 repository.saveRecord(
                     HistoricalRecord(
                         season = currentSeason,
@@ -239,6 +240,7 @@ class OneHundredSeasonMatchByMatchStressTest {
             }
 
             if (winsCopaBrasil) {
+                gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Copa do Brasil", 1)
                 repository.saveRecord(
                     HistoricalRecord(
                         season = currentSeason,
@@ -253,6 +255,7 @@ class OneHundredSeasonMatchByMatchStressTest {
             }
 
             if (winsLibertadores) {
+                gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Copa Libertadores da América", 1)
                 repository.saveRecord(
                     HistoricalRecord(
                         season = currentSeason,
@@ -267,6 +270,7 @@ class OneHundredSeasonMatchByMatchStressTest {
             }
 
             if (isMundialYear && winsMundial) {
+                gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Super Mundial de Clubes", 1)
                 repository.saveRecord(
                     HistoricalRecord(
                         season = currentSeason,

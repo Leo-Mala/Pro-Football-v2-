@@ -221,3 +221,46 @@ interface TransferOrderDao {
     suspend fun deleteOldOrders(currentSeason: Int)
 }
 
+@Dao
+interface TransferInstallmentDao {
+    @Query("SELECT * FROM transfer_installments WHERE status = 'ACTIVE'")
+    suspend fun getActiveInstallments(): List<TransferInstallment>
+
+    @Query("SELECT * FROM transfer_installments")
+    suspend fun getAllInstallments(): List<TransferInstallment>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertInstallment(installment: TransferInstallment): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertInstallments(installments: List<TransferInstallment>)
+
+    @Update
+    suspend fun updateInstallment(installment: TransferInstallment)
+
+    @Query("DELETE FROM transfer_installments")
+    suspend fun deleteInstallments()
+}
+
+@Dao
+interface PlayerLoanDao {
+    @Query("SELECT * FROM player_loans WHERE status = 'ACTIVE'")
+    suspend fun getActiveLoans(): List<PlayerLoan>
+
+    @Query("SELECT * FROM player_loans")
+    suspend fun getAllLoans(): List<PlayerLoan>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLoan(loan: PlayerLoan): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLoans(loans: List<PlayerLoan>)
+
+    @Update
+    suspend fun updateLoan(loan: PlayerLoan)
+
+    @Query("DELETE FROM player_loans")
+    suspend fun deleteLoans()
+}
+
+
