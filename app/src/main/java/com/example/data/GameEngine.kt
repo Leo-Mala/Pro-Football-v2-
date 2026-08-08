@@ -196,9 +196,18 @@ object GameEngine {
         val homeRating = if (homePlayers.isNotEmpty()) calculateTeamRating(homePlayers) else homeTeam.rating
         val awayRating = if (awayPlayers.isNotEmpty()) calculateTeamRating(awayPlayers) else awayTeam.rating
 
+        val (hFormAtt, hFormDef) = getFormationModifiers(homeTactics)
+        val (hStyleAtt, hStyleDef) = getStyleModifiers(homeStyle)
+        val (aFormAtt, aFormDef) = getFormationModifiers(awayTactics)
+        val (aStyleAtt, aStyleDef) = getStyleModifiers(awayStyle)
+
+        val homeTacticalPower = hFormAtt * hStyleAtt
+        val awayTacticalPower = aFormAtt * aStyleAtt
+
         val homeAdvantage = if (isRivalry) 3 else 5
-        val adjHomeRating = homeRating + homeAdvantage
-        val diff = adjHomeRating - awayRating
+        val adjHomeRating = (homeRating * homeTacticalPower) + homeAdvantage
+        val adjAwayRating = awayRating * awayTacticalPower
+        val diff = adjHomeRating - adjAwayRating
 
         val homeLambda = (1.3 + (diff / 22.0)).coerceIn(0.2, 4.5)
         val awayLambda = (1.0 - (diff / 22.0)).coerceIn(0.1, 4.0)
@@ -293,19 +302,30 @@ object GameEngine {
             negActions[p.id] = 0.0
         }
 
-        // 1. CÁLCULO DE POSSE DE BOLA BASEADO EM ATRIBUTOS
+        // Tactical & Style Modifiers
+        val (hFormAtt, hFormDef) = getFormationModifiers(homeTactics)
+        val (hStyleAtt, hStyleDef) = getStyleModifiers(homeStyle)
+        val (aFormAtt, aFormDef) = getFormationModifiers(awayTactics)
+        val (aStyleAtt, aStyleDef) = getStyleModifiers(awayStyle)
+
+        val homeAttMod = hFormAtt * hStyleAtt
+        val homeDefMod = hFormDef * hStyleDef
+        val awayAttMod = aFormAtt * aStyleAtt
+        val awayDefMod = aFormDef * aStyleDef
+
+        // 1. CÁLCULO DE POSSE DE BOLA BASEADO EM ATRIBUTOS E TÁTICA
         val homeMidfielders = activeHome.filter { it.position == "MEI" || it.position == "VOL" }.ifEmpty { activeHome }
         val awayMidfielders = activeAway.filter { it.position == "MEI" || it.position == "VOL" }.ifEmpty { activeAway }
 
         val homePasseAvg = homeMidfielders.map { it.getAtributosObject().passeCurto }.average().let { if (it.isNaN()) 50.0 else it }
         val homeCtrlAvg = homeMidfielders.map { it.getAtributosObject().controleBola }.average().let { if (it.isNaN()) 50.0 else it }
         val homeVisaoAvg = homeMidfielders.map { it.getAtributosObject().visaoJogo }.average().let { if (it.isNaN()) 50.0 else it }
-        val homeMidScore = (homePasseAvg * 0.4 + homeCtrlAvg * 0.3 + homeVisaoAvg * 0.3).coerceAtLeast(10.0)
+        val homeMidScore = ((homePasseAvg * 0.4 + homeCtrlAvg * 0.3 + homeVisaoAvg * 0.3) * hStyleDef.coerceAtLeast(0.8)).coerceAtLeast(10.0)
 
         val awayPasseAvg = awayMidfielders.map { it.getAtributosObject().passeCurto }.average().let { if (it.isNaN()) 50.0 else it }
         val awayCtrlAvg = awayMidfielders.map { it.getAtributosObject().controleBola }.average().let { if (it.isNaN()) 50.0 else it }
         val awayVisaoAvg = awayMidfielders.map { it.getAtributosObject().visaoJogo }.average().let { if (it.isNaN()) 50.0 else it }
-        val awayMidScore = (awayPasseAvg * 0.4 + awayCtrlAvg * 0.3 + awayVisaoAvg * 0.3).coerceAtLeast(10.0)
+        val awayMidScore = ((awayPasseAvg * 0.4 + awayCtrlAvg * 0.3 + awayVisaoAvg * 0.3) * aStyleDef.coerceAtLeast(0.8)).coerceAtLeast(10.0)
 
         val homePossessionPercent = kotlin.math.round((homeMidScore / (homeMidScore + awayMidScore)) * 100.0).toInt().coerceIn(25, 75)
         val awayPossessionPercent = 100 - homePossessionPercent
@@ -323,7 +343,7 @@ object GameEngine {
             val avgDefPos = awayDefenders.map { it.getAtributosObject().posicionamento }.average().let { if (it.isNaN()) 50.0 else it }
             val avgDefConc = awayDefenders.map { it.getAtributosObject().concentracao }.average().let { if (it.isNaN()) 50.0 else it }
             val avgDefForca = awayDefenders.map { it.getAtributosObject().forca }.average().let { if (it.isNaN()) 50.0 else it }
-            (avgCriat + avgPasse + avgDrib) / (avgDefPos + avgDefConc + avgDefForca).coerceAtLeast(10.0)
+            ((avgCriat + avgPasse + avgDrib) * homeAttMod) / ((avgDefPos + avgDefConc + avgDefForca) * awayDefMod).coerceAtLeast(10.0)
         }
 
         val awayAttRatio = run {
@@ -333,7 +353,7 @@ object GameEngine {
             val avgDefPos = homeDefenders.map { it.getAtributosObject().posicionamento }.average().let { if (it.isNaN()) 50.0 else it }
             val avgDefConc = homeDefenders.map { it.getAtributosObject().concentracao }.average().let { if (it.isNaN()) 50.0 else it }
             val avgDefForca = homeDefenders.map { it.getAtributosObject().forca }.average().let { if (it.isNaN()) 50.0 else it }
-            (avgCriat + avgPasse + avgDrib) / (avgDefPos + avgDefConc + avgDefForca).coerceAtLeast(10.0)
+            ((avgCriat + avgPasse + avgDrib) * awayAttMod) / ((avgDefPos + avgDefConc + avgDefForca) * homeDefMod).coerceAtLeast(10.0)
         }
 
         val homeShots = (8 + (homeAttRatio * 6.0) + (homePossessionPercent / 10.0) + rand.nextInt(0, 4)).toInt().coerceIn(3, 30)
@@ -343,13 +363,13 @@ object GameEngine {
         val homeGK = activeHome.find { it.position == "GOL" } ?: activeHome.firstOrNull()
         val awayGK = activeAway.find { it.position == "GOL" } ?: activeAway.firstOrNull()
 
-        fun evalGoalAttempt(attacker: Player, defenderGK: Player?, defTeamDefenders: List<Player>): Boolean {
+        fun evalGoalAttempt(attacker: Player, defenderGK: Player?, defTeamDefenders: List<Player>, attTeamMod: Double, defTeamMod: Double): Boolean {
             val a = attacker.getAtributosObject()
             val gk = defenderGK?.getAtributosObject() ?: Atributos()
             val defZagAvg = defTeamDefenders.map { (it.getAtributosObject().desarme + it.getAtributosObject().forca) / 2.0 }.average().let { if (it.isNaN()) 50.0 else it }
 
-            val attScore = a.finalizacao * 0.35 + a.sangueFrio * 0.25 + a.cabeceio * 0.20 + a.primeiroToque * 0.20
-            val defScore = (gk.reflexos * 0.40 + gk.posicionamento * 0.30 + gk.agilidade * 0.30) + (defZagAvg * 0.10)
+            val attScore = (a.finalizacao * 0.35 + a.sangueFrio * 0.25 + a.cabeceio * 0.20 + a.primeiroToque * 0.20) * attTeamMod
+            val defScore = ((gk.reflexos * 0.40 + gk.posicionamento * 0.30 + gk.agilidade * 0.30) + (defZagAvg * 0.10)) * defTeamMod
             val chanceGol = attScore / defScore.coerceAtLeast(10.0)
 
             val isGoal = chanceGol > (1.0 + rand.nextDouble(0.0, 0.5))
@@ -374,7 +394,7 @@ object GameEngine {
 
         for (i in 1..homeShots) {
             val shooter = pickScorer(activeHome, rand) ?: activeHome.randomOrNull(rand) ?: activeHome.firstOrNull() ?: Player(id = homeTeam.id * 10000L + rand.nextLong(100, 999), teamId = homeTeam.id, name = "Atacante ${homeTeam.name}", age = 24, position = "ATA", force = homeTeam.rating)
-            if (evalGoalAttempt(shooter, awayGK, awayDefenders)) {
+            if (evalGoalAttempt(shooter, awayGK, awayDefenders, homeAttMod, awayDefMod)) {
                 val assist = activeHome.filter { it.id != shooter.id }.randomOrNull(rand)
                 homeGoalsList.add(Pair(shooter, assist))
             }
@@ -382,7 +402,7 @@ object GameEngine {
 
         for (i in 1..awayShots) {
             val shooter = pickScorer(activeAway, rand) ?: activeAway.randomOrNull(rand) ?: activeAway.firstOrNull() ?: Player(id = awayTeam.id * 10000L + rand.nextLong(100, 999), teamId = awayTeam.id, name = "Atacante ${awayTeam.name}", age = 24, position = "ATA", force = awayTeam.rating)
-            if (evalGoalAttempt(shooter, homeGK, homeDefenders)) {
+            if (evalGoalAttempt(shooter, homeGK, homeDefenders, awayAttMod, homeDefMod)) {
                 val assist = activeAway.filter { it.id != shooter.id }.randomOrNull(rand)
                 awayGoalsList.add(Pair(shooter, assist))
             }

@@ -18,7 +18,6 @@ import com.example.ui.viewmodel.TransfersViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import okhttp3.OkHttpClient
 
-@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -26,8 +26,7 @@ data class TransferFilter(
     val minForce: Int = 0
 )
 
-@HiltViewModel
-class TransfersViewModel @Inject constructor(
+class TransfersViewModel(
     private val repository: GameRepository
 ) : ViewModel() {
 

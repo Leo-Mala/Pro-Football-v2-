@@ -65,7 +65,7 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
     }
 
     /**
-     * Tenta realizar a compra de um jogador garantindo limites financeiros e de elenco.
+     * Tenta realizar a compra de um jogador garantindo limites financeiros, de elenco e transações atômicas.
      */
     suspend fun executePurchase(
         save: GameSave,
@@ -73,6 +73,14 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         price: Long,
         currentRoster: List<Player>
     ): TransferResult {
+        if (price <= 0L) {
+            return TransferResult.Error("O valor da oferta de transferência deve ser maior que zero!")
+        }
+
+        if (player.teamId == save.playerTeamId) {
+            return TransferResult.Error("O jogador já pertence ao seu clube!")
+        }
+
         if (save.bankBalance < 0L) {
             return TransferResult.Error("Clubes endividados não podem realizar contratações!")
         }
@@ -81,7 +89,7 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             return TransferResult.Error("Limite máximo de 35 jogadores no elenco atingido!")
         }
 
-        val safePrice = price.coerceAtLeast(0L)
+        val safePrice = price.coerceAtLeast(1L)
         if (save.bankBalance < safePrice) {
             return TransferResult.Error("Saldo insuficiente em caixa para realizar esta operação!")
         }
@@ -94,38 +102,40 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             return TransferResult.Error("A folha salarial excederia o limite permitido de R$ %,d!".format(wageCap))
         }
 
-        val newBalance = (save.bankBalance - safePrice).coerceAtLeast(0L)
-        val updatedSave = save.copy(bankBalance = newBalance)
-        val updatedPlayer = player.copy(
-            teamId = save.playerTeamId,
-            moral = 90,
-            salary = newPlayerSalary,
-            isStarter = false
-        )
-
-        repository.saveGameSave(updatedSave)
-        repository.updatePlayers(listOf(updatedPlayer))
-
-        repository.saveTransaction(
-            TransactionRecord(
-                week = save.currentWeek,
-                season = save.currentSeason,
-                type = "COMPRA",
-                description = "Contratação do jogador ${player.name}",
-                amount = safePrice,
-                isIncome = false
+        return repository.withTransaction {
+            val newBalance = (save.bankBalance - safePrice).coerceAtLeast(0L)
+            val updatedSave = save.copy(bankBalance = newBalance)
+            val updatedPlayer = player.copy(
+                teamId = save.playerTeamId,
+                moral = 90,
+                salary = newPlayerSalary,
+                isStarter = false
             )
-        )
 
-        return TransferResult.Success(
-            updatedSave = updatedSave,
-            updatedPlayer = updatedPlayer,
-            message = "Jogador ${player.name} contratado com sucesso!"
-        )
+            repository.saveGameSave(updatedSave)
+            repository.updatePlayers(listOf(updatedPlayer))
+
+            repository.saveTransaction(
+                TransactionRecord(
+                    week = save.currentWeek,
+                    season = save.currentSeason,
+                    type = "COMPRA",
+                    description = "Contratação do jogador ${player.name}",
+                    amount = safePrice,
+                    isIncome = false
+                )
+            )
+
+            TransferResult.Success(
+                updatedSave = updatedSave,
+                updatedPlayer = updatedPlayer,
+                message = "Jogador ${player.name} contratado com sucesso!"
+            )
+        }
     }
 
     /**
-     * Tenta realizar a venda de um jogador.
+     * Tenta realizar a venda de um jogador com transação atômica.
      */
     suspend fun executeSale(
         save: GameSave,
@@ -133,11 +143,15 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         price: Long,
         currentRoster: List<Player>
     ): TransferResult {
+        if (price <= 0L) {
+            return TransferResult.Error("O valor de venda deve ser maior que zero!")
+        }
+
         if (currentRoster.size <= 16) {
             return TransferResult.Error("Não é possível vender. Seu elenco deve ter no mínimo 16 jogadores.")
         }
 
-        val safePrice = price.coerceAtLeast(0L)
+        val safePrice = price.coerceAtLeast(1L)
         val otherTeams = repository.getAllTeams().filter { it.id != save.playerTeamId }
 
         if (otherTeams.isEmpty()) {
@@ -163,38 +177,40 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             return TransferResult.Error("Não houve clubes interessados no momento. O atleta ${player.name} permanecerá na equipe.")
         }
 
-        val newBalance = try {
-            Math.addExact(save.bankBalance, safePrice)
-        } catch (e: ArithmeticException) {
-            Long.MAX_VALUE
-        }
+        return repository.withTransaction {
+            val newBalance = try {
+                Math.addExact(save.bankBalance, safePrice)
+            } catch (e: ArithmeticException) {
+                Long.MAX_VALUE
+            }
 
-        val updatedSave = save.copy(bankBalance = newBalance)
-        val updatedPlayer = player.copy(
-            teamId = buyer.id,
-            moral = 70,
-            isStarter = false
-        )
-
-        repository.saveGameSave(updatedSave)
-        repository.updatePlayers(listOf(updatedPlayer))
-
-        repository.saveTransaction(
-            TransactionRecord(
-                week = save.currentWeek,
-                season = save.currentSeason,
-                type = "VENDA",
-                description = "Venda do jogador ${player.name} para ${buyer.name}",
-                amount = safePrice,
-                isIncome = true
+            val updatedSave = save.copy(bankBalance = newBalance)
+            val updatedPlayer = player.copy(
+                teamId = buyer.id,
+                moral = 70,
+                isStarter = false
             )
-        )
 
-        return TransferResult.Success(
-            updatedSave = updatedSave,
-            updatedPlayer = updatedPlayer,
-            message = "Atleta ${player.name} vendido ao ${buyer.name} por R$ %,d!".format(safePrice)
-        )
+            repository.saveGameSave(updatedSave)
+            repository.updatePlayers(listOf(updatedPlayer))
+
+            repository.saveTransaction(
+                TransactionRecord(
+                    week = save.currentWeek,
+                    season = save.currentSeason,
+                    type = "VENDA",
+                    description = "Venda do jogador ${player.name} para ${buyer.name}",
+                    amount = safePrice,
+                    isIncome = true
+                )
+            )
+
+            TransferResult.Success(
+                updatedSave = updatedSave,
+                updatedPlayer = updatedPlayer,
+                message = "Atleta ${player.name} vendido ao ${buyer.name} por R$ %,d!".format(safePrice)
+            )
+        }
     }
 
     suspend fun acceptIncomingOffer(save: GameSave, player: Player, offerPrice: Long): TransferResult {

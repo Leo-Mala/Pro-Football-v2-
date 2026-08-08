@@ -1,10 +1,6 @@
 package com.example.usecase
 
-import javax.inject.Inject
-import javax.inject.Singleton
-
-@Singleton
-class TacticsUseCase @Inject constructor() {
+class TacticsUseCase {
 
     fun getFormationRoles(formation: String): List<String> {
         return when (formation) {

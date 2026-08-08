@@ -50,8 +50,7 @@ data class MatchStats(
     val awayRedCards: Int = 0
 )
 
-@HiltViewModel
-class MatchViewModel @Inject constructor(
+class MatchViewModel(
     private val repository: GameRepository
 ) : ViewModel() {
 

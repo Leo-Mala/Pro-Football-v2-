@@ -28,8 +28,7 @@ sealed interface PlayerListUiState {
     data class Error(val message: String) : PlayerListUiState
 }
 
-@HiltViewModel
-class PlayerViewModel @Inject constructor(
+class PlayerViewModel(
     private val gameRepository: GameRepository
 ) : ViewModel() {
 

@@ -63,8 +63,11 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     name
                 )
-                .addMigrations(com.example.data.migrations.MIGRATION_14_15)
-                .fallbackToDestructiveMigration()
+                .addMigrations(
+                    com.example.data.migrations.MIGRATION_14_15,
+                    com.example.data.migrations.MIGRATION_15_16
+                )
+                .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
 
                 INSTANCES[name] = newInstance

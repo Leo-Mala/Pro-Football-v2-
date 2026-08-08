@@ -25,8 +25,7 @@ data class SquadTactics(
     val freeKickTakerId: Long? = null
 )
 
-@HiltViewModel
-class SquadViewModel @Inject constructor(
+class SquadViewModel(
     private val repository: GameRepository
 ) : ViewModel() {
 

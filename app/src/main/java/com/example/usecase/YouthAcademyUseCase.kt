@@ -3,11 +3,8 @@ package com.example.usecase
 import com.example.data.DefaultData
 import com.example.ui.viewmodel.GameViewModel.AcademyProspect
 import kotlin.random.Random
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class YouthAcademyUseCase @Inject constructor() {
+class YouthAcademyUseCase {
 
     fun generateInitialProspects(country: String): String {
         return try {

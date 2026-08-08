@@ -196,8 +196,17 @@ suspend fun GameViewModel.simulateCpuMatchesForCurrentWeek() {
 
 suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
     val save = repo.getGameSave() ?: return
-    val updatedSave = financeUseCase.processWeeklyFinances(save, true)
-    playerEvolutionUseCase.executeMonthlyEvolution(save, "S${save.currentSeason}_W${save.currentWeek}")
+    
+    val currentWeekFixtures = repo.getFixturesForWeek(save.currentSeason, save.currentWeek)
+    val userFixture = currentWeekFixtures.find { it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId }
+    val isHomeMatch = userFixture != null && userFixture.homeTeamId == save.playerTeamId
+
+    val updatedSave = financeUseCase.processWeeklyFinances(save, isHomeMatch)
+
+    // Execute monthly evolution only every 4 weeks (weeks 4, 8, 12, 16, 20, 24, 28, 32, 36, 40)
+    if (save.currentWeek % 4 == 0) {
+        playerEvolutionUseCase.executeMonthlyEvolution(save, "S${save.currentSeason}_W${save.currentWeek}")
+    }
 
     // Progress Super Mundial de Clubes knockouts / champion recording
     SuperMundialSystem.processProgression(save.currentSeason, save.currentWeek, repo)

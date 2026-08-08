@@ -30,10 +30,9 @@ data class SaveSlot(
     val balance: Long = 0L
 )
 
-@HiltViewModel
-class SaveManagerViewModel @Inject constructor(
+class SaveManagerViewModel(
     private val defaultRepository: GameRepository,
-    @ApplicationContext private val context: Context
+    private val context: Context
 ) : ViewModel() {
 
     private val _currentSaveId = MutableStateFlow<String?>(null)
@@ -130,6 +129,37 @@ class SaveManagerViewModel @Inject constructor(
 
                 // Save Game State
                 repo.saveGameSave(newSave)
+
+                // Populate default teams and players into the new save database
+                var defaultTeams = defaultRepository.getAllTeams()
+                var defaultPlayers = defaultRepository.getAllPlayers()
+
+                if (defaultTeams.isEmpty()) {
+                    val countryKey = selectedTeam.country ?: "Brasil"
+                    val countryTeams = DefaultData.getTeamsForCountry(countryKey)
+                    val generatedTeams = countryTeams.map { t ->
+                        val globalId = com.example.data.GlobalFootballSystem.getGlobalId(countryKey, t.name)
+                        Team(
+                            id = globalId,
+                            name = t.name,
+                            city = t.city,
+                            state = t.state,
+                            country = countryKey,
+                            division = t.division,
+                            rating = t.rating,
+                            stadiumName = t.stadium,
+                            logoUrl = DefaultData.getLogoForTeam(t.name, countryKey)
+                        )
+                    }
+                    val generatedPlayers = generatedTeams.flatMap { t ->
+                        DefaultData.generateRosterForTeam(t.id, t.rating, t.name, countryKey)
+                    }
+                    defaultTeams = generatedTeams
+                    defaultPlayers = generatedPlayers
+                }
+
+                repo.saveTeams(defaultTeams)
+                repo.savePlayers(defaultPlayers)
             }
 
             // Generate initial fixtures for Season 2026

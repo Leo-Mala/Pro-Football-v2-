@@ -32,8 +32,7 @@ data class IncomingOffer(
     val durationWeeks: Int = 0 // For loan, 0 for buy
 )
 
-@HiltViewModel
-class GameViewModel @Inject constructor(application: Application) : AndroidViewModel(application) {
+class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     data class IAOfferResult(
         val status: String,
