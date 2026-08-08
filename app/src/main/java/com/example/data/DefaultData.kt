@@ -1444,8 +1444,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Inglaterra" -> when (mappedType) {
                 "ESTADUAL" -> "EFL Carabao Cup 🏴"
                 "COPA" -> "FA Cup 🏆"
-                "SUPER_COPA" -> "FA Community Shield 🛡️"
-                "SUPER_COPA_CON" -> "UEFA Super Cup 🏆"
                 "SERIE_A" -> "Premier League 🦁"
                 "SERIE_B" -> "Championship 🏴"
                 "SERIE_C" -> "League One 🏴"
@@ -1459,8 +1457,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Espanha" -> when (mappedType) {
                 "ESTADUAL" -> "Copa Catalunya 🏆"
                 "COPA" -> "Copa del Rey 🇪🇸"
-                "SUPER_COPA" -> "Supercopa de España 🇪🇸"
-                "SUPER_COPA_CON" -> "UEFA Super Cup 🏆"
                 "SERIE_A" -> "La Liga 🇪🇸"
                 "SERIE_B" -> "La Liga 2 🇪🇸"
                 "SERIE_C" -> "1ª RFEF 🇪🇸"
@@ -1474,8 +1470,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Argentina" -> when (mappedType) {
                 "ESTADUAL" -> "Copa de la Liga 🇦🇷"
                 "COPA" -> "Copa Argentina 🏆"
-                "SUPER_COPA" -> "Supercopa Argentina 🇦🇷"
-                "SUPER_COPA_CON" -> "Recopa Sudamericana 🏆"
                 "SERIE_A" -> "Liga Profesional 🇦🇷"
                 "SERIE_B" -> "Primera Nacional 🇦🇷"
                 "SERIE_C" -> "Primera B Metro 🇦🇷"
@@ -1489,8 +1483,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Estados Unidos / México" -> when (mappedType) {
                 "ESTADUAL" -> "Campeonato Norte 🇺🇸🇲🇽"
                 "COPA" -> "Leagues Cup 🏆"
-                "SUPER_COPA" -> "Campeones Cup 🏆"
-                "SUPER_COPA_CON" -> "CONCACAF Super Cup 🏆"
                 "SERIE_A" -> "Liga MX Elite 🇲🇽"
                 "SERIE_B" -> "MLS Division 🇺🇸"
                 "SERIE_C" -> "USL Championship 🇺🇸"
@@ -1504,8 +1496,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "América Central" -> when (mappedType) {
                 "ESTADUAL" -> "Copa Centro 🏆"
                 "COPA" -> "Copa de Campeones"
-                "SUPER_COPA" -> "Supercopa Centroamericana 🏆"
-                "SUPER_COPA_CON" -> "CONCACAF Super Cup 🏆"
                 "SERIE_A" -> "División 1"
                 "SERIE_B" -> "División 2"
                 "SERIE_C" -> "División 3"
@@ -1518,9 +1508,7 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             }
             "África" -> when (mappedType) {
                 "ESTADUAL" -> "Copa CAF 🏆"
-                "COPA" -> "Supercopa Africana"
-                "SUPER_COPA" -> "Supercopa Nacional 🏆"
-                "SUPER_COPA_CON" -> "CAF Super Cup 🏆"
+                "COPA" -> "Copa das Nações 🏆"
                 "SERIE_A" -> "CAF Champions League 1"
                 "SERIE_B" -> "CAF Champions League 2"
                 "SERIE_C" -> "Confederation Cup"
@@ -1534,8 +1522,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Ásia" -> when (mappedType) {
                 "ESTADUAL" -> "AFC Cup 🏆"
                 "COPA" -> "Copa do Rei Saudita"
-                "SUPER_COPA" -> "Supercopa Saudita 🇸🇦"
-                "SUPER_COPA_CON" -> "AFC Super Cup 🏆"
                 "SERIE_A" -> "Saudi Pro League 🇸🇦"
                 "SERIE_B" -> "Saudi Division 1 🇸🇦"
                 "SERIE_C" -> "J-League / K-League 🇯🇵🇰🇷"
@@ -1549,8 +1535,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Oceania" -> when (mappedType) {
                 "ESTADUAL" -> "OFC Champions 🏆"
                 "COPA" -> "Australia Cup"
-                "SUPER_COPA" -> "Supercopa da Oceania 🏆"
-                "SUPER_COPA_CON" -> "OFC Super Cup 🏆"
                 "SERIE_A" -> "A-League Elite 🇦🇺"
                 "SERIE_B" -> "NZ National League 🇳🇿"
                 "SERIE_C" -> "Regional A"
@@ -1564,8 +1548,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "África / Ásia / Oceania" -> when (mappedType) {
                 "ESTADUAL" -> "Copa Intercontinental"
                 "COPA" -> "Copa Afro-Asiática"
-                "SUPER_COPA" -> "Supercopa Afro-Asiática 🏆"
-                "SUPER_COPA_CON" -> "Supercopa Mundial 🏆"
                 "SERIE_A" -> "Superliga Mundial"
                 "SERIE_B" -> "Superliga B"
                 "SERIE_C" -> "Divisão C"
@@ -1581,8 +1563,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
                     when (mappedType) {
                         "ESTADUAL" -> "Estadual MG 🔺"
                         "COPA" -> "Copa do Brasil 🏆"
-                        "SUPER_COPA" -> "Supercopa do Brasil 🇧🇷"
-                        "SUPER_COPA_CON" -> "Recopa Sudamericana 🏆"
                         "SERIE_A" -> "Brasileirão Série A 🇧🇷"
                         "SERIE_B" -> "Brasileirão Série B 🇧🇷"
                         "SERIE_C" -> "Brasileirão Série C 🇧🇷"
@@ -1601,7 +1581,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
                         "SERIE_C" -> "$country - 3ª Divisão"
                         "SERIE_D" -> "$country - 4ª Divisão"
                         "COPA" -> "Taça de $country 🏆"
-                        "SUPER_COPA" -> "Supertaça de $country 🛡️"
                         "ESTADUAL" -> "Copa Local de $country 📍"
                         "WORLD_CUP" -> "FIFA Club World Cup 🌍"
                         "CONTINENTAL_T1" -> when (cont) {
@@ -1627,14 +1606,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
                             "CAF" -> "CAF Confederation Cup"
                             "AFC" -> "AFC Challenge League 🥉"
                             else -> "Conference League 🥉"
-                        }
-                        "SUPER_COPA_CON" -> when (cont) {
-                            "UEFA" -> "UEFA Super Cup 🏆"
-                            "CONMEBOL" -> "Recopa Sudamericana 🏆"
-                            "CONCACAF" -> "CONCACAF Super Cup 🏆"
-                            "CAF" -> "CAF Super Cup 🏆"
-                            "AFC" -> "AFC Super Cup 🏆"
-                            else -> "Supercopa Continental 🏆"
                         }
                         else -> mappedType
                     }

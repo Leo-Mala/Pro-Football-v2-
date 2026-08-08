@@ -18,7 +18,7 @@ data class Country(
 data class Competition(
     val code: String,
     val name: String,
-    val type: String, // "LEAGUE", "CUP", "SUPERCUP", "CONTINENTAL", "WORLD"
+    val type: String, // "LEAGUE", "CUP", "CONTINENTAL", "WORLD"
     val level: Int,   // 1 = Tier 1, 2 = Tier 2, 3 = Tier 3
     val confederation: String?,
     val startWeek: Int,
@@ -157,12 +157,10 @@ object GlobalFootballSystem {
         Competition("UEFA_CL", "UEFA Champions League 🇪🇺", "CONTINENTAL", 1, "UEFA", 33, 36),
         Competition("UEFA_EL", "UEFA Europa League 🇪🇺", "CONTINENTAL", 2, "UEFA", 33, 36),
         Competition("UEFA_ECL", "UEFA Conference League 🇪🇺", "CONTINENTAL", 3, "UEFA", 33, 36),
-        Competition("UEFA_SC", "UEFA Super Cup 🏆", "SUPERCUP", 1, "UEFA", 1, 1),
 
         // CONMEBOL (South America)
         Competition("CONMEBOL_CL", "Copa Libertadores 🏆", "CONTINENTAL", 1, "CONMEBOL", 33, 36),
         Competition("CONMEBOL_CS", "Copa Sudamericana 🥈", "CONTINENTAL", 2, "CONMEBOL", 33, 36),
-        Competition("CONMEBOL_RS", "Recopa Sudamericana 🏆", "SUPERCUP", 1, "CONMEBOL", 1, 1),
 
         // CONCACAF (North/Central America)
         Competition("CONCACAF_CL", "CONCACAF Champions Cup 🏆", "CONTINENTAL", 1, "CONCACAF", 33, 36),
@@ -172,7 +170,6 @@ object GlobalFootballSystem {
         // CAF (Africa)
         Competition("CAF_CL", "CAF Champions League 🏆", "CONTINENTAL", 1, "CAF", 33, 36),
         Competition("CAF_CC", "CAF Confederation Cup 🥈", "CONTINENTAL", 2, "CAF", 33, 36),
-        Competition("CAF_SC", "CAF Super Cup 🏆", "SUPERCUP", 1, "CAF", 1, 1),
 
         // AFC (Asia)
         Competition("AFC_CLE", "AFC Champions League Elite 🏆", "CONTINENTAL", 1, "AFC", 33, 36),
@@ -201,19 +198,6 @@ object GlobalFootballSystem {
             "AFC" -> Triple("AFC_CLE", "AFC_CL2", "AFC_CHL")
             "OFC" -> Triple("OFC_CL", "OFC_CL", "OFC_CL")
             else -> Triple("CONMEBOL_CL", "CONMEBOL_CS", "CONMEBOL_CL")
-        }
-    }
-
-    /**
-     * Resolves the continental Supercup code for a country based on confederation.
-     */
-    fun getContinentalSupercupForCountry(country: String): String? {
-        val conf = countries.find { it.name == country }?.confederation ?: "CONMEBOL"
-        return when (conf) {
-            "UEFA" -> "UEFA_SC"
-            "CONMEBOL" -> "CONMEBOL_RS"
-            "CAF" -> "CAF_SC"
-            else -> null
         }
     }
 }
