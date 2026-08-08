@@ -104,32 +104,29 @@ class GenerateCalendarUseCase(private val repository: GameRepository) {
 
         val libBrasil = (topSerieA + listOfNotNull(topCopa)).distinct()
 
-        val libertadoresTeams = libBrasil.toMutableList()
+        val selectedTeams = libBrasil.toMutableList()
+        val targetCount = 32
 
-        var attempts = 0
-        val maxAttempts = 1000
-
-        while (libertadoresTeams.size < 32 && attempts < maxAttempts) {
-            attempts++
-            val candidate = remainingCandidates.firstOrNull { it !in libertadoresTeams }
+        // Padrão corrigido e protegido contra loop infinito
+        while (selectedTeams.size < targetCount) {
+            val candidate = remainingCandidates.firstOrNull { it !in selectedTeams }
             if (candidate != null) {
-                libertadoresTeams.add(candidate)
+                selectedTeams.add(candidate)
             } else {
-                // Interrompe o laço se não houver mais candidatos disponíveis
-                break
+                break // Interrompe o laço imediatamente se não houver mais candidatos!
             }
         }
 
-        // Fallback: se ainda faltar vaga por algum motivo, preenche com time virtual
-        var dummyIndex = 1
-        while (libertadoresTeams.size < 32) {
-            val virtualTeam = GlobalFootballSystem.getVirtualTeam(950000L + dummyIndex)
-            if (libertadoresTeams.none { it.id == virtualTeam.id }) {
-                libertadoresTeams.add(virtualTeam)
+        // Preenchimento de segurança se a lista ainda não tiver atingido a meta
+        var dummyCounter = 1
+        while (selectedTeams.size < targetCount) {
+            val virtualTeam = GlobalFootballSystem.getVirtualTeam(900_000L + dummyCounter)
+            if (selectedTeams.none { it.id == virtualTeam.id }) {
+                selectedTeams.add(virtualTeam)
             }
-            dummyIndex++
+            dummyCounter++
         }
 
-        return libertadoresTeams
+        return selectedTeams
     }
 }

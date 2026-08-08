@@ -75,36 +75,24 @@ object SuperMundialSystem {
             }
         }
 
-        // Fill remaining up to 32 if needed
-        if (selectedTeams.size < 32) {
-            val remaining = allTeams.filter { t -> selectedTeams.none { it.id == t.id } }
-                .sortedByDescending { it.rating }
-                .take(32 - selectedTeams.size)
-            selectedTeams.addAll(remaining)
+        val targetCount = 32
+        // Padrão corrigido e protegido contra loop infinito
+        while (selectedTeams.size < targetCount) {
+            val candidate = allTeams.filter { t -> selectedTeams.none { it.id == t.id } }
+                .maxByOrNull { it.rating }
+            if (candidate != null) {
+                selectedTeams.add(candidate)
+            } else {
+                break // Interrompe o laço imediatamente se não houver mais candidatos!
+            }
         }
 
-        // Fallback padding loop to guarantee at least 32 teams
+        // Preenchimento de segurança se a lista ainda não tiver atingido a meta
         var dummyCounter = 1
-        var attempts = 0
-        val maxAttempts = 1000
-        while (selectedTeams.size < 32 && attempts < maxAttempts) {
-            attempts++
-            val dummyName = "Clube Mundial $dummyCounter"
-            val dummyId = GlobalFootballSystem.getGlobalId("Mundial", dummyName)
-            if (selectedTeams.none { it.id == dummyId }) {
-                selectedTeams.add(
-                    Team(
-                        id = dummyId,
-                        name = dummyName,
-                        city = "Mundial",
-                        state = "FIFA",
-                        country = "Mundial",
-                        division = 1,
-                        rating = 75,
-                        stadiumName = "Estádio Mundial",
-                        logoUrl = null
-                    )
-                )
+        while (selectedTeams.size < targetCount) {
+            val virtualTeam = GlobalFootballSystem.getVirtualTeam(900_000L + dummyCounter)
+            if (selectedTeams.none { it.id == virtualTeam.id }) {
+                selectedTeams.add(virtualTeam)
             }
             dummyCounter++
         }

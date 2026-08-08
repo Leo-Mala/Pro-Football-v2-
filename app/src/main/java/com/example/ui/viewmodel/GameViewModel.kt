@@ -1892,25 +1892,21 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
     }
 
     fun startNewGame(selectedTeamId: Long, coachName: String = "Técnico") {
-        startNewGame(coachName = coachName, teamId = selectedTeamId)
-    }
-
-    /**
-     * Initializes a brand-new save game, pre-populating standard clubs and players,
-     * and setting up all division fixtures, Cup, and State Cup schedules.
-     */
-    fun startNewGame(coachName: String, teamId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             _isStartingNewGame.value = true
             try {
                 simulationMutex.withLock {
-                    performStartNewGameInternal(coachName, teamId)
+                    performStartNewGameInternal(coachName, selectedTeamId)
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                _isStartingNewGame.value = false // Garante que a tela de carregamento saia da tela
+                _isStartingNewGame.value = false // Garante que a tela de carregamento SEMPRE feche
             }
         }
+    }
+
+    fun startNewGame(coachName: String, teamId: Long) {
+        startNewGame(selectedTeamId = teamId, coachName = coachName)
     }
 }
