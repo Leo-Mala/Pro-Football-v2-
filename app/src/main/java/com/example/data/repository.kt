@@ -76,6 +76,8 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun deletePlayers() = db.playerDao().deletePlayers()
 
     suspend fun getFixturesForWeek(season: Int, week: Int): List<Fixture> = db.fixtureDao().getFixturesForWeek(season, week)
+    suspend fun getFixturesForSeason(season: Int): List<Fixture> = db.fixtureDao().getFixturesForSeason(season)
+    fun getFixturesForSeasonFlow(season: Int): Flow<List<Fixture>> = db.fixtureDao().getFixturesForSeasonFlow(season)
     suspend fun getAllFixtures(): List<Fixture> = db.fixtureDao().getAllFixtures()
     suspend fun saveFixtures(fixtures: List<Fixture>) = db.withTransaction {
         if (fixtures.size > 100) {

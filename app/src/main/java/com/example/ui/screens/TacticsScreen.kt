@@ -305,23 +305,38 @@ fun TacticsTab(viewModel: GameViewModel) {
 
                 Text("Instrução Tática do Setor Ofensivo:", color = Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 val instructions = listOf("Equilibrado", "Pressionar Saída", "Contra-Ataque", "Linha Alta")
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    instructions.forEach { inst ->
-                        val isSelected = selectedRoleInstruction == inst
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { selectedRoleInstruction = inst },
-                            label = { Text(inst, fontSize = 10.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = TurfDeepGreen,
-                                selectedLabelColor = AccentLime,
-                                containerColor = Color.White.copy(alpha = 0.05f),
-                                labelColor = Color.LightGray
-                            )
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    instructions.chunked(2).forEach { rowInstructions ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowInstructions.forEach { inst ->
+                                val isSelected = selectedRoleInstruction == inst
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { selectedRoleInstruction = inst },
+                                    label = {
+                                        Text(
+                                            text = inst,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = TurfDeepGreen,
+                                        selectedLabelColor = AccentLime,
+                                        containerColor = Color.White.copy(alpha = 0.05f),
+                                        labelColor = Color.LightGray
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }

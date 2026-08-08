@@ -3,6 +3,7 @@ package com.example.usecase
 import com.example.data.Fixture
 import com.example.data.GameRepository
 import com.example.data.GlobalFootballSystem
+import com.example.data.SuperMundialSystem
 import com.example.data.Team
 
 /**
@@ -84,6 +85,114 @@ class GenerateCalendarUseCase(private val repository: GameRepository) {
         if (fixtures.isNotEmpty()) {
             repository.saveFixtures(fixtures)
         }
+    }
+
+    /**
+     * Gera os jogos da temporada escopados ao país do time do usuário.
+     * Limita a geração das 38 rodadas de liga de pontos corridos para o país do time do usuário,
+     * gerando para os demais países apenas os participantes dos torneios continentais e mundial.
+     */
+    fun generateSeasonFixtures(
+        season: Int,
+        teams: List<Team>,
+        userTeamId: Long,
+        userCountry: String = "BRASIL"
+    ): List<Fixture> {
+        val allFixtures = mutableListOf<Fixture>()
+        val userTeam = teams.find { it.id == userTeamId }
+        val targetCountry = userTeam?.country ?: userCountry
+
+        // Geração da liga de pontos corridos (38 rodadas) apenas para o país do time do usuário
+        val groupedTeams = teams.groupBy { Pair(it.country, it.division) }
+        for ((key, teamGroup) in groupedTeams) {
+            val (country, div) = key
+            if (country == targetCountry && teamGroup.size >= 2) {
+                val divCode = when (div) {
+                    1 -> "SERIE_A"
+                    2 -> "SERIE_B"
+                    3 -> "SERIE_C"
+                    else -> "SERIE_D"
+                }
+                val groupFixtures = generateRoundRobinFixtures(season, teamGroup, divCode, 1)
+                allFixtures.addAll(groupFixtures)
+            }
+        }
+
+        // Torneios continentais e mundial para times elegíveis de todos os países
+        val worldCupFixtures = SuperMundialSystem.generateGroupStageFixtures(season, teams, userTeamId)
+        allFixtures.addAll(worldCupFixtures)
+
+        return allFixtures
+    }
+
+    /**
+     * Gera os confrontos para uma rodada de mata-mata (Copas / torneios de chaveamento).
+     * Trata listas ímpares adicionando um time bye/virtual antes de parear os confrontos.
+     */
+    fun generateKnockoutFixtures(
+        season: Int,
+        week: Int,
+        teams: List<Team>,
+        competitionType: String
+    ): List<Fixture> {
+        if (teams.isEmpty()) return emptyList()
+
+        val teamList = teams.toMutableList()
+        if (teamList.size % 2 != 0) {
+            val virtualTeam = GlobalFootballSystem.getVirtualTeam(990_000L + teamList.size)
+            teamList.add(virtualTeam)
+        }
+
+        val fixtures = mutableListOf<Fixture>()
+        for (i in 0 until teamList.size / 2) {
+            val home = teamList[i * 2]
+            val away = teamList[i * 2 + 1]
+            fixtures.add(
+                Fixture(
+                    season = season,
+                    week = week,
+                    homeTeamId = home.id,
+                    awayTeamId = away.id,
+                    competitionType = competitionType,
+                    isPlayed = false
+                )
+            )
+        }
+        return fixtures
+    }
+
+    /**
+     * Overload para parear chaves de mata-mata a partir de lista de IDs de times.
+     * Trata listas ímpares adicionando ID de time virtual antes de parear.
+     */
+    fun generateKnockoutFixturesFromIds(
+        season: Int,
+        week: Int,
+        teamIds: List<Long>,
+        competitionType: String
+    ): List<Fixture> {
+        if (teamIds.isEmpty()) return emptyList()
+
+        val idList = teamIds.toMutableList()
+        if (idList.size % 2 != 0) {
+            val virtualTeam = GlobalFootballSystem.getVirtualTeam(990_000L + idList.size)
+            idList.add(virtualTeam.id)
+        }
+
+        val fixtures = mutableListOf<Fixture>()
+        for (i in 0 until idList.size / 2) {
+            fixtures.add(
+                Fixture(
+                    season = season,
+                    week = week,
+                    homeTeamId = idList[i * 2],
+                    awayTeamId = idList[i * 2 + 1],
+                    competitionType = competitionType,
+                    isPlayed = false
+                )
+            )
+        }
+        return fixtures
     }
 
     /**

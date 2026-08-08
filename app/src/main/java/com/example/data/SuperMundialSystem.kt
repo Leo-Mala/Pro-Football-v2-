@@ -141,7 +141,7 @@ object SuperMundialSystem {
     suspend fun processProgression(season: Int, currentWeek: Int, repo: GameRepository) {
         if (!isSuperMundialSeason(season)) return
 
-        val allSeasonFixtures = repo.getAllFixtures().filter { it.season == season }
+        val allSeasonFixtures = repo.getFixturesForSeason(season)
 
         when (currentWeek) {
             36 -> {

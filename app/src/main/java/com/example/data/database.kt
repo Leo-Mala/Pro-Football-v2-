@@ -19,7 +19,7 @@ import androidx.room.TypeConverters
         TransferOrder::class,
         HistoricoEvolucao::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = false
 )
 @TypeConverters(AtributosConverter::class)
@@ -40,14 +40,12 @@ abstract class AppDatabase : RoomDatabase() {
         private val lock = Any()
 
         fun fixCursorWindowSize() {
-            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.P) {
-                try {
-                    val field = android.database.CursorWindow::class.java.getDeclaredField("sCursorWindowSize")
-                    field.isAccessible = true
-                    field.set(null, 100 * 1024 * 1024) // 100 MB
-                } catch (_: Throwable) {
-                    // Ignore if field doesn't exist on specific Android version
-                }
+            try {
+                val field = android.database.CursorWindow::class.java.getDeclaredField("sCursorWindowSize")
+                field.isAccessible = true
+                field.set(null, 100 * 1024 * 1024) // 100 MB
+            } catch (_: Throwable) {
+                // Ignore if field doesn't exist on specific Android version
             }
         }
 
@@ -66,6 +64,7 @@ abstract class AppDatabase : RoomDatabase() {
                     name
                 )
                 .addMigrations(com.example.data.migrations.MIGRATION_14_15)
+                .fallbackToDestructiveMigration()
                 .build()
 
                 INSTANCES[name] = newInstance

@@ -301,12 +301,50 @@ fun FinanceTab(viewModel: GameViewModel) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Sponsorship Contract Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CardSurfaceDark),
-            shape = RoundedCornerShape(12.dp)
+        var activeSubTab by remember { mutableStateOf("RECEITAS") }
+        val finSubTabs = listOf(
+            Pair("RECEITAS", "Receitas"),
+            Pair("BALANCO", "Balanço & Folha"),
+            Pair("ESTADIO", "Estádio & Banco")
+        )
+
+        // Sub-Tab Switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(CardSurfaceDark, RoundedCornerShape(10.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            finSubTabs.forEach { (code, title) ->
+                val isActive = activeSubTab == code
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isActive) TurfDeepGreen else Color.Transparent)
+                        .clickable { activeSubTab = code }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        title,
+                        fontSize = 11.sp,
+                        color = if (isActive) AccentLime else Color.Gray,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        if (activeSubTab == "RECEITAS") {
+            // Sponsorship Contract Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = CardSurfaceDark),
+                shape = RoundedCornerShape(12.dp)
+            ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -439,7 +477,7 @@ fun FinanceTab(viewModel: GameViewModel) {
                 }
             }
         }
-
+        } else if (activeSubTab == "BALANCO") {
         // Financial Evolution Visual Graph
         FinancialEvolutionChart(
             balanceHistory = listOf(
@@ -587,7 +625,7 @@ fun FinanceTab(viewModel: GameViewModel) {
                 }
             }
         }
-
+        } else if (activeSubTab == "ESTADIO") {
         // Stadium card
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -716,6 +754,7 @@ fun FinanceTab(viewModel: GameViewModel) {
                     }
                 }
             }
+        }
         }
     }
 }

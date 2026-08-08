@@ -126,8 +126,8 @@ data class Player(
     val scoutedLevel: Int = 0, // 0: hidden, -1: scouting pending, 1, 3, 5: scouted levels
     val atributosJson: String? = null,
 
-    // Embedded Room Attributes
-    @Embedded(prefix = "attr_") val atributos: Atributos = Atributos(),
+    // Room Attributes via TypeConverter
+    val atributos: Atributos = Atributos(),
 
     // Evolution and Season Stats
     val potential: Int = 80,

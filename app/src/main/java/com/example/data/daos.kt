@@ -104,6 +104,12 @@ interface FixtureDao {
     @Query("SELECT * FROM fixtures ORDER BY season DESC, week ASC, id ASC")
     suspend fun getAllFixtures(): List<Fixture>
 
+    @Query("SELECT * FROM fixtures WHERE season = :season ORDER BY week ASC, id ASC")
+    fun getFixturesForSeasonFlow(season: Int): Flow<List<Fixture>>
+
+    @Query("SELECT * FROM fixtures WHERE season = :season ORDER BY week ASC, id ASC")
+    suspend fun getFixturesForSeason(season: Int): List<Fixture>
+
     @Query("SELECT * FROM fixtures WHERE season = :season AND week = :week")
     fun getFixturesForWeekFlow(season: Int, week: Int): Flow<List<Fixture>>
 

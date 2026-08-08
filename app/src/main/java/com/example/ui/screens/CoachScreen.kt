@@ -98,39 +98,44 @@ fun CoachTab(viewModel: GameViewModel) {
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Data Base Tools Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = CardSurfaceDark),
-            shape = RoundedCornerShape(12.dp)
+        var activeSubTab by remember { mutableStateOf("PERFIL") }
+        val coachSubTabs = listOf(
+            Pair("PERFIL", "Perfil & Carreira"),
+            Pair("OFERTAS", "Propostas (${offers.size})"),
+            Pair("SISTEMA", "Sistema & Editor")
+        )
+
+        // Sub-Tab Switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(CardSurfaceDark, RoundedCornerShape(10.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            coachSubTabs.forEach { (code, title) ->
+                val isActive = activeSubTab == code
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isActive) TurfDeepGreen else Color.Transparent)
+                        .clickable { activeSubTab = code }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, tint = AccentLime)
-                    Text("Editor Técnico", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    "Edite nomes de times, escudos, cidades, salários, posições e atributos dos jogadores em tempo real.",
-                    color = Color.Gray,
-                    fontSize = 12.sp
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = { showEditorDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E88E5), contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("ABRIR EDITOR TÉCNICO", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(
+                        title,
+                        fontSize = 11.sp,
+                        color = if (isActive) AccentLime else Color.Gray,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
+
+        if (activeSubTab == "PERFIL") {
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = CardSurfaceDark),
@@ -226,6 +231,7 @@ fun CoachTab(viewModel: GameViewModel) {
             }
         }
 
+        } else if (activeSubTab == "OFERTAS") {
         // Propostas de Trabalho (Job Offers)
         Text("PROPOSTAS DE TRABALHO RECEBIDAS", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         if (offers.isEmpty()) {
@@ -265,6 +271,41 @@ fun CoachTab(viewModel: GameViewModel) {
                             Text("ACEITAR PROPOSTA E ASSUMIR CLUBE", fontWeight = FontWeight.Bold)
                         }
                     }
+                }
+            }
+        }
+
+        } else if (activeSubTab == "SISTEMA") {
+        // Editor Técnico Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = CardSurfaceDark),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null, tint = AccentLime)
+                    Text("Editor Técnico", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "Edite nomes de times, escudos, cidades, salários, posições e atributos dos jogadores em tempo real.",
+                    color = Color.Gray,
+                    fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = { showEditorDialog = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E88E5), contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("ABRIR EDITOR TÉCNICO", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
             }
         }
@@ -749,6 +790,7 @@ fun CoachTab(viewModel: GameViewModel) {
                     }
                 }
             }
+        }
         }
     }
 }

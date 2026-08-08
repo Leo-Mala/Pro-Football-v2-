@@ -251,24 +251,6 @@ suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
 }
 
 fun GameViewModel.generateFixturesForSeason(season: Int, teams: List<Team>, userTeamId: Long): List<Fixture> {
-    val allFixtures = mutableListOf<Fixture>()
-    val groupedTeams = teams.groupBy { Pair(it.country, it.division) }
-    for ((_, teamGroup) in groupedTeams) {
-        if (teamGroup.size >= 2) {
-            val divCode = when (teamGroup.firstOrNull()?.division) {
-                1 -> "SERIE_A"
-                2 -> "SERIE_B"
-                3 -> "SERIE_C"
-                else -> "SERIE_D"
-            }
-            val groupFixtures = generateCalendarUseCase.generateRoundRobinFixtures(season, teamGroup, divCode, 1)
-            allFixtures.addAll(groupFixtures)
-        }
-    }
-
-    // Super Mundial de Clubes Group Stage
-    val worldCupFixtures = SuperMundialSystem.generateGroupStageFixtures(season, teams, userTeamId)
-    allFixtures.addAll(worldCupFixtures)
-
-    return allFixtures
+    val userCountry = _selectedCountry.value ?: "BRASIL"
+    return generateCalendarUseCase.generateSeasonFixtures(season, teams, userTeamId, userCountry)
 }
