@@ -85,7 +85,10 @@ object SuperMundialSystem {
 
         // Fallback padding loop to guarantee at least 32 teams
         var dummyCounter = 1
-        while (selectedTeams.size < 32) {
+        var attempts = 0
+        val maxAttempts = 1000
+        while (selectedTeams.size < 32 && attempts < maxAttempts) {
+            attempts++
             val dummyName = "Clube Mundial $dummyCounter"
             val dummyId = GlobalFootballSystem.getGlobalId("Mundial", dummyName)
             if (selectedTeams.none { it.id == dummyId }) {

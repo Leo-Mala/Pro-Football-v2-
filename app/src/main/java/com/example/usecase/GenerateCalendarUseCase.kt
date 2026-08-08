@@ -2,6 +2,7 @@ package com.example.usecase
 
 import com.example.data.Fixture
 import com.example.data.GameRepository
+import com.example.data.GlobalFootballSystem
 import com.example.data.Team
 
 /**
@@ -83,5 +84,52 @@ class GenerateCalendarUseCase(private val repository: GameRepository) {
         if (fixtures.isNotEmpty()) {
             repository.saveFixtures(fixtures)
         }
+    }
+
+    /**
+     * Seleciona os times classificados para a Libertadores garantindo vagas únicas e sem conflitos.
+     */
+    fun selectLibertadoresTeams(
+        brasilSerieATeams: List<Team>,
+        brasilCopaTeams: List<Team>,
+        remainingCandidates: List<Team> = emptyList()
+    ): List<Team> {
+        val topSerieA = brasilSerieATeams.sortedByDescending { it.rating }.take(6)
+
+        // Garante que o slot da Copa não seja ocupado por um time que já está na Libertadores via Série A
+        val topCopa = brasilCopaTeams
+            .filter { it !in topSerieA }
+            .maxByOrNull { it.rating }
+            ?: brasilSerieATeams.filter { it !in topSerieA }.maxByOrNull { it.rating }
+
+        val libBrasil = (topSerieA + listOfNotNull(topCopa)).distinct()
+
+        val libertadoresTeams = libBrasil.toMutableList()
+
+        var attempts = 0
+        val maxAttempts = 1000
+
+        while (libertadoresTeams.size < 32 && attempts < maxAttempts) {
+            attempts++
+            val candidate = remainingCandidates.firstOrNull { it !in libertadoresTeams }
+            if (candidate != null) {
+                libertadoresTeams.add(candidate)
+            } else {
+                // Interrompe o laço se não houver mais candidatos disponíveis
+                break
+            }
+        }
+
+        // Fallback: se ainda faltar vaga por algum motivo, preenche com time virtual
+        var dummyIndex = 1
+        while (libertadoresTeams.size < 32) {
+            val virtualTeam = GlobalFootballSystem.getVirtualTeam(950000L + dummyIndex)
+            if (libertadoresTeams.none { it.id == virtualTeam.id }) {
+                libertadoresTeams.add(virtualTeam)
+            }
+            dummyIndex++
+        }
+
+        return libertadoresTeams
     }
 }

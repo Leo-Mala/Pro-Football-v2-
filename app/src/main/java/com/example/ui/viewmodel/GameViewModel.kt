@@ -345,6 +345,7 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
     internal var hasSelfHealedThisSave = false
     private val simulationMutex = Mutex()
     val isStartingNewGame = MutableStateFlow(false)
+    val _isStartingNewGame = isStartingNewGame
 
     val liveHomeFormation = MutableStateFlow("4-4-2")
     val liveHomeStyle = MutableStateFlow("Equilibrada")
@@ -1890,14 +1891,17 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
         _selectedTeamId.value = teamId
     }
 
+    fun startNewGame(selectedTeamId: Long, coachName: String = "Técnico") {
+        startNewGame(coachName = coachName, teamId = selectedTeamId)
+    }
+
     /**
      * Initializes a brand-new save game, pre-populating standard clubs and players,
      * and setting up all division fixtures, Cup, and State Cup schedules.
      */
     fun startNewGame(coachName: String, teamId: Long) {
-        if (isStartingNewGame.value) return
-        isStartingNewGame.value = true
         viewModelScope.launch(Dispatchers.IO) {
+            _isStartingNewGame.value = true
             try {
                 simulationMutex.withLock {
                     performStartNewGameInternal(coachName, teamId)
@@ -1905,7 +1909,7 @@ class GameViewModel @Inject constructor(application: Application) : AndroidViewM
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {
-                isStartingNewGame.value = false
+                _isStartingNewGame.value = false // Garante que a tela de carregamento saia da tela
             }
         }
     }
