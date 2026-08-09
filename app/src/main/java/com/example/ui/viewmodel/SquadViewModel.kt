@@ -1,10 +1,11 @@
 package com.example.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppDatabase
 import com.example.data.GameRepository
 import com.example.data.Player
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class SquadTactics(
     val formation: String = "4-3-3",
@@ -26,8 +26,13 @@ data class SquadTactics(
 )
 
 class SquadViewModel(
-    private val repository: GameRepository
-) : ViewModel() {
+    application: Application
+) : AndroidViewModel(application) {
+
+    private val repository by lazy {
+        val db = AppDatabase.getDatabase(getApplication())
+        GameRepository(db)
+    }
 
     private val _tactics = MutableStateFlow(SquadTactics())
     val tactics: StateFlow<SquadTactics> = _tactics.asStateFlow()

@@ -1,12 +1,13 @@
 package com.example.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppDatabase
 import com.example.data.Fixture
 import com.example.data.GameRepository
 import com.example.data.Player
 import com.example.data.Team
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -16,7 +17,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import javax.inject.Inject
 import kotlin.random.Random
 
 enum class MatchState {
@@ -51,8 +51,13 @@ data class MatchStats(
 )
 
 class MatchViewModel(
-    private val repository: GameRepository
-) : ViewModel() {
+    application: Application
+) : AndroidViewModel(application) {
+
+    private val repository by lazy {
+        val db = AppDatabase.getDatabase(getApplication())
+        GameRepository(db)
+    }
 
     private val _matchState = MutableStateFlow(MatchState.IDLE)
     val matchState: StateFlow<MatchState> = _matchState.asStateFlow()

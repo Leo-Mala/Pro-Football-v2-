@@ -61,7 +61,6 @@ import com.example.ui.viewmodel.MatchViewModel
 import com.example.ui.viewmodel.TransfersViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
-import com.example.ui.viewmodel.AppViewModelFactory
 import coil.compose.rememberAsyncImagePainter
 
 fun resolveLogoUrl(url: String?): String? {

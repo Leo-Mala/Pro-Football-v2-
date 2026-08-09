@@ -67,7 +67,7 @@ interface PlayerDao {
     suspend fun getPlayer(id: Long): Player?
 
     @Transaction
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPlayers(players: List<Player>)
 
     @Update

@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,13 +32,22 @@ fun GameViewModel.getDynamicPlayerPrice(player: Player): Long {
 }
 
 fun GameViewModel.declineIncomingOffer(offer: IncomingOffer) {
-    // Logic to decline incoming offer
+    viewModelScope.launch(Dispatchers.IO) {
+        _incomingOffers.update { list -> list.filterNot { it.id == offer.id } }
+        _toastMessage.emit("Oferta por ${offer.player.name} recusada.")
+    }
 }
 
 fun GameViewModel.acceptIncomingOffer(offer: IncomingOffer) {
     viewModelScope.launch(Dispatchers.IO) {
         val save = repo.getGameSave() ?: return@launch
-        processTransfersUseCase.acceptIncomingOffer(save, offer.player, offer.price)
+        val result = processTransfersUseCase.acceptIncomingOffer(save, offer.player, offer.price)
+        if (result is com.example.usecase.ProcessTransfersUseCase.TransferResult.Success) {
+            _incomingOffers.update { list -> list.filterNot { it.id == offer.id } }
+            _toastMessage.emit("Oferta por ${offer.player.name} aceita! Jogador vendido.")
+        } else if (result is com.example.usecase.ProcessTransfersUseCase.TransferResult.Error) {
+            _toastMessage.emit(result.reason)
+        }
     }
 }
 
@@ -66,7 +76,7 @@ fun GameViewModel.submitPurchaseOffer(
             val counter = (valPrice * 1.05).toLong()
             onResult(GameViewModel.IAOfferResult("counter", counter, "O clube fez uma contraproposta de R$ $counter."))
         } else {
-            processTransfersUseCase.buyPlayerAdvanced(save, player, offeredPrice, if (paymentType == "PARCELADO") 10 else 1)
+            processTransfersUseCase.buyPlayerAdvanced(save, player, offeredPrice, if (paymentType == "PARCELADO") com.example.usecase.ProcessTransfersUseCase.INSTALLMENT_COUNT else 1)
             onResult(GameViewModel.IAOfferResult("accepted", 0L, "Oferta aceita! Jogador contratado."))
         }
     }
@@ -81,7 +91,7 @@ fun GameViewModel.buyPlayerAdvanced(
 ) {
     viewModelScope.launch(Dispatchers.IO) {
         val save = repo.getGameSave() ?: return@launch
-        processTransfersUseCase.buyPlayerAdvanced(save, player, price, if (paymentType == "PARCELADO") 10 else 1)
+        processTransfersUseCase.buyPlayerAdvanced(save, player, price, if (paymentType == "PARCELADO") com.example.usecase.ProcessTransfersUseCase.INSTALLMENT_COUNT else 1)
     }
 }
 
@@ -98,11 +108,36 @@ fun GameViewModel.renewContract(player: Player, durationWeeks: Int = 52) {
     }
 }
 
-fun GameViewModel.sellPlayer(player: Player, price: Long = 0L) {
+fun GameViewModel.sellPlayer(
+    player: Player,
+    price: Long = 0L,
+    paymentType: String = "VISTA"
+) {
     viewModelScope.launch(Dispatchers.IO) {
         val save = repo.getGameSave() ?: return@launch
         val salePrice = if (price > 0L) price else getDynamicPlayerPrice(player)
-        processTransfersUseCase.sellPlayer(save, player, salePrice)
+        val result = if (paymentType == "PARCELADO") {
+            val otherTeams = repo.getAllTeams().filter { it.id != save.playerTeamId }
+            val buyer = otherTeams.shuffled().find { repo.getPlayerCountByTeam(it.id) < 30 }
+            if (buyer != null) {
+                processTransfersUseCase.executeInstallmentSale(
+                    save = save,
+                    buyerTeamId = buyer.id,
+                    player = player,
+                    offerPrice = salePrice,
+                    installments = com.example.usecase.ProcessTransfersUseCase.INSTALLMENT_COUNT
+                )
+            } else {
+                com.example.usecase.ProcessTransfersUseCase.TransferResult.Error("Não houve clubes interessados no momento para compra parcelada.")
+            }
+        } else {
+            processTransfersUseCase.sellPlayer(save, player, salePrice)
+        }
+        val msg = when (result) {
+            is com.example.usecase.ProcessTransfersUseCase.TransferResult.Success -> result.message
+            is com.example.usecase.ProcessTransfersUseCase.TransferResult.Error -> result.reason
+        }
+        _toastMessage.emit(msg)
     }
 }
 

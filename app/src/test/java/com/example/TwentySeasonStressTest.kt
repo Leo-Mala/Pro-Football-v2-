@@ -158,8 +158,10 @@ class TwentySeasonStressTest {
             repository.updateTeam(cruzeiro.copy(trainingCenterLevel = 5))
 
             // D. Generate Fixtures for Season
-            val seasonFixtures = generateCalendarUseCase.generateRoundRobinFixtures(currentSeason, teams, "NACIONAL", 1)
+            val seasonFixtures = generateCalendarUseCase.generateRoundRobinFixtures(currentSeason, teams, "SERIE_A", 1)
             repository.saveFixtures(seasonFixtures)
+
+            val seasonTransitionUseCase = SeasonTransitionUseCase(repository, generateCalendarUseCase, databaseIntegrityUseCase)
 
             // E. Simulate 38 Weeks
             for (week in 1..38) {
@@ -176,24 +178,26 @@ class TwentySeasonStressTest {
 
                 // Simulate CPU matches
                 simulateWeekUseCase.simulateCpuMatchesForWeek(currentSeason, week)
+
+                // Validação de Integridade Semanal (Requisito Item 38)
+                val allP = repository.getAllPlayers()
+                val playerIds = allP.map { it.id }
+                assertEquals("Não pode haver IDs duplicados de jogadores", playerIds.size, playerIds.toSet().size)
+                
+                val validTeamIds = repository.getAllTeams().map { it.id }.toSet() + 0L
+                assertTrue("Todos os jogadores devem ter time válido ou ser Agente Livre (0L)", allP.all { it.teamId in validTeamIds })
+                assertTrue("O saldo deve ser não-nulo e Válido", gameSave.bankBalance >= 0L)
             }
 
-            // F. End of Season Progression & Database Integrity Check
-            val integrityReport = databaseIntegrityUseCase.validateAndRepairDatabase()
-            assertTrue("Database integrity must remain valid", integrityReport.totalTeamsChecked >= 6)
-
-            // Record title
+            // F. End of Season Progression com o fluxo real de transição (Requisitos Itens 36, 37, 39, 40)
             titlesBySeason[currentSeason] = "Campeão Brasileiro"
-
-            // Age players by +1
-            val allP = repository.getAllPlayers()
-            repository.updatePlayers(allP.map { it.copy(age = it.age + 1, energy = 100) })
+            gameSave = seasonTransitionUseCase.advanceToNextSeason(gameSave)
         }
 
         // Step 4: Final Stress Report Validation
         val finalSave = repository.getGameSave()
         assertNotNull(finalSave)
-        assertEquals("Season should reach 2045 after 20 seasons", 2045, finalSave!!.currentSeason)
+        assertEquals("Season should reach 2046 after 20 season transitions", 2046, finalSave!!.currentSeason)
 
         val finalRoster = repository.getPlayersByTeam(cruzeiro.id)
         assertTrue("Roster must have at least 16 players after 20 seasons", finalRoster.size >= 16)

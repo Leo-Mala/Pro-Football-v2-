@@ -9,13 +9,12 @@ import coil.ImageLoader
 import coil.decode.SvgDecoder
 import com.example.ui.screens.GameApp
 import com.example.ui.theme.MyApplicationTheme
-import com.example.ui.viewmodel.AppViewModelFactory
 import com.example.ui.viewmodel.GameViewModel
 import com.example.ui.viewmodel.MatchViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.TransfersViewModel
-import dagger.hilt.android.AndroidEntryPoint
+import androidx.lifecycle.viewmodel.compose.viewModel
 import okhttp3.OkHttpClient
 
 class MainActivity : ComponentActivity() {
@@ -47,12 +46,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
-                val factory = AppViewModelFactory(application)
-                val gameViewModel: GameViewModel = viewModel(factory = factory)
-                val matchViewModel: MatchViewModel = viewModel(factory = factory)
-                val transfersViewModel: TransfersViewModel = viewModel(factory = factory)
-                val squadViewModel: SquadViewModel = viewModel(factory = factory)
-                val saveManagerViewModel: SaveManagerViewModel = viewModel(factory = factory)
+                val gameViewModel: GameViewModel = viewModel()
+                val matchViewModel: MatchViewModel = viewModel()
+                val transfersViewModel: TransfersViewModel = viewModel()
+                val squadViewModel: SquadViewModel = viewModel()
+                val saveManagerViewModel: SaveManagerViewModel = viewModel()
 
                 GameApp(
                     viewModel = gameViewModel,

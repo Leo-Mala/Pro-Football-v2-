@@ -61,7 +61,6 @@ import com.example.ui.viewmodel.MatchViewModel
 import com.example.ui.viewmodel.TransfersViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
-import com.example.ui.viewmodel.AppViewModelFactory
 import coil.compose.rememberAsyncImagePainter
 
 
@@ -1003,19 +1002,21 @@ fun PurchaseNegotiationDialog(
                             }
                         }
 
-                        Button(
-                            onClick = {
-                                isSubmitting = true
-                                errorMessage = null
-                                viewModel.submitPurchaseOffer(player, offeredPrice, paymentType, hasGoalBonus, hasSolidarity) { result ->
-                                    isSubmitting = false
-                                    offerResult = result
-                                }
-                            },
-                            enabled = rosterSize < 30 && balance >= offeredPrice && !isSubmitting,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = TurfDeepGreen)
-                        ) {
+                            val downPaymentReq = offeredPrice / com.example.usecase.ProcessTransfersUseCase.INSTALLMENT_COUNT
+                            val reqBalance = if (paymentType == "PARCELADO") downPaymentReq else offeredPrice
+                            Button(
+                                onClick = {
+                                    isSubmitting = true
+                                    errorMessage = null
+                                    viewModel.submitPurchaseOffer(player, offeredPrice, paymentType, hasGoalBonus, hasSolidarity) { result ->
+                                        isSubmitting = false
+                                        offerResult = result
+                                    }
+                                },
+                                enabled = rosterSize < 30 && balance >= reqBalance && !isSubmitting,
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = TurfDeepGreen)
+                            ) {
                             if (isSubmitting) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), color = TurfDeepGreen)
                             } else {

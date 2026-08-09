@@ -61,7 +61,6 @@ import com.example.ui.viewmodel.MatchViewModel
 import com.example.ui.viewmodel.TransfersViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
-import com.example.ui.viewmodel.AppViewModelFactory
 import coil.compose.rememberAsyncImagePainter
 
 
@@ -129,11 +128,7 @@ fun SquadTab(viewModel: GameViewModel) {
         Spacer(modifier = Modifier.height(12.dp))
 
         if (activeSubTab == "CARDS_RETRO") {
-            val context = LocalContext.current
-            val factory = remember(context) { AppViewModelFactory(context.applicationContext as android.app.Application) }
-            val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
-                factory = factory
-            )
+            val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
             PlayerListScreen(
                 viewModel = playerViewModel
             )
@@ -384,8 +379,8 @@ fun SquadTab(viewModel: GameViewModel) {
                     viewModel.renewContract(updatedPlayer, 52)
                     selectedPlayerForDialog = null
                 },
-                onSell = {
-                    viewModel.sellPlayer(updatedPlayer, updatedPlayer.calculateMarketValue())
+                onSell = { paymentType ->
+                    viewModel.sellPlayer(updatedPlayer, updatedPlayer.calculateMarketValue(), paymentType)
                     selectedPlayerForDialog = null
                 },
                 onToggleStarter = { isStarter ->
@@ -450,7 +445,7 @@ fun PlayerActionDialog(
     player: Player,
     onDismiss: () -> Unit,
     onRenew: () -> Unit,
-    onSell: () -> Unit,
+    onSell: (paymentType: String) -> Unit,
     onToggleStarter: (Boolean) -> Unit
 ) {
     val posEnum = remember(player.position) { Posicao.fromCode(player.position) }
@@ -653,15 +648,30 @@ fun PlayerActionDialog(
                     Text("RENOVAR POR 1 ANO (Aumento de 10%)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
 
-                Button(
-                    onClick = {
-                        onSell()
-                        onDismiss()
-                    },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha = 0.2f), contentColor = Color.Red)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("VENDER JOGADOR (VALOR R$ %,d)".format(valorMercado), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Button(
+                        onClick = {
+                            onSell("VISTA")
+                            onDismiss()
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha = 0.2f), contentColor = Color.Red)
+                    ) {
+                        Text("VENDER À VISTA", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
+                    Button(
+                        onClick = {
+                            onSell("PARCELADO")
+                            onDismiss()
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentGold.copy(alpha = 0.2f), contentColor = AccentGold)
+                    ) {
+                        Text("PARCELAR 3x", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
                 }
 
                 OutlinedButton(

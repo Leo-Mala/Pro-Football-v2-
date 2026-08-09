@@ -62,6 +62,16 @@ object AppModule {
 
     @Provides
     @Singleton
+    fun provideSeasonTransitionUseCase(
+        repository: GameRepository,
+        generateCalendarUseCase: GenerateCalendarUseCase,
+        databaseIntegrityUseCase: DatabaseIntegrityUseCase
+    ): com.example.usecase.SeasonTransitionUseCase {
+        return com.example.usecase.SeasonTransitionUseCase(repository, generateCalendarUseCase, databaseIntegrityUseCase)
+    }
+
+    @Provides
+    @Singleton
     fun provideYouthAcademyUseCase(): com.example.usecase.YouthAcademyUseCase {
         return com.example.usecase.YouthAcademyUseCase()
     }

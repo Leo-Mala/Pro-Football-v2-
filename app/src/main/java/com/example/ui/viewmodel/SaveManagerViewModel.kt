@@ -1,7 +1,8 @@
 package com.example.ui.viewmodel
 
 import android.content.Context
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
 import com.example.data.DefaultData
@@ -42,9 +43,14 @@ data class SaveSlot(
 )
 
 class SaveManagerViewModel(
-    private val defaultRepository: GameRepository,
-    private val context: Context
-) : ViewModel() {
+    application: Application
+) : AndroidViewModel(application) {
+
+    private val defaultRepository by lazy {
+        val db = AppDatabase.getDatabase(getApplication())
+        GameRepository(db)
+    }
+    private val context: Context get() = getApplication()
 
     companion object {
         const val MAX_SAVE_SLOTS = 5
@@ -316,10 +322,47 @@ class SaveManagerViewModel(
         }
     }
 
+    fun validateBackupIntegrity(backup: SaveBackupData): Boolean {
+        if (backup.backupVersion < 1) return false
+        if (backup.databaseVersion <= 0) return false
+        if (backup.save == null) return false
+        if (backup.teams.isNullOrEmpty()) return false
+        if (backup.players.isNullOrEmpty()) return false
+
+        val teamIds = backup.teams.map { it.id }.toSet()
+        if (teamIds.size != backup.teams.size) return false
+        if (!teamIds.contains(backup.save.playerTeamId)) return false
+
+        val playerIds = mutableSetOf<Long>()
+        for (player in backup.players) {
+            if (player.id != 0L && !playerIds.add(player.id)) return false
+            if (player.teamId != 0L && !teamIds.contains(player.teamId)) return false
+            if (player.contractDurationWeeks < 0) return false
+            if (player.force !in 1..99) return false
+        }
+
+        val fixtureList = backup.fixtures ?: emptyList()
+        for (fixture in fixtureList) {
+            if (!teamIds.contains(fixture.homeTeamId) || !teamIds.contains(fixture.awayTeamId)) {
+                return false
+            }
+        }
+
+        if (backup.save.currentSeason < 2000 || backup.save.currentWeek < 1) return false
+
+        return true
+    }
+
     suspend fun importSaveFromJson(slotId: String, jsonStr: String): Boolean {
         return try {
             val gson = Gson()
             val backup = gson.fromJson(jsonStr, SaveBackupData::class.java) ?: return false
+
+            if (!validateBackupIntegrity(backup)) {
+                _toastMessage.emit("Backup inválido ou incompatível.")
+                return false
+            }
+
             val repo = getRepositoryForSlot(slotId)
             repo.withTransaction {
                 repo.deleteSave()
@@ -372,10 +415,19 @@ class SaveManagerViewModel(
                 if (histList.isNotEmpty()) {
                     repo.saveHistoricoEvolucaoList(histList)
                 }
+
+                val restoredSave = repo.getGameSave()
+                val restoredTeams = repo.getAllTeams()
+                val restoredPlayers = repo.getAllPlayers()
+                if (restoredSave == null || restoredTeams.isEmpty() || restoredPlayers.isEmpty()) {
+                    throw IllegalStateException("Integridade pós-restauração falhou.")
+                }
             }
             loadSaveSlots()
+            _toastMessage.emit("Save restaurado com sucesso!")
             true
         } catch (_: Exception) {
+            _toastMessage.emit("Erro ao restaurar backup.")
             false
         }
     }

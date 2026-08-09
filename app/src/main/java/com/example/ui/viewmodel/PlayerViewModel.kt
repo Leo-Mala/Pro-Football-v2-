@@ -1,13 +1,13 @@
 package com.example.ui.viewmodel
 
+import android.app.Application
 import android.content.Context
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppDatabase
 import com.example.data.GameRepository
 import com.example.data.Player
 import com.example.data.PlayerDataParser
-import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,8 +29,13 @@ sealed interface PlayerListUiState {
 }
 
 class PlayerViewModel(
-    private val gameRepository: GameRepository
-) : ViewModel() {
+    application: Application
+) : AndroidViewModel(application) {
+
+    private val gameRepository by lazy {
+        val db = AppDatabase.getDatabase(getApplication())
+        GameRepository(db)
+    }
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()

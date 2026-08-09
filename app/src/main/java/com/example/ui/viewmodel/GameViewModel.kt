@@ -32,7 +32,10 @@ data class IncomingOffer(
     val durationWeeks: Int = 0 // For loan, 0 for buy
 )
 
-class GameViewModel(application: Application) : AndroidViewModel(application) {
+@HiltViewModel
+class GameViewModel @Inject constructor(
+    application: Application
+) : AndroidViewModel(application) {
 
     data class IAOfferResult(
         val status: String,
@@ -318,12 +321,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     // Domain UseCases Composition
-    val simulateWeekUseCase by lazy { SimulateWeekUseCase(repo) }
-    val processTransfersUseCase by lazy { ProcessTransfersUseCase(repo) }
-    val generateCalendarUseCase by lazy { GenerateCalendarUseCase(repo) }
-    val financeUseCase by lazy { com.example.usecase.FinanceUseCase(repo) }
-    val scoutingUseCase by lazy { com.example.usecase.ScoutingUseCase(repo) }
-    val playerEvolutionUseCase by lazy { com.example.usecase.PlayerEvolutionUseCase(repo) }
+    val simulateWeekUseCase: SimulateWeekUseCase get() = SimulateWeekUseCase(repo)
+    val processTransfersUseCase: ProcessTransfersUseCase get() = ProcessTransfersUseCase(repo)
+    val generateCalendarUseCase: GenerateCalendarUseCase get() = GenerateCalendarUseCase(repo)
+    val financeUseCase: com.example.usecase.FinanceUseCase get() = com.example.usecase.FinanceUseCase(repo)
+    val scoutingUseCase: com.example.usecase.ScoutingUseCase get() = com.example.usecase.ScoutingUseCase(repo)
+    val playerEvolutionUseCase: com.example.usecase.PlayerEvolutionUseCase get() = com.example.usecase.PlayerEvolutionUseCase(repo)
 
     // Match Engine UI states
     internal val _matchState = MutableStateFlow(MatchState.IDLE)

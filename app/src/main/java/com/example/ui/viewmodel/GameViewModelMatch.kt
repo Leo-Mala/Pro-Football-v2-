@@ -5,6 +5,7 @@ import com.example.data.*
 import com.example.usecase.DatabaseIntegrityUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 fun GameViewModel.startLiveMatch(fixture: Fixture) {
@@ -192,6 +193,41 @@ suspend fun GameViewModel.simulateCpuMatchesForCurrentWeek() {
     simulateWeekUseCase.simulateCpuMatchesForWeek(save.currentSeason, save.currentWeek)
 }
 
+suspend fun GameViewModel.generateWeeklyIncomingOffers() {
+    val save = repo.getGameSave() ?: return
+    val userPlayers = repo.getPlayersByTeam(save.playerTeamId)
+    if (userPlayers.size <= 16) return
+    val otherTeams = repo.getAllTeams().filter { it.id != save.playerTeamId }
+    if (otherTeams.isEmpty()) return
+
+    val seed = (save.currentSeason * 1000L + save.currentWeek * 10L + save.playerTeamId)
+    val rand = kotlin.random.Random(seed)
+
+    if (rand.nextDouble() < 0.4) {
+        val candidatePlayer = userPlayers.shuffled(rand).firstOrNull() ?: return
+        val buyerTeam = otherTeams.shuffled(rand).firstOrNull() ?: return
+        val baseVal = candidatePlayer.calculateMarketValue()
+        val variation = 0.85 + (rand.nextDouble() * 0.3)
+        val price = (baseVal * variation).toLong().coerceAtLeast(50_000L)
+        val offerType = if (rand.nextDouble() < 0.25) "EMPRESTIMO" else "COMPRA"
+        val loanWeeks = if (offerType == "EMPRESTIMO") 26 else 0
+
+        val newOffer = IncomingOffer(
+            id = System.currentTimeMillis() + rand.nextInt(1000),
+            player = candidatePlayer,
+            buyerTeamName = buyerTeam.name,
+            offerType = offerType,
+            price = price,
+            durationWeeks = loanWeeks
+        )
+
+        _incomingOffers.update { current ->
+            val filtered = current.filterNot { it.player.id == candidatePlayer.id }
+            (filtered + newOffer).takeLast(5)
+        }
+    }
+}
+
 suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
     val save = repo.getGameSave() ?: return
     
@@ -204,6 +240,9 @@ suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
 
     // Process weekly contracts and loans
     processTransfersUseCase.processWeeklyContractsAndLoans()
+
+    // Generate incoming transfer offers for user players
+    generateWeeklyIncomingOffers()
 
     // Execute monthly evolution only every 4 weeks (weeks 4, 8, 12, 16, 20, 24, 28, 32, 36, 40)
     if (save.currentWeek % 4 == 0) {
@@ -235,74 +274,12 @@ data class SeasonStandingRow(
 }
 
 suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
-    val nextSeason = save.currentSeason + 1
-    repo.withTransaction {
-        val allTeams = repo.getAllTeams()
-        val allPlayers = repo.getAllPlayers()
-        val seasonFixtures = repo.getFixturesForSeason(save.currentSeason)
-
-        // 1. Process Promotion & Relegation for Divisions 1..4 per country
-        val updatedTeamsMap = allTeams.associateBy { it.id }.toMutableMap()
-        val teamsByCountry = allTeams.groupBy { it.country }
-
-        for ((country, countryTeams) in teamsByCountry) {
-            val teamsByDiv = countryTeams.groupBy { it.division }
-            for (div in 1..3) {
-                val upperTeams = teamsByDiv[div] ?: emptyList()
-                val lowerTeams = teamsByDiv[div + 1] ?: emptyList()
-
-                if (upperTeams.size >= 4 && lowerTeams.size >= 4) {
-                    val upperCode = when (div) { 1 -> "SERIE_A"; 2 -> "SERIE_B"; 3 -> "SERIE_C"; else -> "SERIE_D" }
-                    val lowerCode = when (div + 1) { 1 -> "SERIE_A"; 2 -> "SERIE_B"; 3 -> "SERIE_C"; else -> "SERIE_D" }
-                    val upperStandings = calculateSeasonStandings(upperTeams, seasonFixtures, upperCode)
-                    val lowerStandings = calculateSeasonStandings(lowerTeams, seasonFixtures, lowerCode)
-
-                    val relegated = upperStandings.takeLast(4).map { it.first }
-                    val promoted = lowerStandings.take(4).map { it.first }
-
-                    for (t in relegated) {
-                        updatedTeamsMap[t.id] = t.copy(division = div + 1)
-                    }
-                    for (t in promoted) {
-                        updatedTeamsMap[t.id] = t.copy(division = div)
-                    }
-                }
-            }
-        }
-        updatedTeamsMap.values.forEach { repo.updateTeam(it) }
-
-        // 2. Increment player ages and reset seasonal match status
-        val updatedPlayers = allPlayers.map { p ->
-            p.copy(
-                age = p.age + 1,
-                energy = 100,
-                moral = 80,
-                injuryWeeksRemaining = 0,
-                suspensionWeeksRemaining = 0,
-                yellowCardsAccumulated = 0
-            )
-        }
-        repo.updatePlayers(updatedPlayers)
-
-        // 3. Validate roster size and repair depleted rosters
-        val integrityUseCase = DatabaseIntegrityUseCase(repo)
-        integrityUseCase.validateAndRepairDatabase()
-
-        // 4. Purge obsolete fixture logs and transaction history from old seasons
-        repo.purgeOldData(nextSeason)
-
-        // 5. Generate fixtures for the new season with updated teams
-        repo.deleteFixtures()
-        val newFixtures = generateFixturesForSeason(nextSeason, updatedTeamsMap.values.toList(), save.playerTeamId)
-        repo.saveFixtures(newFixtures)
-
-        // 6. Save updated game save with reset week and incremented season
-        val newSave = save.copy(
-            currentSeason = nextSeason,
-            currentWeek = 1
-        )
-        repo.saveGameSave(newSave)
-    }
+    val transitionUseCase = com.example.usecase.SeasonTransitionUseCase(
+        repository = repo,
+        generateCalendarUseCase = generateCalendarUseCase,
+        databaseIntegrityUseCase = com.example.usecase.DatabaseIntegrityUseCase(repo)
+    )
+    transitionUseCase.advanceToNextSeason(save)
 }
 
 private fun calculateSeasonStandings(teams: List<Team>, fixtures: List<Fixture>, compType: String): List<Pair<Team, SeasonStandingRow>> {

@@ -12,6 +12,10 @@ import com.example.data.Team
  */
 class ProcessTransfersUseCase(private val repository: GameRepository) {
 
+    companion object {
+        const val INSTALLMENT_COUNT = 3
+    }
+
     sealed class TransferResult {
         data class Success(val updatedSave: GameSave, val updatedPlayer: Player, val message: String) : TransferResult()
         data class Error(val reason: String) : TransferResult()
@@ -40,7 +44,7 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         save: GameSave,
         player: Player,
         offerPrice: Long,
-        installments: Int = 1
+        installments: Int = INSTALLMENT_COUNT
     ): TransferResult {
         if (installments <= 1) {
             return buyPlayer(save, player, offerPrice)
@@ -62,17 +66,24 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         val weeklyInstallment = (offerPrice / installments).coerceAtLeast(1L)
         val downPayment = offerPrice - (weeklyInstallment * remainingWeeks)
 
-        if (save.bankBalance < downPayment) {
-            return TransferResult.Error("Saldo insuficiente em caixa para pagar a entrada de R$ %,d!".format(downPayment))
-        }
-
-        val newPlayerSalary = player.calculateSalary(save.coachReputation.toDouble())
-
         return repository.withTransaction {
-            val newBalance = (save.bankBalance - downPayment).coerceAtLeast(0L)
-            val updatedSave = save.copy(bankBalance = newBalance)
+            val freshPlayer = repository.getPlayer(player.id)
+            if (freshPlayer != null && freshPlayer.teamId == save.playerTeamId) {
+                return@withTransaction TransferResult.Error("O jogador já pertence ao seu clube!")
+            }
+            if (player.teamId == 0L && freshPlayer != null && freshPlayer.teamId != 0L) {
+                return@withTransaction TransferResult.Error("Este agente livre já assinou com outro clube!")
+            }
+            val currentSave = repository.getGameSave() ?: save
+            if (currentSave.bankBalance < downPayment) {
+                return@withTransaction TransferResult.Error("Saldo insuficiente em caixa para pagar a entrada de R$ %,d!".format(downPayment))
+            }
+
+            val newPlayerSalary = player.calculateSalary(currentSave.coachReputation.toDouble())
+            val newBalance = (currentSave.bankBalance - downPayment).coerceAtLeast(0L)
+            val updatedSave = currentSave.copy(bankBalance = newBalance)
             val updatedPlayer = player.copy(
-                teamId = save.playerTeamId,
+                teamId = currentSave.playerTeamId,
                 moral = 90,
                 salary = newPlayerSalary,
                 contractDurationWeeks = if (player.contractDurationWeeks <= 0) 52 else player.contractDurationWeeks,
@@ -82,27 +93,29 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             repository.saveGameSave(updatedSave)
             repository.updatePlayers(listOf(updatedPlayer))
 
+            val (dueSeason, dueWeek) = FinanceUseCase.calcNextDueDate(currentSave.currentSeason, currentSave.currentWeek, 1)
+
             repository.saveInstallment(
                 com.example.data.TransferInstallment(
                     transferId = System.currentTimeMillis(),
                     playerId = player.id,
-                    buyerTeamId = save.playerTeamId,
+                    buyerTeamId = currentSave.playerTeamId,
                     sellerTeamId = player.teamId,
                     totalAmount = offerPrice,
                     downPayment = downPayment,
                     installmentAmount = weeklyInstallment,
                     totalInstallments = remainingWeeks,
                     remainingInstallments = remainingWeeks,
-                    nextDueWeek = save.currentWeek + 1,
-                    season = save.currentSeason,
+                    nextDueWeek = dueWeek,
+                    season = dueSeason,
                     status = "ACTIVE"
                 )
             )
 
             repository.saveTransaction(
                 TransactionRecord(
-                    week = save.currentWeek,
-                    season = save.currentSeason,
+                    week = currentSave.currentWeek,
+                    season = currentSave.currentSeason,
                     type = "COMPRA_PARCELADA",
                     description = "Entrada da compra parcelada do jogador ${player.name} (%dx de R$ %,d)".format(remainingWeeks, weeklyInstallment),
                     amount = downPayment,
@@ -126,16 +139,16 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         buyerTeamId: Long,
         player: Player,
         offerPrice: Long,
-        installments: Int
+        installments: Int = INSTALLMENT_COUNT
     ): TransferResult {
+        if (player.teamId != save.playerTeamId) {
+            return TransferResult.Error("O jogador não pertence ao seu clube!")
+        }
         if (installments < 1) {
             return TransferResult.Error("Número de parcelas inválido!")
         }
         if (offerPrice <= 0L) {
             return TransferResult.Error("O valor da oferta deve ser maior que zero!")
-        }
-        if (player.teamId != save.playerTeamId) {
-            return TransferResult.Error("O jogador não pertence ao seu clube!")
         }
 
         val remainingWeeks = (installments - 1).coerceAtLeast(1)
@@ -143,8 +156,9 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         val downPayment = offerPrice - (weeklyInstallment * remainingWeeks)
 
         return repository.withTransaction {
-            val newBalance = save.bankBalance + downPayment
-            val updatedSave = save.copy(bankBalance = newBalance)
+            val currentSave = repository.getGameSave() ?: save
+            val newBalance = currentSave.bankBalance + downPayment
+            val updatedSave = currentSave.copy(bankBalance = newBalance)
             val updatedPlayer = player.copy(
                 teamId = buyerTeamId,
                 isStarter = false,
@@ -156,19 +170,21 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             repository.updatePlayers(listOf(updatedPlayer))
 
             if (remainingWeeks > 0) {
+                val (dueSeason, dueWeek) = FinanceUseCase.calcNextDueDate(currentSave.currentSeason, currentSave.currentWeek, 1)
+
                 repository.saveInstallment(
                     com.example.data.TransferInstallment(
                         transferId = System.currentTimeMillis(),
                         playerId = player.id,
                         buyerTeamId = buyerTeamId,
-                        sellerTeamId = save.playerTeamId,
+                        sellerTeamId = currentSave.playerTeamId,
                         totalAmount = offerPrice,
                         downPayment = downPayment,
                         installmentAmount = weeklyInstallment,
                         totalInstallments = remainingWeeks,
                         remainingInstallments = remainingWeeks,
-                        nextDueWeek = save.currentWeek + 1,
-                        season = save.currentSeason,
+                        nextDueWeek = dueWeek,
+                        season = dueSeason,
                         status = "ACTIVE"
                     )
                 )
@@ -176,8 +192,8 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
 
             repository.saveTransaction(
                 TransactionRecord(
-                    week = save.currentWeek,
-                    season = save.currentSeason,
+                    week = currentSave.currentWeek,
+                    season = currentSave.currentSeason,
                     type = "VENDA_PARCELADA",
                     description = "Entrada da venda parcelada do jogador ${player.name} (%dx de R$ %,d)".format(remainingWeeks, weeklyInstallment),
                     amount = downPayment,
@@ -352,10 +368,18 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         }
 
         return repository.withTransaction {
-            val newBalance = (save.bankBalance - safePrice).coerceAtLeast(0L)
-            val updatedSave = save.copy(bankBalance = newBalance)
+            val freshPlayer = repository.getPlayer(player.id)
+            if (freshPlayer != null && freshPlayer.teamId == save.playerTeamId) {
+                return@withTransaction TransferResult.Error("O jogador já pertence ao seu clube!")
+            }
+            if (player.teamId == 0L && freshPlayer != null && freshPlayer.teamId != 0L) {
+                return@withTransaction TransferResult.Error("Este agente livre já assinou com outro clube!")
+            }
+            val currentSave = repository.getGameSave() ?: save
+            val newBalance = (currentSave.bankBalance - safePrice).coerceAtLeast(0L)
+            val updatedSave = currentSave.copy(bankBalance = newBalance)
             val updatedPlayer = player.copy(
-                teamId = save.playerTeamId,
+                teamId = currentSave.playerTeamId,
                 moral = 90,
                 salary = newPlayerSalary,
                 contractDurationWeeks = if (player.contractDurationWeeks <= 0) 52 else player.contractDurationWeeks,
@@ -367,8 +391,8 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
 
             repository.saveTransaction(
                 TransactionRecord(
-                    week = save.currentWeek,
-                    season = save.currentSeason,
+                    week = currentSave.currentWeek,
+                    season = currentSave.currentSeason,
                     type = "COMPRA",
                     description = "Contratação do jogador ${player.name}",
                     amount = safePrice,
@@ -393,6 +417,10 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         price: Long,
         currentRoster: List<Player>
     ): TransferResult {
+        if (player.teamId != save.playerTeamId) {
+            return TransferResult.Error("O jogador não pertence ao seu clube!")
+        }
+
         if (price <= 0L) {
             return TransferResult.Error("O valor de venda deve ser maior que zero!")
         }
@@ -428,13 +456,18 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
         }
 
         return repository.withTransaction {
+            val freshPlayer = repository.getPlayer(player.id)
+            if (freshPlayer != null && freshPlayer.teamId != save.playerTeamId) {
+                return@withTransaction TransferResult.Error("O jogador não pertence mais ao seu clube!")
+            }
+            val currentSave = repository.getGameSave() ?: save
             val newBalance = try {
-                Math.addExact(save.bankBalance, safePrice)
+                Math.addExact(currentSave.bankBalance, safePrice)
             } catch (e: ArithmeticException) {
                 Long.MAX_VALUE
             }
 
-            val updatedSave = save.copy(bankBalance = newBalance)
+            val updatedSave = currentSave.copy(bankBalance = newBalance)
             val updatedPlayer = player.copy(
                 teamId = buyer.id,
                 moral = 70,
@@ -446,8 +479,8 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
 
             repository.saveTransaction(
                 TransactionRecord(
-                    week = save.currentWeek,
-                    season = save.currentSeason,
+                    week = currentSave.currentWeek,
+                    season = currentSave.currentSeason,
                     type = "VENDA",
                     description = "Venda do jogador ${player.name} para ${buyer.name}",
                     amount = safePrice,

@@ -1,12 +1,13 @@
 package com.example.ui.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppDatabase
 import com.example.data.GameRepository
 import com.example.data.Player
 import com.example.data.TransactionRecord
 import com.example.data.TransferOrder
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class TransferFilter(
     val query: String = "",
@@ -27,8 +27,13 @@ data class TransferFilter(
 )
 
 class TransfersViewModel(
-    private val repository: GameRepository
-) : ViewModel() {
+    application: Application
+) : AndroidViewModel(application) {
+
+    private val repository by lazy {
+        val db = AppDatabase.getDatabase(getApplication())
+        GameRepository(db)
+    }
 
     private val _filter = MutableStateFlow(TransferFilter())
     val filter: StateFlow<TransferFilter> = _filter.asStateFlow()
