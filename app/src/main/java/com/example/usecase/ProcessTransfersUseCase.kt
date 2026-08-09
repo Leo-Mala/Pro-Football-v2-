@@ -119,6 +119,81 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
     }
 
     /**
+     * Vende jogador por parcelamento para outro clube.
+     */
+    suspend fun executeInstallmentSale(
+        save: GameSave,
+        buyerTeamId: Long,
+        player: Player,
+        offerPrice: Long,
+        installments: Int
+    ): TransferResult {
+        if (installments < 1) {
+            return TransferResult.Error("Número de parcelas inválido!")
+        }
+        if (offerPrice <= 0L) {
+            return TransferResult.Error("O valor da oferta deve ser maior que zero!")
+        }
+        if (player.teamId != save.playerTeamId) {
+            return TransferResult.Error("O jogador não pertence ao seu clube!")
+        }
+
+        val remainingWeeks = (installments - 1).coerceAtLeast(1)
+        val weeklyInstallment = (offerPrice / installments).coerceAtLeast(1L)
+        val downPayment = offerPrice - (weeklyInstallment * remainingWeeks)
+
+        return repository.withTransaction {
+            val newBalance = save.bankBalance + downPayment
+            val updatedSave = save.copy(bankBalance = newBalance)
+            val updatedPlayer = player.copy(
+                teamId = buyerTeamId,
+                isStarter = false,
+                isOnLoan = false,
+                loanWeeksRemaining = 0
+            )
+
+            repository.saveGameSave(updatedSave)
+            repository.updatePlayers(listOf(updatedPlayer))
+
+            if (remainingWeeks > 0) {
+                repository.saveInstallment(
+                    com.example.data.TransferInstallment(
+                        transferId = System.currentTimeMillis(),
+                        playerId = player.id,
+                        buyerTeamId = buyerTeamId,
+                        sellerTeamId = save.playerTeamId,
+                        totalAmount = offerPrice,
+                        downPayment = downPayment,
+                        installmentAmount = weeklyInstallment,
+                        totalInstallments = remainingWeeks,
+                        remainingInstallments = remainingWeeks,
+                        nextDueWeek = save.currentWeek + 1,
+                        season = save.currentSeason,
+                        status = "ACTIVE"
+                    )
+                )
+            }
+
+            repository.saveTransaction(
+                TransactionRecord(
+                    week = save.currentWeek,
+                    season = save.currentSeason,
+                    type = "VENDA_PARCELADA",
+                    description = "Entrada da venda parcelada do jogador ${player.name} (%dx de R$ %,d)".format(remainingWeeks, weeklyInstallment),
+                    amount = downPayment,
+                    isIncome = true
+                )
+            )
+
+            TransferResult.Success(
+                updatedSave = updatedSave,
+                updatedPlayer = updatedPlayer,
+                message = "Jogador ${player.name} vendido parcelado! Recebido: R$ %,d + %dx R$ %,d/sem.".format(downPayment, remainingWeeks, weeklyInstallment)
+            )
+        }
+    }
+
+    /**
      * Contrata jogador por empréstimo por um determinado número de semanas.
      */
     suspend fun loanPlayer(

@@ -72,7 +72,6 @@ abstract class AppDatabase : RoomDatabase() {
                     com.example.data.migrations.MIGRATION_15_16,
                     com.example.data.migrations.MIGRATION_16_17
                 )
-                .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
 
 

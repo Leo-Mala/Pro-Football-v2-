@@ -32,6 +32,9 @@ interface HistoricoEvolucaoDao {
     @Query("SELECT * FROM historico_evolucao WHERE data = :dataPeriod ORDER BY id DESC")
     suspend fun getHistoricoPorData(dataPeriod: String): List<HistoricoEvolucao>
 
+    @Query("SELECT * FROM historico_evolucao")
+    suspend fun getAll(): List<HistoricoEvolucao>
+
     @Query("DELETE FROM historico_evolucao")
     suspend fun deleteAll()
 }

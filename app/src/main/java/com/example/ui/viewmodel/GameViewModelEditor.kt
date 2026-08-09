@@ -13,7 +13,7 @@ fun GameViewModel.ensureSaveActiveForEditor() {
         if (_currentSaveId.value == null) {
             _currentSaveId.value = "1"
         }
-        val currentRepository = activeRepositoryFlow.filterNotNull().firstOrNull() ?: repo
+        val currentRepository = getActiveRepository() ?: repo
 
         var dbTeams = currentRepository.getAllTeams()
         if (dbTeams.isEmpty()) {

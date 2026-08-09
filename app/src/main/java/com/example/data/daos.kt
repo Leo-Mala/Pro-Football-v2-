@@ -142,8 +142,14 @@ interface ClubLegendDao {
     @Query("SELECT * FROM club_legends WHERE teamId = :teamId ORDER BY goals DESC, apps DESC")
     fun getLegendsForTeamFlow(teamId: Long): Flow<List<ClubLegend>>
 
+    @Query("SELECT * FROM club_legends")
+    suspend fun getAllLegends(): List<ClubLegend>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLegend(legend: ClubLegend)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLegends(legends: List<ClubLegend>)
 
     @Update
     suspend fun updateLegend(legend: ClubLegend)
@@ -163,6 +169,9 @@ interface HistoricalRecordDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecord(record: HistoricalRecord)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecords(records: List<HistoricalRecord>)
+
     @Query("DELETE FROM historical_records")
     suspend fun deleteRecords()
 }
@@ -171,6 +180,9 @@ interface HistoricalRecordDao {
 interface CoachOfferDao {
     @Query("SELECT * FROM coach_offers ORDER BY rating DESC")
     fun getCoachOffersFlow(): Flow<List<CoachOffer>>
+
+    @Query("SELECT * FROM coach_offers")
+    suspend fun getAllOffers(): List<CoachOffer>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOffers(offers: List<CoachOffer>)
@@ -223,6 +235,9 @@ interface TransferOrderDao {
 
 @Dao
 interface TransferInstallmentDao {
+    @Query("SELECT * FROM transfer_installments WHERE status = 'ACTIVE' AND (season < :currentSeason OR (season = :currentSeason AND nextDueWeek <= :currentWeek))")
+    suspend fun getActiveInstallmentsForWeek(currentSeason: Int, currentWeek: Int): List<TransferInstallment>
+
     @Query("SELECT * FROM transfer_installments WHERE status = 'ACTIVE'")
     suspend fun getActiveInstallments(): List<TransferInstallment>
 

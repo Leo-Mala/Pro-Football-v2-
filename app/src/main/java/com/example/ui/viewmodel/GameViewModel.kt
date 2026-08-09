@@ -83,12 +83,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
-    @Volatile
-    internal var currentRepo: GameRepository? = null
+    fun getActiveRepository(): GameRepository? {
+        val saveId = _currentSaveId.value ?: return null
+        val dbName = if (saveId == "1") "brasfut_retro_database" else "brasfut_retro_database_$saveId"
+        val dbInstance = AppDatabase.getDatabaseWithName(getApplication(), dbName)
+        return GameRepository(dbInstance)
+    }
 
-    // Helper property for non-reactive repository accesses safely fallback if no save loaded
     internal val repo: GameRepository
-        get() = currentRepo ?: GameRepository(AppDatabase.getDatabase(getApplication()))
+        get() = getActiveRepository() ?: throw IllegalStateException("Nenhum save ativo selecionado.")
 
     // Flow states
     val gameSave: StateFlow<GameSave?> = activeRepositoryFlow.flatMapLatest { r ->
@@ -285,12 +288,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         save?.let { s -> teams.find { it.id == s.playerTeamId } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val playerRoster: StateFlow<List<Player>> = playerTeam.flatMapLatest { team ->
-        val currentRepository = currentRepo
-        if (team != null && currentRepository != null) {
-            currentRepository.getPlayersForTeamFlow(team.id)
-        } else {
+    val playerRoster: StateFlow<List<Player>> = activeRepositoryFlow.flatMapLatest { r ->
+        if (r == null) {
             flowOf(emptyList())
+        } else {
+            playerTeam.flatMapLatest { team ->
+                if (team != null) {
+                    r.getPlayersForTeamFlow(team.id)
+                } else {
+                    flowOf(emptyList())
+                }
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -1283,14 +1291,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             preferencesRepo.autoLineupEnabled.collect { _autoLineupEnabled.value = it }
         }
 
-        // 1. Maintain volatile currentRepo reference
-        viewModelScope.launch {
-            activeRepositoryFlow.collect {
-                currentRepo = it
-            }
-        }
-
-        // 2. Automatically set selected team and country from save once loaded
+        // 1. Automatically set selected team and country from save once loaded
         viewModelScope.launch {
             gameSave.collect { save ->
                 if (save != null) {
@@ -1300,7 +1301,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     // Load team and set selected country to match the loaded save's team
                     withContext(Dispatchers.IO) {
                         try {
-                            val currentRepository = currentRepo ?: return@withContext
+                            val currentRepository = getActiveRepository() ?: return@withContext
                             val team = currentRepository.getTeam(save.playerTeamId)
                             if (team != null) {
                                 val resolvedCountry = DefaultData.getCountryForTeam(team.name)
@@ -1311,25 +1312,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                                 }
                             }
                             
-                            // Self-healing: Clean duplicate players and enforce exactly 11 starters
+                            // Self-healing: Enforce exactly 11 starters for CPU teams
                             if (!hasSelfHealedThisSave) {
                                 hasSelfHealedThisSave = true
-                                val allPlayers = currentRepository.allPlayersFlow.first()
-                                val duplicatesGrouped = allPlayers.groupBy { Pair(Pair(it.teamId, it.name), Triple(it.age, it.position, it.force)) }
-                                val idsToDelete = mutableListOf<Long>()
-                                for ((key, group) in duplicatesGrouped) {
-                                    if (group.size > 1) {
-                                        // Keep the first, delete others
-                                        val toDelete = group.drop(1).map { it.id }
-                                        idsToDelete.addAll(toDelete)
-                                    }
-                                }
-                                if (idsToDelete.isNotEmpty()) {
-                                    for (id in idsToDelete) {
-                                        currentRepository.deletePlayer(id)
-                                    }
-                                }
-                                
                                 val teams = currentRepository.getAllTeams()
                                 for (t in teams) {
                                     if (t.isPlayerControlled) continue
@@ -1357,12 +1342,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // 3. Collect gameSave to update SharedPreferences metadata automatically
+        // 2. Collect gameSave to update SharedPreferences metadata automatically
         viewModelScope.launch {
             gameSave.collect { save ->
                 val saveId = _currentSaveId.value
                 if (saveId != null && save != null) {
-                    val currentRepository = currentRepo
+                    val currentRepository = getActiveRepository()
                     if (currentRepository != null) {
                         try {
                             val team = currentRepository.getTeam(save.playerTeamId)
@@ -1488,13 +1473,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectSaveSlot(saveId: String) {
-        currentRepo = null
         _currentSaveId.value = saveId
         viewModelScope.launch(Dispatchers.IO) {
-            // Wait for activeRepositoryFlow to emit and currentRepo to be set
-            while (currentRepo == null) {
-                delay(10)
-            }
+            val activeRepo = getActiveRepository() ?: return@launch
             // Seed default teams for all countries if database is empty or missing countries
             seedAllDefaultTeams()
 

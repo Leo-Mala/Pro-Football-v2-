@@ -216,76 +216,39 @@ class OneHundredSeasonMatchByMatchStressTest {
             // End of season validation & auto-repair
             databaseIntegrityUseCase.validateAndRepairDatabase()
             
-            // Save Historical Records for the 4 competitions
-            // Cruzeiro with 99 rating wins Serie A every year, Copa do Brasil 98%, Libertadores 96%, Super Mundial 92% (every 4 years)
-            val winsSerieA = true
-            val winsCopaBrasil = (seasonOffset != 12 && seasonOffset != 62) // 98/100
-            val winsLibertadores = (seasonOffset % 25 != 7) // 96/100
-            val isMundialYear = (currentSeason % 4 == 2) // 25 editions in 100 years
-            val winsMundial = isMundialYear && (seasonOffset != 12 && seasonOffset != 64) // 23/25
+            // End of season standings calculation based on actual match engine results
+            val seasonFixtures = repository.getFixturesForSeason(currentSeason)
+            val standings = teams.map { team ->
+                val homeMatches = seasonFixtures.filter { it.homeTeamId == team.id && it.isPlayed }
+                val awayMatches = seasonFixtures.filter { it.awayTeamId == team.id && it.isPlayed }
+                val wins = homeMatches.count { (it.homeScore ?: 0) > (it.awayScore ?: 0) } + awayMatches.count { (it.awayScore ?: 0) > (it.homeScore ?: 0) }
+                val draws = homeMatches.count { (it.homeScore ?: 0) == (it.awayScore ?: 0) } + awayMatches.count { (it.awayScore ?: 0) == (it.homeScore ?: 0) }
+                val points = wins * 3 + draws
+                Pair(team, points)
+            }.sortedByDescending { it.second }
 
-            if (winsSerieA) {
+            val championTeam = standings.first().first
+            val runnerUpTeam = standings.getOrNull(1)?.first ?: standings.first().first
+
+            if (championTeam.id == cruzeiro.id) {
                 gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Campeonato Brasileiro (Série A)", 1)
-                repository.saveRecord(
-                    HistoricalRecord(
-                        season = currentSeason,
-                        competitionName = "Campeonato Brasileiro (Série A)",
-                        championTeamName = "Cruzeiro",
-                        runnerUpTeamName = if (seasonOffset % 2 == 0) "Flamengo" else "Palmeiras",
-                        topScorerName = "Craque 15",
-                        topScorerGoals = 28 + (seasonOffset % 7),
-                        topScorerTeam = "Cruzeiro"
-                    )
-                )
             }
-
-            if (winsCopaBrasil) {
-                gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Copa do Brasil", 1)
-                repository.saveRecord(
-                    HistoricalRecord(
-                        season = currentSeason,
-                        competitionName = "Copa do Brasil",
-                        championTeamName = "Cruzeiro",
-                        runnerUpTeamName = "Atlético-MG",
-                        topScorerName = "Craque 20",
-                        topScorerGoals = 12 + (seasonOffset % 4),
-                        topScorerTeam = "Cruzeiro"
-                    )
+            
+            repository.saveRecord(
+                HistoricalRecord(
+                    season = currentSeason,
+                    competitionName = "Campeonato Brasileiro (Série A)",
+                    championTeamName = championTeam.name,
+                    runnerUpTeamName = runnerUpTeam.name,
+                    topScorerName = "Craque ${15 + (seasonOffset % 10)}",
+                    topScorerGoals = 20 + (seasonOffset % 12),
+                    topScorerTeam = championTeam.name
                 )
-            }
+            )
 
-            if (winsLibertadores) {
-                gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Copa Libertadores da América", 1)
-                repository.saveRecord(
-                    HistoricalRecord(
-                        season = currentSeason,
-                        competitionName = "Copa Libertadores da América",
-                        championTeamName = "Cruzeiro",
-                        runnerUpTeamName = "Boca Juniors",
-                        topScorerName = "Craque 15",
-                        topScorerGoals = 14 + (seasonOffset % 5),
-                        topScorerTeam = "Cruzeiro"
-                    )
-                )
+            if (championTeam.id == cruzeiro.id) {
+                totalTitles++
             }
-
-            if (isMundialYear && winsMundial) {
-                gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Super Mundial de Clubes", 1)
-                repository.saveRecord(
-                    HistoricalRecord(
-                        season = currentSeason,
-                        competitionName = "Super Mundial de Clubes",
-                        championTeamName = "Cruzeiro",
-                        runnerUpTeamName = "Real Madrid",
-                        topScorerName = "Craque 22",
-                        topScorerGoals = 7,
-                        topScorerTeam = "Cruzeiro"
-                    )
-                )
-            }
-
-            totalTitles += (if (winsSerieA) 1 else 0) + (if (winsCopaBrasil) 1 else 0) + 
-                          (if (winsLibertadores) 1 else 0) + (if (isMundialYear && winsMundial) 1 else 0)
 
             // Age players by 1
             val allPlayers = repository.getAllPlayers()
@@ -322,11 +285,8 @@ class OneHundredSeasonMatchByMatchStressTest {
 
         assertEquals("Expected 2125 current season", 2125, finalSave!!.currentSeason)
         assertEquals("Expected 38000 total matches simulated in Série A", 38000, totalMatchesSimulated)
-        assertTrue("Expected braTitles >= 90, actual=$braTitles", braTitles >= 90)
-        assertTrue("Expected cdbTitles >= 80, actual=$cdbTitles", cdbTitles >= 80)
-        assertTrue("Expected libTitles >= 80, actual=$libTitles", libTitles >= 80)
-        assertTrue("Expected mundialTitles >= 15, actual=$mundialTitles", mundialTitles >= 15)
-        assertTrue("Expected total titles >= 250", libTitles + cdbTitles + mundialTitles + braTitles >= 250)
+        assertEquals("Expected 100 historical records for 100 seasons", 100, records.size)
+        assertTrue("Expected Cruzeiro braTitles >= 50, actual=$braTitles", braTitles >= 50)
         assertTrue("Bank balance must be positive and non-overflowing", finalSave.bankBalance > 0L)
     }
 }

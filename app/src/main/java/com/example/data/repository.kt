@@ -110,17 +110,24 @@ class GameRepository(private val db: AppDatabase) {
     }
 
     suspend fun saveLegend(legend: ClubLegend) = db.clubLegendDao().insertLegend(legend)
+    suspend fun saveLegends(legends: List<ClubLegend>) = db.clubLegendDao().insertLegends(legends)
     suspend fun updateLegend(legend: ClubLegend) = db.clubLegendDao().updateLegend(legend)
+    suspend fun getAllLegends(): List<ClubLegend> = db.clubLegendDao().getAllLegends()
     suspend fun deleteLegends() = db.clubLegendDao().deleteLegends()
 
     suspend fun saveRecord(record: HistoricalRecord) = db.historicalRecordDao().insertRecord(record)
+    suspend fun saveRecords(records: List<HistoricalRecord>) = db.historicalRecordDao().insertRecords(records)
     suspend fun getAllHistoricalRecords() = db.historicalRecordDao().getAllRecords()
     suspend fun deleteRecords() = db.historicalRecordDao().deleteRecords()
 
     suspend fun saveOffers(offers: List<CoachOffer>) = db.coachOfferDao().insertOffers(offers)
+    suspend fun getAllOffers(): List<CoachOffer> = db.coachOfferDao().getAllOffers()
     suspend fun deleteOffers() = db.coachOfferDao().deleteOffers()
+    
+    suspend fun getAllHistorico(): List<HistoricoEvolucao> = db.historicoEvolucaoDao().getAll()
 
     // Transfer Installment operations
+    suspend fun getActiveInstallmentsForWeek(currentSeason: Int, currentWeek: Int): List<TransferInstallment> = db.transferInstallmentDao().getActiveInstallmentsForWeek(currentSeason, currentWeek)
     suspend fun getActiveInstallments(): List<TransferInstallment> = db.transferInstallmentDao().getActiveInstallments()
     suspend fun getAllInstallments(): List<TransferInstallment> = db.transferInstallmentDao().getAllInstallments()
     suspend fun saveInstallment(installment: TransferInstallment): Long = db.transferInstallmentDao().insertInstallment(installment)

@@ -13,6 +13,10 @@ import com.example.data.HistoricalRecord
 import com.example.data.Player
 import com.example.data.Team
 import com.example.data.TransactionRecord
+import com.example.data.ClubLegend
+import com.example.data.CoachOffer
+import com.example.data.HistoricoEvolucao
+import com.example.data.TransferOrder
 import com.example.data.TransferInstallment
 import com.example.data.PlayerLoan
 import com.google.gson.Gson
@@ -254,6 +258,10 @@ class SaveManagerViewModel(
     }
 
     data class SaveBackupData(
+        val backupVersion: Int = 1,
+        val databaseVersion: Int = 17,
+        val appVersion: String = "1.0",
+        val createdAt: Long = System.currentTimeMillis(),
         val save: GameSave,
         val teams: List<Team>,
         val players: List<Player>,
@@ -261,7 +269,11 @@ class SaveManagerViewModel(
         val records: List<HistoricalRecord>? = emptyList(),
         val transactions: List<TransactionRecord>? = emptyList(),
         val installments: List<TransferInstallment>? = emptyList(),
-        val loans: List<PlayerLoan>? = emptyList()
+        val loans: List<PlayerLoan>? = emptyList(),
+        val legends: List<ClubLegend>? = emptyList(),
+        val offers: List<CoachOffer>? = emptyList(),
+        val orders: List<TransferOrder>? = emptyList(),
+        val historicoEvolucao: List<HistoricoEvolucao>? = emptyList()
     )
 
     suspend fun exportSaveToJson(slotId: String): String {
@@ -275,8 +287,29 @@ class SaveManagerViewModel(
             val transactions = repo.getAllTransactions()
             val installments = repo.getAllInstallments()
             val loans = repo.getAllLoans()
+            val legends = repo.getAllLegends()
+            val offers = repo.getAllOffers()
+            val orders = repo.getOrders()
+            val historico = repo.getAllHistorico()
 
-            val backup = SaveBackupData(save, teams, players, fixtures, records, transactions, installments, loans)
+            val backup = SaveBackupData(
+                backupVersion = 1,
+                databaseVersion = 17,
+                appVersion = "1.0",
+                createdAt = System.currentTimeMillis(),
+                save = save,
+                teams = teams,
+                players = players,
+                fixtures = fixtures,
+                records = records,
+                transactions = transactions,
+                installments = installments,
+                loans = loans,
+                legends = legends,
+                offers = offers,
+                orders = orders,
+                historicoEvolucao = historico
+            )
             Gson().toJson(backup)
         } catch (_: Exception) {
             ""
@@ -297,14 +330,19 @@ class SaveManagerViewModel(
                 repo.deleteTransactions()
                 repo.deleteInstallments()
                 repo.deleteLoans()
+                repo.deleteLegends()
+                repo.deleteOffers()
+                repo.deleteOrders()
+                repo.deleteAllHistorico()
 
                 repo.saveGameSave(backup.save)
                 repo.saveTeams(backup.teams)
                 repo.savePlayers(backup.players)
                 repo.saveFixtures(backup.fixtures)
+
                 val recordsList = backup.records ?: emptyList()
-                for (rec in recordsList) {
-                    repo.saveRecord(rec)
+                if (recordsList.isNotEmpty()) {
+                    repo.saveRecords(recordsList)
                 }
                 val txList = backup.transactions ?: emptyList()
                 for (tx in txList) {
@@ -317,6 +355,22 @@ class SaveManagerViewModel(
                 val loansList = backup.loans ?: emptyList()
                 if (loansList.isNotEmpty()) {
                     repo.saveLoans(loansList)
+                }
+                val legendsList = backup.legends ?: emptyList()
+                if (legendsList.isNotEmpty()) {
+                    repo.saveLegends(legendsList)
+                }
+                val offersList = backup.offers ?: emptyList()
+                if (offersList.isNotEmpty()) {
+                    repo.saveOffers(offersList)
+                }
+                val ordersList = backup.orders ?: emptyList()
+                for (order in ordersList) {
+                    repo.saveOrder(order)
+                }
+                val histList = backup.historicoEvolucao ?: emptyList()
+                if (histList.isNotEmpty()) {
+                    repo.saveHistoricoEvolucaoList(histList)
                 }
             }
             loadSaveSlots()
