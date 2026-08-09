@@ -87,10 +87,14 @@ fun GameViewModel.buyPlayerAdvanced(
 
 fun GameViewModel.renewContract(player: Player, durationWeeks: Int = 52) {
     viewModelScope.launch(Dispatchers.IO) {
+        val repository = currentRepo ?: return@launch
+        val newDuration = player.contractDurationWeeks + durationWeeks
         val updatedPlayer = player.copy(
-            salary = (player.salary * 1.1).toLong()
+            contractDurationWeeks = newDuration,
+            salary = (player.salary * 1.1).toLong().coerceAtLeast(3000L)
         )
-        repo.updatePlayer(updatedPlayer)
+        repository.updatePlayer(updatedPlayer)
+        _toastMessage.emit("Contrato de ${player.name} renovado por mais $durationWeeks semanas!")
     }
 }
 

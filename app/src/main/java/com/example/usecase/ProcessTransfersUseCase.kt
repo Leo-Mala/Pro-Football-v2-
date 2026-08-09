@@ -58,14 +58,14 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             return TransferResult.Error("Limite máximo de 35 jogadores no elenco atingido!")
         }
 
-        val downPayment = offerPrice / installments
+        val remainingWeeks = (installments - 1).coerceAtLeast(1)
+        val weeklyInstallment = (offerPrice / installments).coerceAtLeast(1L)
+        val downPayment = offerPrice - (weeklyInstallment * remainingWeeks)
+
         if (save.bankBalance < downPayment) {
             return TransferResult.Error("Saldo insuficiente em caixa para pagar a entrada de R$ %,d!".format(downPayment))
         }
 
-        val remainingPrice = offerPrice - downPayment
-        val remainingWeeks = (installments - 1).coerceAtLeast(1)
-        val weeklyInstallment = remainingPrice / remainingWeeks
         val newPlayerSalary = player.calculateSalary(save.coachReputation.toDouble())
 
         return repository.withTransaction {
@@ -75,6 +75,7 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
                 teamId = save.playerTeamId,
                 moral = 90,
                 salary = newPlayerSalary,
+                contractDurationWeeks = if (player.contractDurationWeeks <= 0) 52 else player.contractDurationWeeks,
                 isStarter = false
             )
 
@@ -179,7 +180,17 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             var modified = false
 
             if (updated.contractDurationWeeks > 0) {
-                updated = updated.copy(contractDurationWeeks = updated.contractDurationWeeks - 1)
+                val newWeeks = updated.contractDurationWeeks - 1
+                if (newWeeks <= 0) {
+                    updated = updated.copy(
+                        contractDurationWeeks = 0,
+                        teamId = 0L, // Free Agent
+                        isStarter = false,
+                        salary = 0L
+                    )
+                } else {
+                    updated = updated.copy(contractDurationWeeks = newWeeks)
+                }
                 modified = true
             }
 
@@ -272,6 +283,7 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
                 teamId = save.playerTeamId,
                 moral = 90,
                 salary = newPlayerSalary,
+                contractDurationWeeks = if (player.contractDurationWeeks <= 0) 52 else player.contractDurationWeeks,
                 isStarter = false
             )
 
