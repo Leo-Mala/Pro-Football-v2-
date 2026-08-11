@@ -41,10 +41,10 @@ fun GameViewModel.declineIncomingOffer(offer: IncomingOffer) {
 fun GameViewModel.acceptIncomingOffer(offer: IncomingOffer) {
     viewModelScope.launch(Dispatchers.IO) {
         val save = repo.getGameSave() ?: return@launch
-        val result = processTransfersUseCase.acceptIncomingOffer(save, offer.player, offer.price)
+        val result = processTransfersUseCase.acceptIncomingOffer(save, offer)
         if (result is com.example.usecase.ProcessTransfersUseCase.TransferResult.Success) {
             _incomingOffers.update { list -> list.filterNot { it.id == offer.id } }
-            _toastMessage.emit("Oferta por ${offer.player.name} aceita! Jogador vendido.")
+            _toastMessage.emit(result.message)
         } else if (result is com.example.usecase.ProcessTransfersUseCase.TransferResult.Error) {
             _toastMessage.emit(result.reason)
         }
@@ -98,13 +98,34 @@ fun GameViewModel.buyPlayerAdvanced(
 fun GameViewModel.renewContract(player: Player, durationWeeks: Int = 52) {
     viewModelScope.launch(Dispatchers.IO) {
         val repository = getActiveRepository() ?: return@launch
-        val newDuration = player.contractDurationWeeks + durationWeeks
-        val updatedPlayer = player.copy(
-            contractDurationWeeks = newDuration,
-            salary = (player.salary * 1.1).toLong().coerceAtLeast(3000L)
-        )
-        repository.updatePlayer(updatedPlayer)
-        _toastMessage.emit("Contrato de ${player.name} renovado por mais $durationWeeks semanas!")
+        val save = repository.getGameSave() ?: return@launch
+        if (durationWeeks <= 0) {
+            _toastMessage.emit("Duração da renovação inválida!")
+            return@launch
+        }
+        repository.withTransaction {
+            val freshPlayer = repository.getPlayer(player.id)
+            if (freshPlayer == null) {
+                _toastMessage.emit("Jogador não encontrado no banco de dados!")
+                return@withTransaction
+            }
+            if (freshPlayer.teamId != save.playerTeamId && freshPlayer.originalTeamId != save.playerTeamId) {
+                _toastMessage.emit("O jogador não pertence ao seu clube!")
+                return@withTransaction
+            }
+            if (freshPlayer.teamId == 0L && !freshPlayer.isOnLoan) {
+                _toastMessage.emit("Agentes livres não podem ter contratos renovados!")
+                return@withTransaction
+            }
+            val newDuration = freshPlayer.contractDurationWeeks + durationWeeks
+            val newSalary = (freshPlayer.salary * 1.1).toLong().coerceAtLeast(3000L)
+            val updatedPlayer = freshPlayer.copy(
+                contractDurationWeeks = newDuration,
+                salary = newSalary
+            )
+            repository.updatePlayer(updatedPlayer)
+            _toastMessage.emit("Contrato de ${freshPlayer.name} renovado por mais $durationWeeks semanas!")
+        }
     }
 }
 

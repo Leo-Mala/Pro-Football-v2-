@@ -135,19 +135,25 @@ class FinanceUseCase(private val repository: GameRepository) {
             val player = repository.getPlayer(loan.playerId)
             if (player != null) {
                 if (rem <= 0) {
-                    // Check if contract expired (teamId == 0L -> Free Agent)
-                    if (player.teamId != 0L) {
+                    val hasExpiredContract = player.contractDurationWeeks <= 0
+                    if (hasExpiredContract) {
+                        // Contrato expirou durante o empréstimo: torna-se Agente Livre (teamId = 0L)
                         repository.updatePlayer(
                             player.copy(
-                                teamId = loan.ownerTeamId,
+                                teamId = 0L,
+                                originalTeamId = 0L,
                                 isOnLoan = false,
                                 loanWeeksRemaining = 0,
-                                isStarter = false
+                                isStarter = false,
+                                salary = 0L
                             )
                         )
                     } else {
+                        // Contrato ainda ativo: devolve ao clube proprietário original
+                        val ownerTeamId = if (player.originalTeamId != 0L) player.originalTeamId else loan.ownerTeamId
                         repository.updatePlayer(
                             player.copy(
+                                teamId = ownerTeamId,
                                 isOnLoan = false,
                                 loanWeeksRemaining = 0,
                                 isStarter = false

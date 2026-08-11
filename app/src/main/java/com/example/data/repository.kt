@@ -51,11 +51,18 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun getPlayersByTeam(teamId: Long): List<Player> = db.playerDao().getPlayersByTeam(teamId)
     suspend fun getPlayerCountByTeam(teamId: Long): Int = db.playerDao().getPlayerCountByTeam(teamId)
     suspend fun getPlayer(id: Long): Player? = db.playerDao().getPlayer(id)
-    suspend fun savePlayers(players: List<Player>) = db.withTransaction {
+    suspend fun insertPlayersIfNotExists(players: List<Player>) = db.withTransaction {
         if (players.size > 100) {
             players.chunked(100).forEach { db.playerDao().insertPlayers(it) }
         } else {
             db.playerDao().insertPlayers(players)
+        }
+    }
+    suspend fun savePlayers(players: List<Player>) = db.withTransaction {
+        if (players.size > 100) {
+            players.chunked(100).forEach { db.playerDao().insertPlayersReplace(it) }
+        } else {
+            db.playerDao().insertPlayersReplace(players)
         }
     }
     suspend fun updatePlayer(player: Player) = db.playerDao().updatePlayer(player)
@@ -137,6 +144,7 @@ class GameRepository(private val db: AppDatabase) {
 
     // Player Loan operations
     suspend fun getActiveLoans(): List<PlayerLoan> = db.playerLoanDao().getActiveLoans()
+    suspend fun getActiveLoanForPlayer(playerId: Long): PlayerLoan? = db.playerLoanDao().getActiveLoanForPlayer(playerId)
     suspend fun getAllLoans(): List<PlayerLoan> = db.playerLoanDao().getAllLoans()
     suspend fun saveLoan(loan: PlayerLoan): Long = db.playerLoanDao().insertLoan(loan)
     suspend fun saveLoans(loans: List<PlayerLoan>) = db.playerLoanDao().insertLoans(loans)

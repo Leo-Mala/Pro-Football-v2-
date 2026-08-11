@@ -884,17 +884,18 @@ object DefaultData {
         )
     )
 
-    fun countryStateCode(country: String): String {
-        return when (country) {
-            "Brasil" -> listOf("SP", "RJ", "MG", "RS", "PR", "BA", "CE").random()
-            "Argentina" -> listOf("BA", "SF", "CB", "MZ", "TM").random()
-            "Inglaterra" -> listOf("LON", "MNC", "LIV", "BIR", "NEW").random()
-            "Espanha" -> listOf("MDR", "BCN", "SEV", "VAL", "BIL").random()
-            "Itália" -> listOf("LOM", "LAZ", "CAM", "TUS", "EMI").random()
-            "Alemanha" -> listOf("BAV", "NRW", "BER", "HAM", "SAX").random()
-            "França" -> listOf("IDF", "PAC", "ARA", "HDF", "NOR").random()
-            else -> "DIV"
+    fun countryStateCode(country: String, random: java.util.Random = java.util.Random(country.hashCode().toLong() and 0x7FFFFFFF)): String {
+        val list = when (country) {
+            "Brasil" -> listOf("SP", "RJ", "MG", "RS", "PR", "BA", "CE")
+            "Argentina" -> listOf("BA", "SF", "CB", "MZ", "TM")
+            "Inglaterra" -> listOf("LON", "MNC", "LIV", "BIR", "NEW")
+            "Espanha" -> listOf("MDR", "BCN", "SEV", "VAL", "BIL")
+            "Itália" -> listOf("LOM", "LAZ", "CAM", "TUS", "EMI")
+            "Alemanha" -> listOf("BAV", "NRW", "BER", "HAM", "SAX")
+            "França" -> listOf("IDF", "PAC", "ARA", "HDF", "NOR")
+            else -> return "DIV"
         }
+        return list[random.nextInt(list.size)]
     }
 
     fun getFirstNamesForCountry(country: String): List<String> {
@@ -977,9 +978,11 @@ object DefaultData {
                 
                 for (i in 0 until missingCount) {
                     val city = cities[i % cities.size]
+                    val prefix = prefixes[random.nextInt(prefixes.size)]
+                    val suffix = suffixes[random.nextInt(suffixes.size)]
                     val name = when (random.nextInt(4)) {
-                        0 -> "${prefixes.random()} $city"
-                        1 -> "$city ${suffixes.random()}"
+                        0 -> "$prefix $city"
+                        1 -> "$city $suffix"
                         2 -> city
                         else -> "$city FC"
                     }

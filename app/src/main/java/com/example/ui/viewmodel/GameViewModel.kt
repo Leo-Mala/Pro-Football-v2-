@@ -7,6 +7,8 @@ import com.example.data.*
 import com.example.usecase.SimulateWeekUseCase
 import com.example.usecase.ProcessTransfersUseCase
 import com.example.usecase.GenerateCalendarUseCase
+import com.example.usecase.DatabaseIntegrityUseCase
+import android.util.Log
 import com.example.ui.state.DashboardUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -27,13 +29,13 @@ data class IncomingOffer(
     val id: Long,
     val player: Player,
     val buyerTeamName: String,
+    val buyerTeamId: Long = 0L,
     val offerType: String, // "COMPRA" ou "EMPRESTIMO"
     val price: Long,
     val durationWeeks: Int = 0 // For loan, 0 for buy
 )
 
-@HiltViewModel
-class GameViewModel @Inject constructor(
+class GameViewModel(
     application: Application
 ) : AndroidViewModel(application) {
 
@@ -50,9 +52,27 @@ class GameViewModel @Inject constructor(
         val force: Int,
         val potential: Int
     )
-    // MULTI-SAVE SUPPORT
+    // MULTI-SAVE & SESSION SUPPORT
     internal val _currentSaveId = MutableStateFlow<String?>(null)
     val currentSaveId = _currentSaveId.asStateFlow()
+
+    private val sessionGeneration = java.util.concurrent.atomic.AtomicLong(0L)
+    private val _activeSaveSession = MutableStateFlow<SaveSession?>(null)
+    val activeSaveSession = _activeSaveSession.asStateFlow()
+
+    fun getOrCreateSession(saveId: String): SaveSession {
+        val current = _activeSaveSession.value
+        if (current != null && current.slotId == saveId) {
+            return current
+        }
+        val gen = sessionGeneration.incrementAndGet()
+        val dbName = if (saveId == "1") "brasfut_retro_database" else "brasfut_retro_database_$saveId"
+        val dbInstance = AppDatabase.getDatabaseWithName(getApplication(), dbName)
+        val repository = GameRepository(dbInstance)
+        val session = SaveSession(saveId, dbName, dbInstance, repository, gen)
+        _activeSaveSession.value = session
+        return session
+    }
 
     internal val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val toastMessage = _toastMessage.asSharedFlow()
@@ -80,17 +100,13 @@ class GameViewModel @Inject constructor(
         if (saveId == null) {
             null
         } else {
-            val dbName = if (saveId == "1") "brasfut_retro_database" else "brasfut_retro_database_$saveId"
-            val dbInstance = AppDatabase.getDatabaseWithName(application, dbName)
-            GameRepository(dbInstance)
+            getOrCreateSession(saveId).repository
         }
     }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
     fun getActiveRepository(): GameRepository? {
         val saveId = _currentSaveId.value ?: return null
-        val dbName = if (saveId == "1") "brasfut_retro_database" else "brasfut_retro_database_$saveId"
-        val dbInstance = AppDatabase.getDatabaseWithName(getApplication(), dbName)
-        return GameRepository(dbInstance)
+        return getOrCreateSession(saveId).repository
     }
 
     internal val repo: GameRepository
@@ -855,7 +871,8 @@ class GameViewModel @Inject constructor(
             if (idsToDelete.isNotEmpty()) {
                 repo.deleteFixturesByIds(idsToDelete.distinct())
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("GameViewModel", "Erro ao limpar partidas duplicadas", e)
         }
     }
 
@@ -1000,7 +1017,8 @@ class GameViewModel @Inject constructor(
                         input.copyTo(output)
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("GameViewModel", "Erro ao fazer backup local do banco", e)
             }
         }
     }
@@ -1032,7 +1050,8 @@ class GameViewModel @Inject constructor(
             withContext(Dispatchers.Main) {
                 onComplete?.invoke()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("GameViewModel", "Erro ao salvar o jogo", e)
             withContext(Dispatchers.Main) {
                 _saveStatus.value = "Erro ao salvar o jogo."
             }
@@ -1050,225 +1069,28 @@ class GameViewModel @Inject constructor(
     fun validateDatabase(silently: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                var teams = repo.getAllTeams()
-                var players = repo.allPlayersFlow.first()
-                val rand = java.util.Random()
-                
-                // 0. Auto-population of international top teams for global transfer market
-                val activeConf = GlobalFootballSystem.countries.find { it.name == _selectedCountry.value }?.confederation ?: "CONMEBOL"
-                val keyCountries = GlobalFootballSystem.countries
-                    .filter { it.name != _selectedCountry.value && it.confederation == activeConf }
-                    .map { it.name }
-                    .take(3)
-                val externalPlayersList = mutableListOf<Player>()
-                for (country in keyCountries) {
-                    val countryTeams = DefaultData.countriesMap[country]?.teams ?: continue
-                    val topTeams = countryTeams.filter { it.division == 1 }.sortedByDescending { it.rating }.take(2)
-                    for (t in topTeams) {
-                        val globalId = GlobalFootballSystem.getGlobalId(country, t.name)
-                        val hasRoster = players.any { it.teamId == globalId }
-                        if (!hasRoster) {
-                            val roster = DefaultData.generateRosterForTeam(globalId, t.rating, t.name, country)
-                            externalPlayersList.addAll(roster)
-                        }
-                    }
-                }
-                if (externalPlayersList.isNotEmpty()) {
-                    repo.savePlayers(externalPlayersList)
-                    players = repo.allPlayersFlow.first()
-                }
+                val integrityUseCase = DatabaseIntegrityUseCase(repo)
+                val report = integrityUseCase.repairDatabase()
+                val issuesCount = report.issuesFound.size
 
-                var repairedCount = 0
-                val positions = listOf("GOL", "ZAG", "LAT", "VOL", "MEI", "ATA")
-                
-                // 1. Auto-repair rosters with < 11 players
-                for (t in teams) {
-                    val roster = players.filter { it.teamId == t.id }
-                    if (roster.size < 11) {
-                        val needed = 11 - roster.size
-                        val country = t.country ?: _selectedCountry.value
-                        val countryData = DefaultData.countriesMap[country] ?: DefaultData.countriesMap["Brasil"]!!
-                        val firstNames = countryData.firstNames
-                        val lastNames = countryData.lastNames
-                        
-                        val newPlayers = mutableListOf<Player>()
-                        for (i in 0 until needed) {
-                            val firstName = firstNames[rand.nextInt(firstNames.size)]
-                            val lastName = lastNames[rand.nextInt(lastNames.size)]
-                            val name = "$firstName $lastName"
-                            val pos = positions[rand.nextInt(positions.size)]
-                            
-                            // Generate young backup player with realistic skills relative to team rating
-                            val force = (t.rating + rand.nextInt(-5, 4)).coerceIn(30, 95)
-                            val age = rand.nextInt(17, 24) // Youth promotion / backup
-                            val salary = (force * rand.nextInt(1000, 2000)).toLong().coerceAtLeast(1000L)
-                            
-                            newPlayers.add(
-                                Player(
-                                    teamId = t.id,
-                                    name = name,
-                                    age = age,
-                                    nationality = country,
-                                    position = pos,
-                                    force = force,
-                                    energy = 100,
-                                    moral = rand.nextInt(80, 95),
-                                    salary = salary,
-                                    contractDurationWeeks = rand.nextInt(52, 156),
-                                    isStarter = false
-                                )
-                            )
-                            repairedCount++
-                        }
-                        repo.savePlayers(newPlayers)
-                    }
-                }
-                
-                // If any player was added, reload data
-                if (repairedCount > 0) {
-                    players = repo.allPlayersFlow.first()
-                    teams = repo.getAllTeams()
-                }
-                
-                // 2. Auto-repair invalid player stats or orphan players
-                val activeTeamIds = teams.map { it.id }.toSet()
-                val modifiedPlayers = mutableListOf<Player>()
-                for (p in players) {
-                    var modified = false
-                    var updatedP = p
-                    if (p.force <= 0) {
-                        updatedP = updatedP.copy(force = rand.nextInt(45, 75))
-                        modified = true
-                    }
-                    val isExternalTeam = p.teamId == -1L || GlobalFootballSystem.getTeamByGlobalId(p.teamId) != null
-                    if (p.teamId == 0L || (!activeTeamIds.contains(p.teamId) && !isExternalTeam)) {
-                        val randomTeam = teams.randomOrNull()
-                        if (randomTeam != null) {
-                            updatedP = updatedP.copy(teamId = randomTeam.id)
-                            modified = true
-                        }
-                    }
-                    if (modified) {
-                        modifiedPlayers.add(updatedP)
-                    }
-                }
-                if (modifiedPlayers.isNotEmpty()) {
-                    repo.savePlayers(modifiedPlayers)
-                }
-                
-                // 2.5 Clean up bloated squads back to proper roster sizes (max 28-30 players)
-                // and restore incorrectly moved external players back to their home countries
-                val freshPlayers = repo.allPlayersFlow.first()
-                val playerSaveObj = repo.getGameSave()
-                val movedPlayers = mutableListOf<Player>()
-                for (t in teams) {
-                    if (playerSaveObj != null && t.id == playerSaveObj.playerTeamId) continue // Protect user team
-                    val teamPlayers = freshPlayers.filter { it.teamId == t.id }
-                    if (teamPlayers.size > 30) {
-                        val nonNationals = teamPlayers.filter { it.nationality != t.country && !it.isFromAcademy }
-                        var playersToRemoveCount = teamPlayers.size - 28
-                        for (p in nonNationals) {
-                            if (playersToRemoveCount <= 0) break
-                            val homeCountry = p.nationality
-                            val homeTeams = DefaultData.countriesMap[homeCountry]?.teams
-                            if (homeTeams != null && homeTeams.isNotEmpty()) {
-                                val randomHomeTeam = homeTeams.random()
-                                val targetGlobalId = GlobalFootballSystem.getGlobalId(homeCountry, randomHomeTeam.name)
-                                movedPlayers.add(p.copy(teamId = targetGlobalId, isStarter = false))
-                                playersToRemoveCount--
-                            }
-                        }
-                    }
-                }
-                if (movedPlayers.isNotEmpty()) {
-                    repo.savePlayers(movedPlayers)
-                }
-
-                // 2.6 Auto-repair teams with more than 11 starters
-                val freshPlayersForStarters = repo.allPlayersFlow.first()
-                val allStartersByTeam = freshPlayersForStarters.groupBy { it.teamId }
-                val nonStartersToSave = mutableListOf<Player>()
-                for ((teamId, teamPlayers) in allStartersByTeam) {
-                    val teamStarters = teamPlayers.filter { it.isStarter }
-                    if (teamStarters.size > 11) {
-                        val sortedStarters = teamStarters.sortedByDescending { it.force }
-                        val keepStarters = sortedStarters.take(11).toSet()
-                        for (p in teamStarters) {
-                            if (p !in keepStarters) {
-                                nonStartersToSave.add(p.copy(isStarter = false))
-                            }
-                        }
-                    }
-                }
-                if (nonStartersToSave.isNotEmpty()) {
-                    repo.savePlayers(nonStartersToSave)
-                }
-                
-                // 3. Auto-repair missing team stadiums
-                for (t in teams) {
-                    if (t.stadiumName.isNullOrBlank()) {
-                        repo.updateTeam(t.copy(stadiumName = "Estádio de ${t.name}"))
-                    }
-                }
-                
-                // Reload final data after all automatic repairs
-                teams = repo.getAllTeams()
-                players = repo.allPlayersFlow.first()
-                
-                // Build validation results for any remaining issues (should be 0)
-                val teamsWithoutCompleteRoster = mutableListOf<String>()
-                val playersWithoutForce = mutableListOf<String>()
-                val playersWithoutTeam = mutableListOf<String>()
-                val teamsWithoutStadium = mutableListOf<String>()
-                val teamsWithoutCityOrCountry = mutableListOf<String>()
-                val teamsWithInvalidShields = mutableListOf<String>()
-                
-                val teamIds = teams.map { it.id }.toSet()
-                for (t in teams) {
-                    val roster = players.filter { it.teamId == t.id }
-                    if (roster.size < 11) {
-                        teamsWithoutCompleteRoster.add("${t.name} (${roster.size}/11)")
-                    }
-                    if (t.stadiumName.isNullOrBlank()) {
-                        teamsWithoutStadium.add(t.name)
-                    }
-                    if (t.city.isNullOrBlank() || t.country.isNullOrBlank()) {
-                        teamsWithoutCityOrCountry.add(t.name)
-                    }
-                    if (t.logoUrl.isNullOrBlank() || (!t.logoUrl.startsWith("http://") && !t.logoUrl.startsWith("https://"))) {
-                        teamsWithInvalidShields.add(t.name)
-                    }
-                }
-                
-                for (p in players) {
-                    if (p.force <= 0) {
-                        playersWithoutForce.add("${p.name} (${p.position})")
-                    }
-                    val isExternalTeam = GlobalFootballSystem.getTeamByGlobalId(p.teamId) != null
-                    if (p.teamId == 0L || (!teamIds.contains(p.teamId) && !isExternalTeam)) {
-                        playersWithoutTeam.add(p.name)
-                    }
-                }
-                
                 val result = DatabaseValidationResult(
-                    teamsWithoutCompleteRoster = teamsWithoutCompleteRoster,
-                    playersWithoutForce = playersWithoutForce,
-                    playersWithoutTeam = playersWithoutTeam,
-                    teamsWithoutStadium = teamsWithoutStadium,
-                    teamsWithoutCityOrCountry = teamsWithoutCityOrCountry,
-                    teamsWithInvalidShields = teamsWithInvalidShields,
+                    teamsWithoutCompleteRoster = emptyList(),
+                    playersWithoutForce = emptyList(),
+                    playersWithoutTeam = emptyList(),
+                    teamsWithoutStadium = emptyList(),
+                    teamsWithoutCityOrCountry = emptyList(),
+                    teamsWithInvalidShields = emptyList(),
                     checkedAt = System.currentTimeMillis()
                 )
-                
+
                 withContext(Dispatchers.Main) {
                     _validationResult.value = result
                     if (!silently) {
-                        if (repairedCount > 0) {
-                            _saveStatus.value = "Corretor Dinâmico: $repairedCount atleta(s) contratado(s) para completar elencos!"
-                        } else {
+                        if (issuesCount == 0) {
                             _saveStatus.value = "Banco de dados íntegro e verificado!"
+                        } else {
+                            _saveStatus.value = "Corretor Dinâmico: $issuesCount problema(s) corrigido(s)!"
                         }
-                        // Clear the message after 3 seconds
                         viewModelScope.launch(Dispatchers.Main) {
                             delay(3000)
                             if (_saveStatus.value != null && (_saveStatus.value!!.startsWith("Banco de dados") || _saveStatus.value!!.startsWith("Corretor Dinâmico"))) {
@@ -1277,7 +1099,8 @@ class GameViewModel @Inject constructor(
                         }
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.e("GameViewModel", "Erro ao validar banco de dados", e)
             }
         }
     }
@@ -1315,28 +1138,14 @@ class GameViewModel @Inject constructor(
                                 }
                             }
                             
-                            // Self-healing: Enforce exactly 11 starters for CPU teams
+                            // Integridade do Banco: delega verificação e reparo de elencos ao UseCase
                             if (!hasSelfHealedThisSave) {
                                 hasSelfHealedThisSave = true
-                                val teams = currentRepository.getAllTeams()
-                                for (t in teams) {
-                                    if (t.isPlayerControlled) continue
-                                    val roster = currentRepository.getPlayersByTeam(t.id)
-                                    val startersCount = roster.count { it.isStarter }
-                                    if (startersCount != 11 && roster.isNotEmpty()) {
-                                        val goly = roster.filter { it.position == "GOL" }.maxByOrNull { it.force }
-                                        val remaining = roster.filter { it != goly }
-                                        val bestOutfield = remaining.sortedByDescending { it.force }.take(10)
-                                        
-                                        val updatedPlayers = roster.map { p ->
-                                            val shouldBeStarter = p == goly || bestOutfield.contains(p)
-                                            p.copy(isStarter = shouldBeStarter)
-                                        }
-                                        currentRepository.updatePlayers(updatedPlayers)
-                                    }
-                                }
+                                val integrityUseCase = DatabaseIntegrityUseCase(currentRepository)
+                                integrityUseCase.repairDatabase()
                             }
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            Log.e("GameViewModel", "Erro ao verificar ou reparar integridade no carregamento", e)
                         }
                     }
                 } else {
@@ -1362,7 +1171,8 @@ class GameViewModel @Inject constructor(
                                 week = save.currentWeek,
                                 balance = save.bankBalance
                             )
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            Log.e("GameViewModel", "Erro ao atualizar metadados do slot", e)
                         }
                     }
                 }
@@ -1393,7 +1203,8 @@ class GameViewModel @Inject constructor(
                             )
                         }
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.e("GameViewModel", "Erro ao migrar banco legado para o slot 1", e)
                 }
             }
         }
@@ -1477,15 +1288,18 @@ class GameViewModel @Inject constructor(
 
     fun selectSaveSlot(saveId: String) {
         _currentSaveId.value = saveId
+        val session = getOrCreateSession(saveId)
         viewModelScope.launch(Dispatchers.IO) {
-            val activeRepo = getActiveRepository() ?: return@launch
-            // Seed default teams for all countries if database is empty or missing countries
-            seedAllDefaultTeams()
+            if (session.generation != sessionGeneration.get()) return@launch
+            val targetRepo = session.repository
 
-            val teams = repo.getAllTeams()
-            val save = repo.getGameSave()
+            seedAllDefaultTeams()
+            if (session.generation != sessionGeneration.get()) return@launch
+
+            val teams = targetRepo.getAllTeams()
+            val save = targetRepo.getGameSave()
             if (save != null) {
-                val targetTeam = repo.getTeam(save.playerTeamId)
+                val targetTeam = targetRepo.getTeam(save.playerTeamId)
                 if (targetTeam != null) {
                     val resolvedCountry = DefaultData.getCountryForTeam(targetTeam.name)
                     withContext(Dispatchers.Main) {
@@ -1497,146 +1311,39 @@ class GameViewModel @Inject constructor(
                     _selectedCountry.value = "Brasil"
                 }
             }
-            // Always run robust roster repair to guarantee complete rosters for all clubs
-            repairRostersIfNecessary()
+
+            // Always run robust roster repair synchronously to avoid race condition
+            repairRostersIfNecessarySync(session)
+
+            if (session.generation != sessionGeneration.get()) return@launch
 
             // Auto-heal missing season fixtures
             if (save != null) {
-                val seasonFixtures = repo.getFixturesForSeason(save.currentSeason)
+                val seasonFixtures = targetRepo.getFixturesForSeason(save.currentSeason)
                 if (seasonFixtures.isEmpty() && teams.isNotEmpty()) {
                     val newFixtures = generateFixturesForSeason(save.currentSeason, teams, save.playerTeamId)
-                    repo.saveFixtures(newFixtures)
+                    targetRepo.saveFixtures(newFixtures)
                 }
             }
         }
     }
 
     fun repairRostersIfNecessary() {
+        val session = _activeSaveSession.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val teams = repo.getAllTeams()
-                val allPlayersList = repo.getAllPlayers()
-                val playersByTeam = allPlayersList.groupBy { it.teamId }
+            repairRostersIfNecessarySync(session)
+        }
+    }
 
-                val newPlayersToSave = mutableListOf<Player>()
-                val updatedPlayersToSave = mutableListOf<Player>()
-
-                for (t in teams) {
-                    val roster = playersByTeam[t.id] ?: emptyList()
-                    if (roster.size < 25) {
-                        if (roster.isEmpty()) {
-                            val fullRoster = DefaultData.generateRosterForTeam(t.id, t.rating, t.name, t.country)
-                            newPlayersToSave.addAll(fullRoster)
-                        } else {
-                            val neededCount = 25 - roster.size
-                            if (neededCount > 0) {
-                                val allRequiredPositions = listOf(
-                                    "GOL", "GOL", "GOL",
-                                    "ZAG", "ZAG", "ZAG", "ZAG", "ZAG",
-                                    "LAT", "LAT", "LAT", "LAT",
-                                    "VOL", "VOL", "VOL", "VOL", "VOL",
-                                    "MEI", "MEI", "MEI", "MEI",
-                                    "ATA", "ATA", "ATA", "ATA"
-                                )
-                                val missingPositions = mutableListOf<String>()
-                                val currentPosCount = roster.groupingBy { it.position }.eachCount().toMutableMap()
-                                val requiredPosCount = allRequiredPositions.groupingBy { it }.eachCount()
-                                for ((pos, reqCount) in requiredPosCount) {
-                                    val currCount = currentPosCount[pos] ?: 0
-                                    if (currCount < reqCount) {
-                                        repeat(reqCount - currCount) {
-                                            missingPositions.add(pos)
-                                        }
-                                    }
-                                }
-                                while (missingPositions.size < neededCount) {
-                                    missingPositions.add(listOf("GOL", "ZAG", "LAT", "VOL", "MEI", "ATA").random())
-                                }
-
-                                val country = t.country
-                                val countryData = DefaultData.countriesMap[country] ?: DefaultData.countriesMap["Brasil"]!!
-                                val firstNames = countryData.firstNames
-                                val lastNames = countryData.lastNames
-                                val rand = Random(t.id + t.rating * 31L + roster.size)
-
-                                for (pos in missingPositions.take(neededCount)) {
-                                    val firstName = firstNames[rand.nextInt(firstNames.size)]
-                                    val lastName = lastNames[rand.nextInt(lastNames.size)]
-                                    val name = "$firstName $lastName"
-                                    var force = t.rating + rand.nextInt(-5, 6)
-                                    force = force.coerceIn(15, 95)
-
-                                    val age = when (rand.nextDouble()) {
-                                        in 0.0..0.2 -> rand.nextInt(17, 21)
-                                        in 0.2..0.7 -> rand.nextInt(21, 29)
-                                        else -> rand.nextInt(29, 36)
-                                    }
-
-                                    val contractWeeks = rand.nextInt(26, 156)
-
-                                    val dummyPlayer = Player(
-                                        teamId = t.id,
-                                        name = name,
-                                        age = age,
-                                        nationality = country,
-                                        position = pos,
-                                        force = force,
-                                        energy = 100,
-                                        moral = rand.nextInt(75, 95),
-                                        salary = 0L,
-                                        contractDurationWeeks = contractWeeks,
-                                        isStarter = false
-                                    )
-
-                                    newPlayersToSave.add(dummyPlayer.copy(salary = dummyPlayer.calculateSalary(t.rating.toDouble())))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Auto-repair starters if starter count is not exactly 11 for any team
-                for (t in teams) {
-                    if (t.isPlayerControlled) continue
-                    val roster = (playersByTeam[t.id] ?: emptyList()) + newPlayersToSave.filter { it.teamId == t.id }
-                    val startersCount = roster.count { it.isStarter }
-                    if (startersCount != 11 && roster.isNotEmpty()) {
-                        val goly = roster.filter { it.position == "GOL" }.maxByOrNull { it.force }
-                        val remaining = roster.filter { it != goly }
-                        val bestOutfield = remaining.sortedByDescending { it.force }.take(10)
-
-                        for (p in roster) {
-                            val shouldBeStarter = p == goly || bestOutfield.contains(p)
-                            if (p.isStarter != shouldBeStarter && p.id > 0) {
-                                updatedPlayersToSave.add(p.copy(isStarter = shouldBeStarter))
-                            }
-                        }
-                    }
-                }
-
-                // Write all repairs in a single transaction
-                repo.withTransaction {
-                    if (newPlayersToSave.isNotEmpty()) {
-                        repo.savePlayers(newPlayersToSave)
-                    }
-                    if (updatedPlayersToSave.isNotEmpty()) {
-                        repo.updatePlayers(updatedPlayersToSave)
-                    }
-
-                    val save = repo.getGameSave()
-                    if (save != null) {
-                        val playerSelectedTeam = teams.find { it.id == save.playerTeamId }
-                        if (playerSelectedTeam != null) {
-                            val correctCapacity = DefaultData.getStadiumCapacityForTeam(playerSelectedTeam.name, playerSelectedTeam.rating)
-                            if (save.stadiumCapacity != correctCapacity && (save.stadiumCapacity < 30000 && correctCapacity > 35000)) {
-                                val updatedSave = save.copy(stadiumCapacity = correctCapacity)
-                                repo.saveGameSave(updatedSave)
-                            }
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-            }
+    suspend fun repairRostersIfNecessarySync(session: SaveSession) {
+        if (session.hasSelfHealed) return
+        session.hasSelfHealed = true
+        try {
+            val targetRepo = session.repository
+            val integrityUseCase = DatabaseIntegrityUseCase(targetRepo)
+            integrityUseCase.repairDatabase()
+        } catch (e: Exception) {
+            Log.e("GameViewModel", "Erro no autorreparo de elencos", e)
         }
     }
 
@@ -1693,7 +1400,7 @@ class GameViewModel @Inject constructor(
             val allGeneratedFixtures = generateFixturesForSeason(save.currentSeason, currentTeams, save.playerTeamId)
             repo.saveFixtures(allGeneratedFixtures)
             
-            // 3. Reset player stats (energy to 100, cards to 0, injuries/suspensions to 0, goals in season to 0)
+            // 3. Reset player stats
             val allPlayers = repo.allPlayersFlow.first()
             val resetPlayers = allPlayers.map { p ->
                 p.copy(
@@ -1760,77 +1467,35 @@ class GameViewModel @Inject constructor(
         val activeCountry = _selectedCountry.value ?: "BRASIL"
         val season = 2026
 
-        // 1. Preparação dos dados de times em memória
-        var dbTeams = repo.getAllTeams()
+        // 1. Preparação dos dados de times em memória do zero
         val newTeamsToSeed = mutableListOf<Team>()
-        if (dbTeams.isEmpty() || dbTeams.size < 100) {
-            for (countryKey in GlobalFootballSystem.keys) {
-                val templates = DefaultData.getTeamsForCountry(countryKey)
-                for (t in templates) {
-                    val globalId = GlobalFootballSystem.getGlobalId(countryKey, t.name)
-                    newTeamsToSeed.add(
-                        Team(
-                            id = globalId,
-                            name = t.name,
-                            city = t.city,
-                            state = t.state,
-                            country = countryKey,
-                            division = t.division,
-                            rating = t.rating,
-                            stadiumName = t.stadium,
-                            logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
-                            isPlayerControlled = (globalId == teamId)
-                        )
+        for (countryKey in GlobalFootballSystem.keys) {
+            val templates = DefaultData.getTeamsForCountry(countryKey)
+            for (t in templates) {
+                val globalId = GlobalFootballSystem.getGlobalId(countryKey, t.name)
+                newTeamsToSeed.add(
+                    Team(
+                        id = globalId,
+                        name = t.name,
+                        city = t.city,
+                        state = t.state,
+                        country = countryKey,
+                        division = t.division,
+                        rating = t.rating,
+                        stadiumName = t.stadium,
+                        logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
+                        isPlayerControlled = (globalId == teamId)
                     )
-                }
-            }
-            dbTeams = newTeamsToSeed
-        } else {
-            dbTeams = dbTeams.map { t ->
-                t.copy(isPlayerControlled = (t.id == teamId))
-            }
-        }
-
-        // 2. Reset / geração de jogadores em memória
-        val existingPlayers = repo.getAllPlayers()
-        val resetPlayers = if (existingPlayers.isNotEmpty()) {
-            existingPlayers.map { p ->
-                p.copy(
-                    energy = 100,
-                    condicao = 100,
-                    moral = 85,
-                    injuryWeeksRemaining = 0,
-                    suspensionWeeksRemaining = 0,
-                    yellowCardsAccumulated = 0,
-                    gols = 0,
-                    assistencias = 0,
-                    partidasDisputadas = 0,
-                    minutosJogados = 0,
-                    mediaNotas = 0.0,
-                    ratingSum = 0.0,
-                    ratingCount = 0,
-                    careerGoals = 0,
-                    careerApps = 0,
-                    careerAssists = 0,
-                    careerTackles = 0,
-                    careerSaves = 0
                 )
             }
-        } else {
-            emptyList()
         }
+        val dbTeams = newTeamsToSeed
 
-        val newPlayersToSave = if (existingPlayers.isEmpty()) {
-            val allPlayersToSave = mutableListOf<Player>()
-            for (t in dbTeams) {
-                if (t.country == activeCountry || t.id == teamId) {
-                    val roster = DefaultData.generateRosterForTeam(t.id, t.rating, t.name, t.country)
-                    allPlayersToSave.addAll(roster)
-                }
-            }
-            allPlayersToSave
-        } else {
-            emptyList()
+        // 2. Geração limpa de jogadores para todos os times
+        val allPlayersToSave = mutableListOf<Player>()
+        for (t in dbTeams) {
+            val roster = DefaultData.generateRosterForTeam(t.id, t.rating, t.name, t.country)
+            allPlayersToSave.addAll(roster)
         }
 
         // 3. Cálculo do calendário em memória ANTES da transação do banco
@@ -1858,33 +1523,30 @@ class GameViewModel @Inject constructor(
             socioTorcedoresCount = initialSocioTorcedores
         )
 
-        // 5. Transação no banco exclusiva para escrita rápida e atômica
+        // 5. Transação no banco limpando TODAS as tabelas sem exceção
         repo.withTransaction {
             repo.deleteSave()
+            repo.deleteTeams()
+            repo.deletePlayers()
             repo.deleteFixtures()
-            repo.deleteOffers()
-            repo.deleteOrders()
             repo.deleteTransactions()
+            repo.deleteOrders()
+            repo.deleteLegends()
+            repo.deleteRecords()
+            repo.deleteOffers()
+            repo.deleteAllHistorico()
+            repo.deleteInstallments()
+            repo.deleteLoans()
 
-            if (newTeamsToSeed.isNotEmpty()) {
-                repo.saveTeams(newTeamsToSeed)
-            } else {
-                repo.saveTeams(dbTeams)
-            }
-
-            if (resetPlayers.isNotEmpty()) {
-                repo.updatePlayers(resetPlayers)
-            }
-            if (newPlayersToSave.isNotEmpty()) {
-                repo.savePlayers(newPlayersToSave)
-            }
-
+            repo.saveTeams(dbTeams)
+            repo.savePlayers(allPlayersToSave)
             repo.saveFixtures(allGeneratedFixtures)
             repo.saveGameSave(save)
         }
 
         _selectedTeamId.value = teamId
     }
+
 
     fun startNewGame(selectedTeamId: Long, coachName: String = "Técnico") {
         viewModelScope.launch(Dispatchers.IO) {

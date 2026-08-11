@@ -213,9 +213,10 @@ suspend fun GameViewModel.generateWeeklyIncomingOffers() {
         val loanWeeks = if (offerType == "EMPRESTIMO") 26 else 0
 
         val newOffer = IncomingOffer(
-            id = System.currentTimeMillis() + rand.nextInt(1000),
+            id = com.example.util.TransactionIdGenerator.generateUniqueId(),
             player = candidatePlayer,
             buyerTeamName = buyerTeam.name,
+            buyerTeamId = buyerTeam.id,
             offerType = offerType,
             price = price,
             durationWeeks = loanWeeks

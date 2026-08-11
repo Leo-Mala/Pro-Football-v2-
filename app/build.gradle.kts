@@ -5,6 +5,11 @@ plugins {
   alias(libs.plugins.roborazzi)
 }
 
+ksp {
+  arg("dagger.hilt.android.internal.disableAndroidSuperclassValidation", "true")
+  arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }

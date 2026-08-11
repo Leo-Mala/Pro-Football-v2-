@@ -70,6 +70,10 @@ interface PlayerDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPlayers(players: List<Player>)
 
+    @Transaction
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPlayersReplace(players: List<Player>)
+
     @Update
     suspend fun updatePlayer(player: Player)
 
@@ -261,6 +265,9 @@ interface TransferInstallmentDao {
 interface PlayerLoanDao {
     @Query("SELECT * FROM player_loans WHERE status = 'ACTIVE'")
     suspend fun getActiveLoans(): List<PlayerLoan>
+
+    @Query("SELECT * FROM player_loans WHERE playerId = :playerId AND status = 'ACTIVE' LIMIT 1")
+    suspend fun getActiveLoanForPlayer(playerId: Long): PlayerLoan?
 
     @Query("SELECT * FROM player_loans")
     suspend fun getAllLoans(): List<PlayerLoan>

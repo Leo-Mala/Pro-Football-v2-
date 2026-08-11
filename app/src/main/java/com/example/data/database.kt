@@ -22,7 +22,7 @@ import androidx.room.TypeConverters
         PlayerLoan::class
     ],
     version = 17,
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(AtributosConverter::class)
 abstract class AppDatabase : RoomDatabase() {

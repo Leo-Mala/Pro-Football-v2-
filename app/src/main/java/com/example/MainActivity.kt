@@ -14,7 +14,6 @@ import com.example.ui.viewmodel.MatchViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.TransfersViewModel
-import androidx.lifecycle.viewmodel.compose.viewModel
 import okhttp3.OkHttpClient
 
 class MainActivity : ComponentActivity() {
