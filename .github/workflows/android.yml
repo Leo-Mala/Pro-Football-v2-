@@ -91,11 +91,23 @@ jobs:
       - name: Grant execute permission for gradlew
         run: test -f gradlew && chmod +x gradlew || true
 
+      - name: Ensure valid Gradle Wrapper
+        run: |
+          if ! java -jar gradle/wrapper/gradle-wrapper.jar --version >/dev/null 2>&1; then
+            echo "Gradle wrapper JAR is corrupt or invalid. Regenerating..."
+            mkdir -p gradle/wrapper
+            if ! command -v gradle >/dev/null 2>&1; then
+              sudo apt-get update -qq && sudo apt-get install -y gradle
+            fi
+            gradle wrapper --gradle-version 8.2
+          fi
+
       - name: Build Debug APK
         run: |
-          if [ -f "./gradlew" ]; then
+          if [ -f "./gradlew" ] && java -jar gradle/wrapper/gradle-wrapper.jar --version >/dev/null 2>&1; then
             ./gradlew assembleDebug --stacktrace
           else
+            echo "Using system gradle..."
             gradle assembleDebug --stacktrace
           fi
 
