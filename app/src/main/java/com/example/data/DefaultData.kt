@@ -1,5 +1,9 @@
 package com.example.data
 
+import com.example.data.defaultdata.AmericasDefaultData
+import com.example.data.defaultdata.BrazilDefaultData
+import com.example.data.defaultdata.EuropeDefaultData
+import com.example.data.defaultdata.WorldDefaultData
 import kotlin.random.Random
 
 object DefaultData {
@@ -20,621 +24,16 @@ object DefaultData {
     )
 
     val originalMap = mapOf(
-        "Brasil" to CountryData(
-            continent = "América do Sul",
-            firstNames = listOf("Gabriel", "Lucas", "Pedro", "Marcos", "Bruno", "Matheus", "Rafael", "Diego", "Gustavo", "Felipe", "Thiago", "Vinícius", "Rodrigo", "Eduardo", "Igor", "João", "Arthur", "Guilherme"),
-            lastNames = listOf("Silva", "Santos", "Souza", "Oliveira", "Pereira", "Rodrigues", "Almeida", "Nascimento", "Lima", "Araújo", "Costa", "Gomes", "Martins", "Barbosa", "Rocha", "Melo"),
-            teams = listOf(
-                // Série A (20)
-                TeamTemplate("Athletico-PR", "Curitiba", "PR", 1, 79, "Ligga Arena"),
-                TeamTemplate("Atlético-MG", "Belo Horizonte", "MG", 1, 83, "Arena MRV"),
-                TeamTemplate("Bahia", "Salvador", "BA", 1, 79, "Arena Fonte Nova"),
-                TeamTemplate("Botafogo", "Rio de Janeiro", "RJ", 1, 83, "Nilton Santos"),
-                TeamTemplate("Chapecoense", "Chapecó", "SC", 1, 74, "Arena Condá"),
-                TeamTemplate("Corinthians", "São Paulo", "SP", 1, 78, "Neo Química Arena"),
-                TeamTemplate("Coritiba", "Curitiba", "PR", 1, 75, "Couto Pereira"),
-                TeamTemplate("Cruzeiro", "Belo Horizonte", "MG", 1, 81, "Mineirão"),
-                TeamTemplate("Flamengo", "Rio de Janeiro", "RJ", 1, 86, "Maracanã"),
-                TeamTemplate("Fluminense", "Rio de Janeiro", "RJ", 1, 80, "Maracanã"),
-                TeamTemplate("Grêmio", "Porto Alegre", "RS", 1, 80, "Arena do Grêmio"),
-                TeamTemplate("Internacional", "Porto Alegre", "RS", 1, 80, "Beira-Rio"),
-                TeamTemplate("Mirassol", "Mirassol", "SP", 1, 75, "Maião"),
-                TeamTemplate("Palmeiras", "São Paulo", "SP", 1, 85, "Allianz Parque"),
-                TeamTemplate("Bragantino", "Bragança Paulista", "SP", 1, 77, "Nabi Abi Chedid"),
-                TeamTemplate("Remo", "Belém", "PA", 1, 74, "Baenão"),
-                TeamTemplate("Santos", "Santos", "SP", 1, 77, "Vila Belmiro"),
-                TeamTemplate("São Paulo", "São Paulo", "SP", 1, 82, "Morumbis"),
-                TeamTemplate("Vasco", "Rio de Janeiro", "RJ", 1, 78, "São Januário"),
-                TeamTemplate("Vitória", "Salvador", "BA", 1, 76, "Barradão"),
-
-                // Série B (20)
-                TeamTemplate("América-MG", "Belo Horizonte", "MG", 2, 71, "Independência"),
-                TeamTemplate("Athletic Club", "São João del Rei", "MG", 2, 66, "Arena Unimed"),
-                TeamTemplate("Atlético-GO", "Goiânia", "GO", 2, 72, "Antônio Accioly"),
-                TeamTemplate("Avaí", "Florianópolis", "SC", 2, 68, "Ressacada"),
-                TeamTemplate("Botafogo-SP", "Ribeirão Preto", "SP", 2, 67, "Santa Cruz"),
-                TeamTemplate("Ceará", "Fortaleza", "CE", 2, 71, "Castelão"),
-                TeamTemplate("CRB", "Maceió", "AL", 2, 67, "Rei Pelé"),
-                TeamTemplate("Criciúma", "Criciúma", "SC", 2, 72, "Heriberto Hülse"),
-                TeamTemplate("Cuiabá", "Cuiabá", "MT", 2, 73, "Arena Pantanal"),
-                TeamTemplate("Fortaleza", "Fortaleza", "CE", 2, 75, "Castelão"),
-                TeamTemplate("Goiás", "Goiânia", "GO", 2, 70, "Serrinha"),
-                TeamTemplate("Juventude", "Caxias do Sul", "RS", 2, 73, "Alfredo Jaconi"),
-                TeamTemplate("Londrina", "Londrina", "PR", 2, 66, "Estádio do Café"),
-                TeamTemplate("Náutico", "Recife", "PE", 2, 65, "Aflitos"),
-                TeamTemplate("Novorizontino", "Novo Horizonte", "SP", 2, 69, "Jorge Biasi"),
-                TeamTemplate("Operário-PR", "Ponta Grossa", "PR", 2, 68, "Germano Krüger"),
-                TeamTemplate("Ponte Preta", "Campinas", "SP", 2, 67, "Moisés Lucarelli"),
-                TeamTemplate("São Bernardo", "São Bernardo do Campo", "SP", 2, 66, "Primeiro de Maio"),
-                TeamTemplate("Sport", "Recife", "PE", 2, 71, "Ilha do Retiro"),
-                TeamTemplate("Vila Nova", "Goiânia", "GO", 2, 67, "OBA"),
-
-                // Série C (20)
-                TeamTemplate("Amazonas", "Manaus", "AM", 3, 64, "Arena da Amazônia"),
-                TeamTemplate("Anápolis", "Anápolis", "GO", 3, 57, "Jonas Duarte"),
-                TeamTemplate("Barra-SC", "Balneário Camboriú", "SC", 3, 56, "Gigantão das Avenidas"),
-                TeamTemplate("Botafogo-PB", "João Pessoa", "PB", 3, 61, "Almeidão"),
-                TeamTemplate("Brusque", "Brusque", "SC", 3, 63, "Augusto Bauer"),
-                TeamTemplate("Caxias", "Caxias do Sul", "RS", 3, 60, "Centenário"),
-                TeamTemplate("Confiança", "Aracaju", "SE", 3, 59, "Batistão"),
-                TeamTemplate("Ferroviária", "Araraquara", "SP", 3, 59, "Fonte Luminosa"),
-                TeamTemplate("Figueirense", "Florianópolis", "SC", 3, 61, "Orlando Scarpelli"),
-                TeamTemplate("Floresta", "Fortaleza", "CE", 3, 56, "Presidente Vargas"),
-                TeamTemplate("Guarani", "Campinas", "SP", 3, 62, "Brinco de Ouro"),
-                TeamTemplate("Inter de Limeira", "Limeira", "SP", 3, 58, "Major Levy Sobrinho"),
-                TeamTemplate("Itabaiana", "Itabaiana", "SE", 3, 57, "Mendonção"),
-                TeamTemplate("Ituano", "Itu", "SP", 3, 62, "Novelli Júnior"),
-                TeamTemplate("Maranhão", "São Luís", "MA", 3, 57, "Castelão"),
-                TeamTemplate("Maringá", "Maringá", "PR", 3, 58, "Willie Davids"),
-                TeamTemplate("Paysandu", "Belém", "PA", 3, 64, "Curuzu"),
-                TeamTemplate("Santa Cruz", "Recife", "PE", 3, 58, "Arruda"),
-                TeamTemplate("Volta Redonda", "Volta Redonda", "RJ", 3, 62, "Raulino de Oliveira"),
-                TeamTemplate("Ypiranga-RS", "Erechim", "RS", 3, 60, "Colosso da Lagoa"),
-
-                // Série D (96)
-                TeamTemplate("Independência", "Rio Branco", "AC", 4, 48, "Florestão"),
-                TeamTemplate("Humaitá", "Porto Acre", "AC", 4, 47, "Florestão"),
-                TeamTemplate("Galvez", "Rio Branco", "AC", 4, 48, "Arena da Floresta"),
-                TeamTemplate("CSA", "Maceió", "AL", 4, 55, "Rei Pelé"),
-                TeamTemplate("ASA", "Arapiraca", "AL", 4, 52, "Coaracy da Mata"),
-                TeamTemplate("CSE", "Palmeira dos Índios", "AL", 4, 50, "Juca Sampaio"),
-                TeamTemplate("Trem", "Macapá", "AP", 4, 48, "Zerão"),
-                TeamTemplate("Oratório", "Macapá", "AP", 4, 47, "Zerão"),
-                TeamTemplate("Nacional", "Manaus", "AM", 4, 50, "Ismael Benigno"),
-                TeamTemplate("Manaus", "Manaus", "AM", 4, 53, "Arena da Amazônia"),
-                TeamTemplate("Atlético-BA", "Alagoinhas", "BA", 4, 49, "Carneirão"),
-                TeamTemplate("Jacuipense", "Riachão do Jacuípe", "BA", 4, 51, "Valfredão"),
-                TeamTemplate("Juazeirense", "Juazeiro", "BA", 4, 50, "Adauto Moraes"),
-                TeamTemplate("Porto", "Porto Seguro", "BA", 4, 47, "Agnaldo Bento"),
-                TeamTemplate("Tirol", "Fortaleza", "CE", 4, 47, "Presidente Vargas"),
-                TeamTemplate("Ferroviário", "Fortaleza", "CE", 4, 53, "Elzir Cabral"),
-                TeamTemplate("Maracanã", "Maracanaú", "CE", 4, 49, "Almir Diniz"),
-                TeamTemplate("Iguatu", "Iguatu", "CE", 4, 50, "Morenão"),
-                TeamTemplate("Atlético-CE", "Fortaleza", "CE", 4, 48, "Presidente Vargas"),
-                TeamTemplate("Capital", "Paranoá", "DF", 4, 50, "JK"),
-                TeamTemplate("Gama", "Gama", "DF", 4, 51, "Bezerrão"),
-                TeamTemplate("Ceilândia", "Ceilândia", "DF", 4, 49, "Abadião"),
-                TeamTemplate("Brasiliense", "Taguatinga", "DF", 4, 53, "Serejão"),
-                TeamTemplate("Rio Branco-ES", "Vitória", "ES", 4, 49, "Kléber Andrade"),
-                TeamTemplate("Vitória-ES", "Vitória", "ES", 4, 49, "Salvador Costa"),
-                TeamTemplate("Real Noroeste", "Águia Branca", "ES", 4, 50, "José Olímpio da Rocha"),
-                TeamTemplate("Aparecidense", "Aparecida de Goiânia", "GO", 4, 54, "Aníbal de Toledo"),
-                TeamTemplate("Goiatuba", "Goiatuba", "GO", 4, 48, "Divino Garcia"),
-                TeamTemplate("CRAC", "Catalão", "GO", 4, 50, "Genervino da Fonseca"),
-                TeamTemplate("ABECAT", "Ouvidor", "GO", 4, 47, "Luiz Benedito"),
-                TeamTemplate("Inhumas", "Inhumas", "GO", 4, 47, "Zico Brandão"),
-                TeamTemplate("Sampaio Corrêa", "São Luís", "MA", 4, 55, "Castelão"),
-                TeamTemplate("Imperatriz", "Imperatriz", "MA", 4, 49, "Frei Epifânio"),
-                TeamTemplate("Moto Club", "São Luís", "MA", 4, 50, "Nhozinho Santos"),
-                TeamTemplate("Iape", "São Luís", "MA", 4, 47, "Nhozinho Santos"),
-                TeamTemplate("Luverdense", "Lucas do Rio Verde", "MT", 4, 51, "Passo das Emas"),
-                TeamTemplate("Primavera", "Primavera do Leste", "MT", 4, 48, "Cerradão"),
-                TeamTemplate("Operário VG", "Várzea Grande", "MT", 4, 49, "Dito Souza"),
-                TeamTemplate("União Rondonópolis", "Rondonópolis", "MT", 4, 51, "Luthero Lopes"),
-                TeamTemplate("Mixto", "Cuiabá", "MT", 4, 50, "Dutrinha"),
-                TeamTemplate("Operário-MS", "Campo Grande", "MS", 4, 49, "Morenão"),
-                TeamTemplate("Ivinhema", "Ivinhema", "MS", 4, 47, "Saraivão"),
-                TeamTemplate("Tombense", "Tombos", "MG", 4, 54, "Almeidão"),
-                TeamTemplate("Betim", "Betim", "MG", 4, 49, "Arena Vera Cruz"),
-                TeamTemplate("Democrata GV", "Governador Valadares", "MG", 4, 48, "Mamudão"),
-                TeamTemplate("Pouso Alegre", "Pouso Alegre", "MG", 4, 50, "Manduzão"),
-                TeamTemplate("Uberlândia", "Uberlândia", "MG", 4, 49, "Parque do Sabiá"),
-                TeamTemplate("Tuna Luso", "Belém", "PA", 4, 49, "Souza"),
-                TeamTemplate("Águia de Marabá", "Marabá", "PA", 4, 50, "Zinho Oliveira"),
-                TeamTemplate("Sousa", "Sousa", "PB", 4, 50, "Marizão"),
-                TeamTemplate("Treze", "Campina Grande", "PB", 4, 51, "Amigão"),
-                TeamTemplate("Serra Branca", "Serra Branca", "PB", 4, 48, "Amigão"),
-                TeamTemplate("FC Cascavel", "Cascavel", "PR", 4, 49, "Olímpico Regional"),
-                TeamTemplate("Azuriz", "Marmeleiro", "PR", 4, 49, "Os Pioneers"),
-                TeamTemplate("São Joseense", "São José dos Pinhais", "PR", 4, 48, "Pinhão"),
-                TeamTemplate("Cianorte", "Cianorte", "PR", 4, 50, "Albino Turbay"),
-                TeamTemplate("Paraná", "Curitiba", "PR", 4, 49, "Durival Britto"),
-                TeamTemplate("Retrô", "Camaragibe", "PE", 4, 51, "Arena Pernambuco"),
-                TeamTemplate("Central", "Caruaru", "PE", 4, 49, "Lacerdão"),
-                TeamTemplate("Maguary", "Bonito", "PE", 4, 48, "Arthur Tavares"),
-                TeamTemplate("Decisão", "Sertânia", "PE", 4, 47, "Odilon Ferreira"),
-                TeamTemplate("Altos", "Altos", "PI", 4, 50, "Albertão"),
-                TeamTemplate("Piauí", "Teresina", "PI", 4, 47, "Albertão"),
-                TeamTemplate("Parnahyba", "Parnaíba", "PI", 4, 48, "Mão Santa"),
-                TeamTemplate("Fluminense-PI", "Teresina", "PI", 4, 49, "Albertão"),
-                TeamTemplate("Maricá", "Maricá", "RJ", 4, 49, "João Saldanha"),
-                TeamTemplate("Madureira", "Rio de Janeiro", "RJ", 4, 50, "Conselheiro Galvão"),
-                TeamTemplate("Nova Iguaçu", "Nova Iguaçu", "RJ", 4, 52, "Laranjão"),
-                TeamTemplate("América", "Rio de Janeiro", "RJ", 4, 49, "Giulite Coutinho"),
-                TeamTemplate("Sampaio Corrêa-RJ", "Saquarema", "RJ", 4, 48, "Lourival Gomes"),
-                TeamTemplate("Portuguesa-RJ", "Rio de Janeiro", "RJ", 4, 50, "Luso-Brasileiro"),
-                TeamTemplate("ABC", "Natal", "RN", 4, 53, "Frasqueirão"),
-                TeamTemplate("Laguna", "Tibau do Sul", "RN", 4, 47, "Nazarenão"),
-                TeamTemplate("América-RN", "Natal", "RN", 4, 52, "Arena das Dunas"),
-                TeamTemplate("São José", "Porto Alegre", "RS", 4, 52, "Passo d'Areia"),
-                TeamTemplate("Brasil de Pelotas", "Pelotas", "RS", 4, 50, "Bento Freitas"),
-                TeamTemplate("São Luiz", "Ijuí", "RS", 4, 49, "19 de Outubro"),
-                TeamTemplate("Guarany de Bagé", "Bagé", "RS", 4, 48, "Estrela d'Alva"),
-                TeamTemplate("Porto Velho", "Porto Velho", "RO", 4, 49, "Aluizão"),
-                TeamTemplate("Guaporé", "Rolim de Moura", "RO", 4, 47, "Cassolão"),
-                TeamTemplate("GAS", "Caracaraí", "RR", 4, 47, "Canarinho"),
-                TeamTemplate("São Raimundo", "Boa Vista", "RR", 4, 48, "Canarinho"),
-                TeamTemplate("Monte Roraima", "Boa Vista", "RR", 4, 48, "Canarinho"),
-                TeamTemplate("Marcílio Dias", "Itajaí", "SC", 4, 50, "Hercílio Luz"),
-                TeamTemplate("Joinville", "Joinville", "SC", 4, 51, "Arena Joinville"),
-                TeamTemplate("Santa Catarina", "Rio do Sul", "SC", 4, 48, "Alfredo de Souza"),
-                TeamTemplate("Blumenau", "Blumenau", "SC", 4, 47, "Ervin Blaese"),
-                TeamTemplate("Água Santa", "Diadema", "SP", 4, 51, "Distrital do Inamar"),
-                TeamTemplate("Portuguesa", "São Paulo", "SP", 4, 50, "Canindé"),
-                TeamTemplate("Velo Clube", "Rio Claro", "SP", 4, 49, "Benitão"),
-                TeamTemplate("Noroeste", "Bauru", "SP", 4, 49, "Alfredo de Castilho"),
-                TeamTemplate("XV de Piracicaba", "Piracicaba", "SP", 4, 50, "Barão de Serra Negra"),
-                TeamTemplate("Lagarto", "Lagarto", "SE", 4, 48, "Barretão"),
-                TeamTemplate("Sergipe", "Aracaju", "SE", 4, 49, "Batistão"),
-                TeamTemplate("Araguaína", "Araguaína", "TO", 4, 48, "Mirandão"),
-                TeamTemplate("Tocantinópolis", "Tocantinópolis", "TO", 4, 49, "Ribeirão"),
-
-                // Copa do Brasil dynamic division 5 entrants (15)
-                TeamTemplate("Vasco-AC", "Rio Branco", "AC", 5, 48, "Florestão"),
-                TeamTemplate("Penedense", "Penedo", "AL", 5, 47, "Alfredo Leahy"),
-                TeamTemplate("Independente", "Macapá", "AP", 5, 47, "Zerão"),
-                TeamTemplate("Manauara", "Manaus", "AM", 5, 49, "Ismael Benigno"),
-                TeamTemplate("Desportiva Ferroviária", "Cariacica", "ES", 5, 49, "Engenheiro Araripe"),
-                TeamTemplate("Porto Vitória", "Vitória", "ES", 5, 48, "Kléber Andrade"),
-                TeamTemplate("Pantanal", "Ladário", "MS", 5, 47, "Vicente Fortunato"),
-                TeamTemplate("Bragantino-PA", "Bragança", "PA", 5, 47, "Diogão"),
-                TeamTemplate("Castanhal", "Castanhal", "PA", 5, 49, "Modelão"),
-                TeamTemplate("Boavista", "Saquarema", "RJ", 5, 50, "Elcyr Resende"),
-                TeamTemplate("Ji-Paraná", "Ji-Paraná", "RO", 5, 48, "Biancão"),
-                TeamTemplate("Baré", "Boa Vista", "RR", 5, 47, "Canarinho"),
-                TeamTemplate("Primavera-SP", "Indaiatuba", "SP", 5, 48, "Ítalo Limongi"),
-                TeamTemplate("América de Propriá", "Propriá", "SE", 5, 47, "Durval Feitosa"),
-                TeamTemplate("Gurupi", "Gurupi", "TO", 5, 47, "Resendão")
-            )
-        ),
-        "Argentina" to CountryData(
-            continent = "América do Sul",
-            firstNames = listOf("Lautaro", "Enzo", "Joaquín", "Mateo", "Thiago", "Valentín", "Bautista", "Nicolás", "Julián", "Gonzalo", "Rodrigo", "Leandro", "Alexis", "Lionel", "Ángel", "Marcos", "Lucas"),
-            lastNames = listOf("Fernández", "Rodríguez", "González", "Martínez", "López", "Gómez", "Díaz", "Álvarez", "Romero", "Sosa", "Medina", "Herrera", "Blanco", "Pérez", "García", "De Paul"),
-            teams = listOf(
-                TeamTemplate("River Plate", "Buenos Aires", "BA", 1, 84, "Monumental de Núñez"),
-                TeamTemplate("Boca Juniors", "Buenos Aires", "BA", 1, 83, "La Bombonera"),
-                TeamTemplate("Racing Club", "Avellaneda", "BA", 1, 81, "El Cilindro"),
-                TeamTemplate("Independiente", "Avellaneda", "BA", 1, 79, "Libertadores de América"),
-                TeamTemplate("San Lorenzo", "Buenos Aires", "BA", 1, 78, "Nuevo Gasómetro"),
-                TeamTemplate("Estudiantes LP", "La Plata", "BA", 1, 80, "Jorge Luis Hirschi"),
-                TeamTemplate("Vélez Sarsfield", "Buenos Aires", "BA", 1, 79, "José Amalfitani"),
-                TeamTemplate("Lanús", "Lanús", "BA", 1, 78, "La Fortaleza"),
-                TeamTemplate("Talleres Córdoba", "Córdoba", "CB", 1, 81, "Mario Alberto Kempes"),
-                TeamTemplate("Newell's Old Boys", "Rosario", "SF", 1, 77, "Marcelo Bielsa"),
-                
-                TeamTemplate("Rosario Central", "Rosario", "SF", 2, 75, "Gigante de Arroyito"),
-                TeamTemplate("Huracán", "Buenos Aires", "BA", 2, 74, "Tomás Ducó"),
-                TeamTemplate("Argentinos Juniors", "Buenos Aires", "BA", 2, 75, "Diego Maradona"),
-                TeamTemplate("Belgrano", "Córdoba", "CB", 2, 73, "Julio Villagra"),
-                TeamTemplate("Defensa y Justicia", "Florencio Varela", "BA", 2, 74, "Norberto Tomaghello"),
-                TeamTemplate("Banfield", "Banfield", "BA", 2, 71, "Florencio Sola"),
-                TeamTemplate("Gimnasia LP", "La Plata", "BA", 2, 72, "Juan Zerillo"),
-                TeamTemplate("Unión Santa Fe", "Santa Fe", "SF", 2, 71, "15 de Abril"),
-                TeamTemplate("Atlético Tucumán", "Tucumán", "TM", 2, 72, "José Fierro"),
-                TeamTemplate("Godoy Cruz", "Mendoza", "MZ", 2, 75, "Malvinas Argentinas"),
-                
-                TeamTemplate("Colón de Santa Fe", "Santa Fe", "SF", 3, 66, "Brigadier López"),
-                TeamTemplate("Quilmes", "Quilmes", "BA", 3, 64, "Centenario"),
-                TeamTemplate("Platense", "Vicente López", "BA", 3, 65, "Ciudad de Vicente López"),
-                TeamTemplate("Tigre", "Victoria", "BA", 3, 63, "José Dellagiovanna"),
-                TeamTemplate("Instituto ACC", "Córdoba", "CB", 3, 65, "Monumental de Alta Córdoba"),
-                TeamTemplate("Barracas Central", "Buenos Aires", "BA", 3, 63, "Claudio Tapia"),
-                TeamTemplate("Central Córdoba", "Santiago", "SE", 3, 62, "Alfredo Terrera"),
-                TeamTemplate("Sarmiento Junín", "Junín", "BA", 3, 61, "Eva Perón"),
-                TeamTemplate("Deportivo Riestra", "Buenos Aires", "BA", 3, 60, "Guillermo Laza"),
-                TeamTemplate("Independiente Riv.", "Mendoza", "MZ", 3, 62, "Bautista Gargantini"),
-                
-                TeamTemplate("Chacarita Juniors", "San Martín", "BA", 4, 55, "Chacarita"),
-                TeamTemplate("Ferro Carril Oeste", "Buenos Aires", "BA", 4, 54, "Ricardo Etcheverri"),
-                TeamTemplate("Nueva Chicago", "Buenos Aires", "BA", 4, 53, "Nueva Chicago"),
-                TeamTemplate("Almirante Brown", "San Justo", "BA", 4, 52, "Fragata Sarmiento"),
-                TeamTemplate("Temperley", "Temperley", "BA", 4, 51, "Alfredo Beranger"),
-                TeamTemplate("Atlanta", "Buenos Aires", "BA", 4, 50, "Don León Kolbowsky"),
-                TeamTemplate("Defensores Belgrano", "Buenos Aires", "BA", 4, 51, "Juan Pasquale"),
-                TeamTemplate("San Martín Tucumán", "Tucumán", "TM", 4, 54, "La Ciudadela"),
-                TeamTemplate("Deportivo Morón", "Morón", "BA", 4, 49, "Nuevo Urbano"),
-                TeamTemplate("All Boys", "Buenos Aires", "BA", 4, 50, "Islas Malvinas")
-            )
-        ),
-        "Inglaterra" to CountryData(
-            continent = "Europa",
-            firstNames = listOf("Harry", "John", "Jack", "Mason", "Marcus", "James", "Charlie", "George", "Oliver", "William", "Jude", "Bukayo", "Declan", "Cole", "Trent", "Phil", "Kyle"),
-            lastNames = listOf("Smith", "Jones", "Taylor", "Williams", "Brown", "Davies", "Evans", "Wilson", "Thomas", "Roberts", "Kane", "Palmer", "Rice", "Saka", "Foden", "Stones"),
-            teams = listOf(
-                TeamTemplate("Manchester City", "Manchester", "MNC", 1, 88, "Etihad Stadium"),
-                TeamTemplate("Arsenal FC", "London", "LON", 1, 86, "Emirates Stadium"),
-                TeamTemplate("Liverpool FC", "Liverpool", "LIV", 1, 87, "Anfield"),
-                TeamTemplate("Chelsea FC", "London", "LON", 1, 83, "Stamford Bridge"),
-                TeamTemplate("Manchester United", "Manchester", "MNC", 1, 82, "Old Trafford"),
-                TeamTemplate("Tottenham Hotspur", "London", "LON", 1, 81, "Tottenham Stadium"),
-                TeamTemplate("Aston Villa", "Birmingham", "BIR", 1, 82, "Villa Park"),
-                TeamTemplate("Newcastle United", "Newcastle", "NEW", 1, 81, "St James' Park"),
-                TeamTemplate("West Ham United", "London", "LON", 1, 79, "London Stadium"),
-                TeamTemplate("Everton FC", "Liverpool", "LIV", 1, 77, "Goodison Park"),
-                
-                TeamTemplate("Leicester City", "Leicester", "LEI", 2, 76, "King Power Stadium"),
-                TeamTemplate("Leeds United", "Leeds", "LEE", 2, 75, "Elland Road"),
-                TeamTemplate("Southampton FC", "Southampton", "SOU", 2, 74, "St Mary's Stadium"),
-                TeamTemplate("Ipswich Town", "Ipswich", "IPS", 2, 73, "Portman Road"),
-                TeamTemplate("West Bromwich", "West Bromwich", "WBA", 2, 72, "The Hawthorns"),
-                TeamTemplate("Norwich City", "Norwich", "NOR", 2, 71, "Carrow Road"),
-                TeamTemplate("Coventry City", "Coventry", "COV", 2, 70, "Coventry Arena"),
-                TeamTemplate("Middlesbrough", "Middlesbrough", "MID", 2, 71, "Riverside Stadium"),
-                TeamTemplate("Hull City", "Hull", "HUL", 2, 69, "MKM Stadium"),
-                TeamTemplate("Sunderland AFC", "Sunderland", "SUN", 2, 70, "Stadium of Light"),
-                
-                TeamTemplate("Derby County", "Derby", "DER", 3, 65, "Pride Park Stadium"),
-                TeamTemplate("Portsmouth FC", "Portsmouth", "POR", 3, 66, "Fratton Park"),
-                TeamTemplate("Bolton Wanderers", "Bolton", "BOL", 3, 64, "Toughsheet Stadium"),
-                TeamTemplate("Peterborough Utd", "Peterborough", "PET", 3, 63, "Weston Homes Stadium"),
-                TeamTemplate("Barnsley FC", "Barnsley", "BAR", 3, 62, "Oakwell"),
-                TeamTemplate("Oxford United", "Oxford", "OXF", 3, 61, "Kassam Stadium"),
-                TeamTemplate("Lincoln City", "Lincoln", "LIN", 3, 60, "Sincil Bank"),
-                TeamTemplate("Blackpool FC", "Blackpool", "BLA", 3, 62, "Bloomfield Road"),
-                TeamTemplate("Reading FC", "Reading", "REA", 3, 61, "Select Car Leasing Stadium"),
-                TeamTemplate("Wigan Athletic", "Wigan", "WIG", 3, 60, "DW Stadium"),
-                
-                TeamTemplate("Wrexham AFC", "Wrexham", "WRX", 4, 56, "Racecourse Ground"),
-                TeamTemplate("Stockport County", "Stockport", "STK", 4, 53, "Edgeley Park"),
-                TeamTemplate("Mansfield Town", "Mansfield", "MAN", 4, 52, "Field Mill"),
-                TeamTemplate("MK Dons", "Milton Keynes", "MKD", 4, 51, "Stadium MK"),
-                TeamTemplate("Crewe Alexandra", "Crewe", "CRW", 4, 49, "Gresty Road"),
-                TeamTemplate("Crawley Town", "Crawley", "CRA", 4, 48, "Broadfield Stadium"),
-                TeamTemplate("Bradford City", "Bradford", "BRA", 4, 51, "Valley Parade"),
-                TeamTemplate("Notts County", "Nottingham", "NOT", 4, 50, "Meadow Lane"),
-                TeamTemplate("Gillingham FC", "Gillingham", "GIL", 4, 48, "Priestfield Stadium"),
-                TeamTemplate("AFC Wimbledon", "London", "LON", 4, 49, "Plough Lane")
-            )
-        ),
-        "Estados Unidos / México" to CountryData(
-            continent = "América do Norte / Central",
-            firstNames = listOf("Christian", "Tyler", "Weston", "Walker", "Brenden", "Timothy", "Miles", "Ricardo", "Guillermo", "Henry", "Edson", "Hirving", "Luis", "César", "Uriel", "Carlos", "Guillermo"),
-            lastNames = listOf("Pulisic", "McKennie", "Adams", "Robinson", "Turner", "Weah", "Reyna", "Ochoa", "Giménez", "Martín", "Álvarez", "Lozano", "Montes", "Gallardo", "Jiménez", "Sánchez"),
-            teams = listOf(
-                TeamTemplate("Inter Miami CF", "Miami", "FL", 1, 84, "Chase Stadium"),
-                TeamTemplate("Columbus Crew", "Columbus", "OH", 1, 81, "Lower.com Field"),
-                TeamTemplate("LAFC", "Los Angeles", "CA", 1, 82, "BMO Stadium"),
-                TeamTemplate("LA Galaxy", "Los Angeles", "CA", 1, 81, "Dignity Health Park"),
-                TeamTemplate("Club América", "Mexico City", "MEX", 1, 83, "Estadio Azteca"),
-                TeamTemplate("Cruz Azul", "Mexico City", "MEX", 1, 82, "Estadio de la Ciudad"),
-                TeamTemplate("Tigres UANL", "Monterrey", "MEX", 1, 82, "Estadio Universitario"),
-                TeamTemplate("CF Monterrey", "Monterrey", "MEX", 1, 83, "Estadio BBVA"),
-                TeamTemplate("Chivas Guadalajara", "Guadalajara", "MEX", 1, 80, "Estadio Akron"),
-                TeamTemplate("Real Salt Lake", "Sandy", "UT", 1, 79, "America First Field"),
-                
-                TeamTemplate("Philadelphia Union", "Chester", "PA", 2, 76, "Subaru Park"),
-                TeamTemplate("Atlanta United", "Atlanta", "GA", 2, 75, "Mercedes-Benz Stadium"),
-                TeamTemplate("Nashville SC", "Nashville", "TN", 2, 74, "Geodis Park"),
-                TeamTemplate("New England Rev", "Foxborough", "MA", 2, 73, "Gillette Stadium"),
-                TeamTemplate("Portland Timbers", "Portland", "OR", 2, 74, "Providence Park"),
-                TeamTemplate("Atlas FC", "Guadalajara", "MEX", 2, 75, "Estadio Jalisco"),
-                TeamTemplate("Club Tijuana", "Tijuana", "MEX", 2, 74, "Estadio Caliente"),
-                TeamTemplate("Club Necaxa", "Aguascalientes", "MEX", 2, 73, "Estadio Victoria"),
-                TeamTemplate("Charlotte FC", "Charlotte", "NC", 2, 74, "Bank of America Stadium"),
-                TeamTemplate("St. Louis City SC", "St. Louis", "MO", 2, 73, "Citypark"),
-                
-                TeamTemplate("New York City FC", "New York", "NY", 3, 66, "Yankee Stadium"),
-                TeamTemplate("Colorado Rapids", "Commerce City", "CO", 3, 65, "Dick's Sporting Goods Park"),
-                TeamTemplate("Chicago Fire FC", "Chicago", "IL", 3, 63, "Soldier Field"),
-                TeamTemplate("FC Dallas", "Frisco", "TX", 3, 64, "Toyota Stadium"),
-                TeamTemplate("Club Celaya", "Celaya", "MEX", 3, 65, "Estadio Miguel Alemán"),
-                TeamTemplate("Atlético Morelia", "Morelia", "MEX", 3, 64, "Estadio Morelos"),
-                TeamTemplate("Venados FC", "Mérida", "MEX", 3, 62, "Estadio Carlos Iturralde"),
-                TeamTemplate("D.C. United", "Washington", "DC", 3, 63, "Audi Field"),
-                TeamTemplate("Toronto FC", "Toronto", "ON", 3, 63, "BMO Field"),
-                TeamTemplate("Sacramento Rep.", "Sacramento", "CA", 3, 60, "Heart Health Park"),
-                
-                TeamTemplate("Louisville City", "Louisville", "KY", 4, 56, "Lynn Family Stadium"),
-                TeamTemplate("Tampa Bay Rowdies", "St. Petersburg", "FL", 4, 54, "Al Lang Stadium"),
-                TeamTemplate("Charleston Battery", "Charleston", "SC", 4, 53, "Patriots Point"),
-                TeamTemplate("Tampico Madero", "Tampico", "MEX", 4, 55, "Estadio Tamaulipas"),
-                TeamTemplate("Irapuato FC", "Irapuato", "MEX", 4, 54, "Estadio Sergio Chávez"),
-                TeamTemplate("Inter Playa", "Playa del Carmen", "MEX", 4, 52, "Estadio Mario Villanueva"),
-                TeamTemplate("Indy Eleven", "Indianapolis", "IN", 4, 51, "Michael Carroll Stadium"),
-                TeamTemplate("New Mexico United", "Albuquerque", "NM", 4, 51, "Isotopes Park"),
-                TeamTemplate("El Paso Locomotive", "El Paso", "TX", 4, 48, "Southwest University Park"),
-                TeamTemplate("Miami FC", "Miami", "FL", 4, 46, "FIU Stadium")
-            )
-        ),
-        "Espanha" to CountryData(
-            continent = "Europa",
-            firstNames = listOf("Gavi", "Pedri", "Nico", "Lamine", "Alvaro", "Dani", "Ferran", "Alejandro", "Pau", "Marc", "Ansu", "Rodri", "Unai", "Robin", "Aymeric", "Mikel", "Martin"),
-            lastNames = listOf("González", "Sánchez", "Martínez", "López", "Gómez", "Díaz", "Álvarez", "Torres", "Carvajal", "Yamal", "Williams", "Olmo", "Cubarsí", "Merino", "Zubimendi"),
-            teams = listOf(
-                TeamTemplate("Real Madrid", "Madrid", "MDR", 1, 89, "Santiago Bernabéu"),
-                TeamTemplate("Barcelona", "Barcelona", "BCN", 1, 87, "Camp Nou"),
-                TeamTemplate("Atlético de Madrid", "Madrid", "MDR", 1, 84, "Cívitas Metropolitano"),
-                TeamTemplate("Girona", "Girona", "GIR", 1, 80, "Montilivi"),
-                TeamTemplate("Real Sociedad", "San Sebastián", "SSG", 1, 81, "Reale Arena"),
-                TeamTemplate("Athletic Bilbao", "Bilbao", "BIL", 1, 82, "San Mamés"),
-                TeamTemplate("Real Betis", "Seville", "SEV", 1, 80, "Benito Villamarín"),
-                TeamTemplate("Villarreal", "Villarreal", "VIL", 1, 79, "Estádio de la Cerâmica"),
-                TeamTemplate("Sevilla FC", "Seville", "SEV", 1, 78, "Ramón Sánchez Pizjuán"),
-                TeamTemplate("Valencia CF", "Valencia", "VAL", 1, 77, "Mestalla"),
-                
-                TeamTemplate("Espanyol", "Barcelona", "BCN", 2, 75, "Stage Front Stadium"),
-                TeamTemplate("Real Zaragoza", "Zaragoza", "ZAR", 2, 73, "La Romareda"),
-                TeamTemplate("Real Valladolid", "Valladolid", "VAL", 2, 74, "José Zorrilla"),
-                TeamTemplate("Eibar", "Eibar", "EIB", 2, 72, "Ipurua"),
-                TeamTemplate("Leganés", "Leganés", "LEG", 2, 73, "Butarque"),
-                TeamTemplate("Sporting Gijón", "Gijón", "GIJ", 2, 71, "El Molinón"),
-                TeamTemplate("Levante UD", "Valencia", "VAL", 2, 72, "Ciutat de València"),
-                TeamTemplate("Elche CF", "Elche", "ELC", 2, 71, "Martínez Valero"),
-                TeamTemplate("Tenerife", "Tenerife", "TEN", 2, 70, "Heliodoro Rodríguez"),
-                TeamTemplate("Real Oviedo", "Oviedo", "OVI", 2, 72, "Carlos Tartiere"),
-                
-                TeamTemplate("Deportivo La Coruña", "La Coruña", "COR", 3, 67, "Riazor"),
-                TeamTemplate("Málaga CF", "Málaga", "MAL", 3, 66, "La Rosaleda"),
-                TeamTemplate("Castellón", "Castellón", "CAS", 3, 65, "Castalia"),
-                TeamTemplate("Ibiza", "Ibiza", "IBZ", 3, 64, "Can Misses"),
-                TeamTemplate("Córdoba CF", "Córdoba", "COR", 3, 65, "El Arcángel"),
-                TeamTemplate("Recreativo Huelva", "Huelva", "HUE", 3, 63, "Nuevo Colombino"),
-                TeamTemplate("Real Murcia", "Murcia", "MUR", 3, 62, "Nueva Condomina"),
-                TeamTemplate("Ponferradina", "Ponferrada", "PON", 3, 63, "El Toralín"),
-                TeamTemplate("Algeciras CF", "Algeciras", "ALG", 3, 60, "Nuevo Mirador"),
-                TeamTemplate("AD Ceuta", "Ceuta", "CEU", 3, 61, "Alfonso Murube"),
-                
-                TeamTemplate("Sestao River", "Sestao", "SES", 4, 55, "Las Llanas"),
-                TeamTemplate("Teruel", "Teruel", "TER", 4, 54, "Pinilla"),
-                TeamTemplate("Tarazona", "Tarazona", "TAR", 4, 52, "Municipal de Tarazona"),
-                TeamTemplate("Arenteiro", "Carballiño", "ARE", 4, 53, "Espiñedo"),
-                TeamTemplate("Sabadell", "Sabadell", "SAB", 4, 54, "Nova Creu Alta"),
-                TeamTemplate("CD Lugo", "Lugo", "LUG", 4, 55, "Anxo Carro"),
-                TeamTemplate("Unionistas CF", "Salamanca", "SAL", 4, 53, "Reina Sofía"),
-                TeamTemplate("Rayo Majadahonda", "Majadahonda", "MAJ", 4, 51, "Cerro del Espino"),
-                TeamTemplate("UD Melilla", "Melilla", "MEL", 4, 50, "Álvarez Claro"),
-                TeamTemplate("UD Logroñés", "Logroño", "LOG", 4, 52, "Las Gaunas")
-            )
-        ),
-        "América Central" to CountryData(
-            continent = "América Central",
-            firstNames = listOf("Celso", "Joel", "Bryan", "Keylor", "Maylor", "Alberth", "Luis", "Alex", "Devron", "Harold", "Yeltsin", "Francisco", "Ariel", "Orlando", "Freddy", "Anibal", "Cecilio"),
-            lastNames = listOf("Borges", "Campbell", "Ruiz", "Navas", "Tejeda", "Elis", "Palacios", "López", "Vargas", "Ramos", "Figueroa", "Guzmán", "Pinto", "Godoy", "Waterman", "Arboleda"),
-            teams = listOf(
-                TeamTemplate("Deportivo Saprissa", "San José", "CRC", 1, 76, "Ricardo Saprissa"),
-                TeamTemplate("LD Alajuelense", "Alajuela", "CRC", 1, 75, "Alejandro Morera Soto"),
-                TeamTemplate("Herediano", "Heredia", "CRC", 1, 74, "Eladio Rosabal Cordero"),
-                TeamTemplate("Olimpia", "Tegucigalpa", "HON", 1, 75, "Nacional Chelato Uclés"),
-                TeamTemplate("Motagua", "Tegucigalpa", "HON", 1, 72, "Nacional Chelato Uclés"),
-                TeamTemplate("Comunicaciones FC", "Guatemala", "GUA", 1, 73, "Doroteo Guamuch Flores"),
-                TeamTemplate("CSD Municipal", "Guatemala", "GUA", 1, 72, "El Trébol"),
-                TeamTemplate("CD FAS", "Santa Ana", "SLV", 1, 70, "Óscar Quiteño"),
-                TeamTemplate("CD Águila", "San Miguel", "SLV", 1, 71, "Juan Francisco Barraza"),
-                TeamTemplate("Tauro FC", "Panama City", "PAN", 1, 70, "Rommel Fernández"),
-                
-                TeamTemplate("CS Cartaginés", "Cartago", "CRC", 2, 69, "Fello Meza"),
-                TeamTemplate("AD San Carlos", "Ciudad Quesada", "CRC", 2, 68, "Carlos Ugalde"),
-                TeamTemplate("Real España", "San Pedro Sula", "HON", 2, 70, "Francisco Morazán"),
-                TeamTemplate("Marathón", "San Pedro Sula", "HON", 2, 69, "Yankel Rosenthal"),
-                TeamTemplate("Antigua GFC", "Antigua", "GUA", 2, 68, "Pensativo"),
-                TeamTemplate("Cobán Imperial", "Cobán", "GUA", 2, 67, "José Ángel Rossi"),
-                TeamTemplate("Alianza FC", "San Salvador", "SLV", 2, 69, "Cuscatlán"),
-                TeamTemplate("San Francisco FC", "La Chorrera", "PAN", 2, 66, "Agustín Muquita Sanchéz"),
-                TeamTemplate("CA Independiente", "La Chorrera", "PAN", 2, 68, "Agustín Muquita Sanchéz"),
-                TeamTemplate("Plaza Amador", "Panama City", "PAN", 2, 67, "Maracaná de El Chorrillo"),
-                
-                TeamTemplate("Santos de Guápiles", "Guápiles", "CRC", 3, 63, "Ebal Rodríguez"),
-                TeamTemplate("AD Guanacasteca", "Nicoya", "CRC", 3, 62, "Chorotega"),
-                TeamTemplate("CDS Vida", "La Ceiba", "HON", 3, 64, "Ceibeño"),
-                TeamTemplate("Olancho FC", "Juticalpa", "HON", 3, 63, "Juan Ramón Brevé"),
-                TeamTemplate("Xelajú MC", "Quetzaltenango", "GUA", 3, 64, "Mario Camposeco"),
-                TeamTemplate("Deportivo Guastatoya", "Guastatoya", "GUA", 3, 63, "David Cordón Hichos"),
-                TeamTemplate("Santa Tecla FC", "Santa Tecla", "SLV", 3, 61, "Las Delícias"),
-                TeamTemplate("Isidro Metapán", "Metapán", "SLV", 3, 62, "Jorge Calero Suárez"),
-                TeamTemplate("Herrera FC", "Chitré", "PAN", 3, 61, "Los Milagros"),
-                TeamTemplate("Sporting SM", "San Miguelito", "PAN", 3, 62, "Los Andes"),
-                
-                TeamTemplate("Puntarenas FC", "Puntarenas", "CRC", 4, 55, "Lito Pérez"),
-                TeamTemplate("Municipal Liberia", "Liberia", "CRC", 4, 54, "Edgardo Baltodano"),
-                TeamTemplate("CD Victoria", "La Ceiba", "HON", 4, 53, "Ceibeño"),
-                TeamTemplate("Lobos UPNFM", "Choluteca", "HON", 4, 52, "Emilio Williams"),
-                TeamTemplate("Deportivo Malacateco", "Malacatán", "GUA", 4, 54, "Santa Lucía"),
-                TeamTemplate("Deportivo Mixco", "Mixco", "GUA", 4, 53, "Santo Domingo de Guzmán"),
-                TeamTemplate("Platense Municipal", "Zacatecoluca", "SLV", 4, 51, "Antonio Toledo Valle"),
-                TeamTemplate("CD Dragón", "San Miguel", "SLV", 4, 50, "Juan Francisco Barraza"),
-                TeamTemplate("Potros del Este", "Panama City", "PAN", 4, 51, "Hacienda Country Club"),
-                TeamTemplate("Veraguas United", "Santiago", "PAN", 4, 49, "Atalaya")
-            )
-        ),
-        "África" to CountryData(
-            continent = "África",
-            firstNames = listOf("Mohamed", "Ahmed", "Youssef", "Sadio", "Victor", "Kalidou", "Achraf", "Ronwen", "Teboho", "Themba", "Percy", "Andre", "Jordan", "Chancel", "Sebastien", "Inaki"),
-            lastNames = listOf("Salah", "Mane", "Osimhen", "Hakimi", "Mahrez", "Aubameyang", "Mendy", "Williams", "Mokoena", "Tau", "Ayew", "Kudus", "Mbemba", "Haller", "Williams", "Bounou"),
-            teams = listOf(
-                TeamTemplate("Al Ahly SC", "Cairo", "EGY", 1, 85, "Cairo International Stadium"),
-                TeamTemplate("Mamelodi Sundowns", "Pretoria", "RSA", 1, 84, "Loftus Versfeld Stadium"),
-                TeamTemplate("Wydad AC", "Casablanca", "MAR", 1, 83, "Stade Mohamed V"),
-                TeamTemplate("Raja CA", "Casablanca", "MAR", 1, 82, "Stade Mohamed V"),
-                TeamTemplate("Zamalek SC", "Cairo", "EGY", 1, 82, "Cairo International Stadium"),
-                TeamTemplate("Esperance Tunis", "Tunis", "TUN", 1, 81, "Stade de Radès"),
-                TeamTemplate("Orlando Pirates", "Johannesburg", "RSA", 1, 80, "Orlando Stadium"),
-                TeamTemplate("Kaizer Chiefs", "Johannesburg", "RSA", 1, 79, "FNB Stadium"),
-                TeamTemplate("TP Mazembe", "Lubumbashi", "COD", 1, 80, "Stade TP Mazembe"),
-                TeamTemplate("Pyramids FC", "Asyut", "EGY", 1, 79, "30 June Stadium"),
-                
-                TeamTemplate("USM Alger", "Algiers", "ALG", 2, 76, "Stade Omar Hamadi"),
-                TeamTemplate("CR Belouizdad", "Algiers", "ALG", 2, 75, "Stade du 5 Juillet"),
-                TeamTemplate("JS Kabylie", "Tizi Ouzou", "ALG", 2, 74, "Stade 1er Novembre"),
-                TeamTemplate("Simba SC", "Dar es Salaam", "TAN", 2, 74, "Benjamin Mkapa Stadium"),
-                TeamTemplate("Young Africans", "Dar es Salaam", "TAN", 2, 74, "Benjamin Mkapa Stadium"),
-                TeamTemplate("Petro de Luanda", "Luanda", "ANG", 2, 73, "Estádio 11 de Novembro"),
-                TeamTemplate("Cape Town City", "Cape Town", "RSA", 2, 72, "Cape Town Stadium"),
-                TeamTemplate("SuperSport United", "Pretoria", "RSA", 2, 71, "Lucas Moripe Stadium"),
-                TeamTemplate("Club Africain", "Tunis", "TUN", 2, 73, "Stade de Radès"),
-                TeamTemplate("Étoile du Sahel", "Sousse", "TUN", 2, 72, "Stade Olympique de Sousse"),
-                
-                TeamTemplate("Asante Kotoko", "Kumasi", "GHA", 3, 66, "Baba Yara Stadium"),
-                TeamTemplate("Hearts of Oak", "Accra", "GHA", 3, 65, "Accra Sports Stadium"),
-                TeamTemplate("Enyimba FC", "Aba", "NGA", 3, 65, "Enyimba Stadium"),
-                TeamTemplate("Remo Stars", "Ikenne", "NGA", 3, 64, "Remo Stars Stadium"),
-                TeamTemplate("AS Vita Club", "Kinshasa", "COD", 3, 64, "Stade des Martyrs"),
-                TeamTemplate("ASEC Mimosas", "Abidjan", "CIV", 3, 65, "Stade Félix Houphouët"),
-                TeamTemplate("Rivers United", "Port Harcourt", "NGA", 3, 63, "Adokiye Amiesimaka"),
-                TeamTemplate("Medeama SC", "Tarkwa", "GHA", 3, 62, "TNA Park"),
-                TeamTemplate("Djoliba AC", "Bamako", "MLI", 3, 61, "Stade Omnisports"),
-                TeamTemplate("Stade Malien", "Bamako", "MLI", 3, 62, "Stade Modibo Kéïta"),
-                
-                TeamTemplate("Sagrada Esperança", "Dundo", "ANG", 4, 55, "Estádio Sagrada Esperança"),
-                TeamTemplate("Kabuscorp SCF", "Luanda", "ANG", 4, 54, "Estádio dos Coqueiros"),
-                TeamTemplate("Chippa United", "Gqeberha", "RSA", 4, 53, "Nelson Mandela Bay Stadium"),
-                TeamTemplate("Golden Arrows", "Durban", "RSA", 4, 52, "Princess Magogo Stadium"),
-                TeamTemplate("AmaZulu FC", "Durban", "RSA", 4, 54, "Moses Mabhida Stadium"),
-                TeamTemplate("Singida Fountain", "Singida", "TAN", 4, 52, "Namfua Stadium"),
-                TeamTemplate("Azam FC", "Dar es Salaam", "TAN", 4, 55, "Azam Complex"),
-                TeamTemplate("Lobi Stars", "Makurdi", "NGA", 4, 53, "Aper Aku Stadium"),
-                TeamTemplate("Kano Pillars", "Kano", "NGA", 4, 52, "Sani Abacha Stadium"),
-                TeamTemplate("Zesco United", "Ndola", "ZAM", 4, 54, "Levy Mwanawasa Stadium")
-            )
-        ),
-        "Ásia" to CountryData(
-            continent = "Ásia",
-            firstNames = listOf("Salem", "Yasir", "Ali", "Abdulelah", "Saud", "Shoya", "Koki", "Heung-min", "Min-jae", "Kang-in", "Hee-chan", "Woo-yeong", "Sardar", "Mehdi", "Akram", "Eldor"),
-            lastNames = listOf("Al-Dawsari", "Al-Shahrani", "Al-Bulaihi", "Al-Malki", "Abdulhamid", "Takahashi", "Suzuki", "Sato", "Kim", "Lee", "Son", "Hwang", "Azmoun", "Taremi", "Afif", "Shomurodov"),
-            teams = listOf(
-                TeamTemplate("Al Hilal SFC", "Riyadh", "KSA", 1, 87, "Kingdom Arena"),
-                TeamTemplate("Al Nassr FC", "Riyadh", "KSA", 1, 85, "Al-Awwal Park"),
-                TeamTemplate("Al Ittihad Club", "Jeddah", "KSA", 1, 84, "King Abdullah Stadium"),
-                TeamTemplate("Al Ahli Saudi", "Jeddah", "KSA", 1, 83, "King Abdullah Stadium"),
-                TeamTemplate("Vissel Kobe", "Kobe", "JPN", 1, 81, "Noevir Stadium"),
-                TeamTemplate("Yokohama F. Mar.", "Yokohama", "JPN", 1, 80, "Nissan Stadium"),
-                TeamTemplate("Ulsan HD FC", "Ulsan", "KOR", 1, 81, "Ulsan Football Stadium"),
-                TeamTemplate("Jeonbuk Hyundai", "Jeonju", "KOR", 1, 80, "Jeonju World Cup Stadium"),
-                TeamTemplate("Al Ain FC", "Al Ain", "UAE", 1, 81, "Hazza bin Zayed Stadium"),
-                TeamTemplate("Al Sadd SC", "Doha", "QAT", 1, 80, "Jassim bin Hamad Stadium"),
-                
-                TeamTemplate("Al Shabab FC", "Riyadh", "KSA", 2, 78, "Prince Faisal Stadium"),
-                TeamTemplate("Al Ettifaq FC", "Dammam", "KSA", 2, 77, "Ettifaq Club Stadium"),
-                TeamTemplate("Al Fateh FC", "Al Hasa", "KSA", 2, 75, "Prince Abdullah bin Jalawi"),
-                TeamTemplate("Sanfrecce Hiroshima", "Hiroshima", "JPN", 2, 76, "Edion Peace Wing"),
-                TeamTemplate("Kawasaki Frontale", "Kawasaki", "JPN", 2, 75, "Todoroki Athletics"),
-                TeamTemplate("Urawa Red Diamonds", "Saitama", "JPN", 2, 76, "Saitama Stadium 2002"),
-                TeamTemplate("FC Seoul", "Seoul", "KOR", 2, 74, "Seoul World Cup Stadium"),
-                TeamTemplate("Pohang Steelers", "Pohang", "KOR", 2, 75, "Steelyard Stadium"),
-                TeamTemplate("Al Sharjah FC", "Sharjah", "UAE", 2, 75, "Sharjah Stadium"),
-                TeamTemplate("Al Duhail SC", "Doha", "QAT", 2, 76, "Abdullah bin Khalifa")
-            )
-        ),
-        "Oceania" to CountryData(
-            continent = "Oceania",
-            firstNames = listOf("Chris", "Mathew", "Craig", "Kosta", "Liberato", "Sarpreet", "Tyler", "Joe", "Benjamin", "Alex", "Roy", "David", "Michael", "Steven", "Ryan", "Thomas", "Mark"),
-            lastNames = listOf("Wood", "Ryan", "Duke", "Barbarouses", "Cacace", "Singh", "Bindon", "Bell", "Garbett", "Rufer", "Krishna", "Mitchell", "Woud", "Taylor", "McGowan", "Deng", "Milligan"),
-            teams = listOf(
-                TeamTemplate("Sydney FC", "Sydney", "AUS", 1, 78, "Allianz Stadium"),
-                TeamTemplate("Melbourne City", "Melbourne", "AUS", 1, 79, "AAMI Park"),
-                TeamTemplate("Auckland City FC", "Auckland", "NZL", 1, 73, "Kiwitea Street"),
-                TeamTemplate("Central Coast Mar.", "Gosford", "AUS", 1, 77, "Industree Group Stadium"),
-                TeamTemplate("Melbourne Victory", "Melbourne", "AUS", 1, 78, "AAMI Park"),
-                TeamTemplate("Wellington Phoenix", "Wellington", "NZL", 1, 76, "Sky Stadium"),
-                TeamTemplate("Western Sydney", "Sydney", "AUS", 1, 75, "CommBank Stadium"),
-                TeamTemplate("Macarthur FC", "Sydney", "AUS", 1, 74, "Campbelltown Stadium"),
-                TeamTemplate("Adelaide United", "Adelaide", "AUS", 1, 73, "Coopers Stadium"),
-                TeamTemplate("Brisbane Roar", "Brisbane", "AUS", 1, 72, "Suncorp Stadium"),
-                
-                TeamTemplate("Perth Glory", "Perth", "AUS", 2, 71, "HBF Park"),
-                TeamTemplate("Auckland FC", "Auckland", "NZL", 2, 74, "Go Media Stadium"),
-                TeamTemplate("Newcastle Jets", "Newcastle", "AUS", 2, 70, "McDonald Jones Stadium"),
-                TeamTemplate("Western United", "Melbourne", "AUS", 2, 71, "GMHBA Stadium"),
-                TeamTemplate("Canterbury United", "Christchurch", "NZL", 2, 63, "English Park"),
-                TeamTemplate("Eastern Suburbs", "Auckland", "NZL", 2, 62, "Madills Farm"),
-                TeamTemplate("Birkenhead United", "Auckland", "NZL", 2, 61, "Shepherds Park"),
-                TeamTemplate("Miramar Rangers", "Wellington", "NZL", 2, 62, "David Farrington Park"),
-                TeamTemplate("Western Suburbs", "Wellington", "NZL", 2, 60, "Endeavour Park"),
-                TeamTemplate("Napier City Rovers", "Napier", "NZL", 2, 61, "Bluewater Stadium"),
-                
-                TeamTemplate("APIA Leichhardt", "Sydney", "AUS", 3, 65, "Lambert Park"),
-                TeamTemplate("South Melbourne", "Melbourne", "AUS", 3, 66, "Lakeside Stadium"),
-                TeamTemplate("Ba FC", "Ba", "FIJ", 3, 58, "Govind Park"),
-                TeamTemplate("Lautoka FC", "Lautoka", "FIJ", 3, 57, "Churchill Park"),
-                TeamTemplate("Rewa FC", "Nausori", "FIJ", 3, 56, "Ratu Cakobau Park"),
-                TeamTemplate("Hekari United", "Port Moresby", "PNG", 3, 58, "PMRL Stadium"),
-                TeamTemplate("Lae City FC", "Lae", "PNG", 3, 55, "Sir Ignatius Kilage"),
-                TeamTemplate("Magenta", "Nouméa", "NCL", 3, 56, "Stade Numa-Daly"),
-                TeamTemplate("Hienghène Sport", "Hienghène", "NCL", 3, 55, "Stade de Hienghène"),
-                TeamTemplate("Tefana", "Faaa", "TAH", 3, 54, "Stade Louis Ganivet"),
-                
-                TeamTemplate("Pirae", "Pirae", "TAH", 4, 53, "Stade Pater Teono"),
-                TeamTemplate("Central Sport", "Papeete", "TAH", 4, 51, "Stade Pater Teono"),
-                TeamTemplate("Solomon Warriors", "Honiara", "SOL", 4, 54, "Lawson Tama Stadium"),
-                TeamTemplate("Kossa FC", "Honiara", "SOL", 4, 51, "Lawson Tama Stadium"),
-                TeamTemplate("Malampa Revivors", "Luganville", "VAN", 4, 49, "Luganville Soccer Stadium"),
-                TeamTemplate("Galaxy FC", "Port Vila", "VAN", 4, 52, "Port Vila Municipal"),
-                TeamTemplate("Tupapa Maraerenga", "Avarua", "COK", 4, 45, "CIFA Academy"),
-                TeamTemplate("Nadi FC", "Nadi", "FIJ", 4, 50, "Prince Charles Park"),
-                TeamTemplate("Suva FC", "Suva", "FIJ", 4, 51, "HFC Bank Stadium"),
-                TeamTemplate("Labasa FC", "Labasa", "FIJ", 4, 49, "Subrail Park")
-            )
-        ),
-        "África / Ásia / Oceania" to CountryData(
-            continent = "África / Ásia / Oceania",
-            firstNames = listOf("Mohamed", "Ahmed", "Youssef", "Sadio", "Victor", "Kalidou", "Achraf", "Ronwen", "Teboho", "Themba", "Shoya", "Koki", "Heung-min", "Min-jae", "Salem", "Chris", "Mathew", "Craig"),
-            lastNames = listOf("Salah", "Mane", "Osimhen", "Hakimi", "Mahrez", "Aubameyang", "Mendy", "Williams", "Mokoena", "Takahashi", "Suzuki", "Sato", "Kim", "Lee", "Wood", "Ryan", "Duke", "Souttar"),
-            teams = listOf(
-                TeamTemplate("Al Hilal SFC", "Riyadh", "KSA", 1, 87, "Kingdom Arena"),
-                TeamTemplate("Al Nassr FC", "Riyadh", "KSA", 1, 85, "Al-Awwal Park"),
-                TeamTemplate("Al Ahly SC", "Cairo", "EGY", 1, 85, "Cairo International Stadium"),
-                TeamTemplate("Mamelodi Sundowns", "Pretoria", "RSA", 1, 84, "Loftus Versfeld Stadium"),
-                TeamTemplate("Wydad AC", "Casablanca", "MAR", 1, 83, "Stade Mohamed V"),
-                TeamTemplate("Vissel Kobe", "Kobe", "JPN", 1, 80, "Noevir Stadium"),
-                TeamTemplate("Ulsan HD FC", "Ulsan", "KOR", 1, 81, "Ulsan Football Stadium"),
-                TeamTemplate("Sydney FC", "Sydney", "AUS", 1, 78, "Allianz Stadium"),
-                TeamTemplate("Melbourne City", "Melbourne", "AUS", 1, 79, "AAMI Park"),
-                TeamTemplate("Auckland City FC", "Auckland", "NZL", 1, 73, "Kiwitea Street"),
-                
-                TeamTemplate("Al Ittihad Club", "Jeddah", "KSA", 2, 83, "King Abdullah Stadium"),
-                TeamTemplate("Al Ahli Saudi", "Jeddah", "KSA", 2, 82, "King Abdullah Stadium"),
-                TeamTemplate("Zamalek SC", "Cairo", "EGY", 2, 82, "Cairo International Stadium"),
-                TeamTemplate("Raja CA", "Casablanca", "MAR", 2, 81, "Stade Mohamed V"),
-                TeamTemplate("Al Shabab FC", "Riyadh", "KSA", 2, 76, "Prince Faisal Stadium"),
-                TeamTemplate("Sanfrecce Hiroshima", "Hiroshima", "JPN", 2, 75, "Edion Peace Wing"),
-                TeamTemplate("FC Seoul", "Seoul", "KOR", 2, 74, "Seoul World Cup Stadium"),
-                TeamTemplate("Western Sydney", "Sydney", "AUS", 2, 72, "CommBank Stadium"),
-                TeamTemplate("Perth Glory", "Perth", "AUS", 2, 70, "HBF Park"),
-                TeamTemplate("Auckland FC", "Auckland", "NZL", 2, 74, "Go Media Stadium"),
-                
-                TeamTemplate("Simba SC", "Dar es Salaam", "TAN", 3, 73, "Benjamin Mkapa Stadium"),
-                TeamTemplate("Young Africans", "Dar es Salaam", "TAN", 3, 74, "Benjamin Mkapa Stadium"),
-                TeamTemplate("Petro de Luanda", "Luanda", "ANG", 3, 73, "Estádio 11 de Novembro"),
-                TeamTemplate("Cape Town City", "Cape Town", "RSA", 3, 66, "Cape Town Stadium"),
-                TeamTemplate("SuperSport United", "Pretoria", "RSA", 3, 65, "Lucas Moripe Stadium"),
-                TeamTemplate("Gamba Osaka", "Suita", "JPN", 3, 65, "Panasonic Stadium"),
-                TeamTemplate("Kashima Antlers", "Kashima", "JPN", 3, 65, "Kashima Stadium"),
-                TeamTemplate("Central Coast Mar.", "Gosford", "AUS", 3, 77, "Industree Group Stadium"),
-                TeamTemplate("Melbourne Victory", "Melbourne", "AUS", 3, 78, "AAMI Park"),
-                TeamTemplate("Wellington Phoenix", "Wellington", "NZL", 3, 76, "Sky Stadium"),
-                
-                TeamTemplate("Asante Kotoko", "Kumasi", "GHA", 4, 55, "Baba Yara Stadium"),
-                TeamTemplate("Enyimba FC", "Aba", "NGA", 4, 54, "Enyimba Stadium"),
-                TeamTemplate("AS Vita Club", "Kinshasa", "COD", 4, 53, "Stade des Martyrs"),
-                TeamTemplate("ASEC Mimosas", "Abidjan", "CIV", 4, 54, "Stade Félix Houphouët"),
-                TeamTemplate("Al Khaleej Club", "Saihat", "KSA", 4, 55, "Prince Mohamed Stadium"),
-                TeamTemplate("Johor Darul Ta'zim", "Johor Bahru", "MAS", 4, 54, "Sultan Ibrahim Stadium"),
-                TeamTemplate("Buriram United FC", "Buriram", "THA", 4, 52, "Chang Arena"),
-                TeamTemplate("APIA Leichhardt", "Sydney", "AUS", 4, 63, "Lambert Park"),
-                TeamTemplate("South Melbourne", "Melbourne", "AUS", 4, 65, "Lakeside Stadium"),
-                TeamTemplate("Ba FC", "Ba", "FIJ", 4, 51, "Govind Park")
-            )
-        )
+        "Brasil" to BrazilDefaultData.data,
+        "Argentina" to AmericasDefaultData.argentina,
+        "Inglaterra" to EuropeDefaultData.england,
+        "Estados Unidos / México" to AmericasDefaultData.usaMexico,
+        "Espanha" to EuropeDefaultData.spain,
+        "América Central" to AmericasDefaultData.americaCentral,
+        "África" to WorldDefaultData.africa,
+        "Ásia" to WorldDefaultData.asia,
+        "Oceania" to WorldDefaultData.oceania,
+        "África / Ásia / Oceania" to WorldDefaultData.africaAsiaOceania
     )
 
     val countryDivisionSizes = mapOf(
@@ -753,137 +152,6 @@ object DefaultData {
         "África do Sul" to listOf("Johannesburg", "Cape Town", "Durban", "Pretoria", "Port Elizabeth", "Bloemfontein", "Nelspruit", "Polokwane", "Rustenburg", "East London", "Kimberley", "Pietermaritzburg")
     )
 
-    val staticTeams = mapOf(
-        "Brasil" to listOf(
-            TeamTemplate("Flamengo", "Rio de Janeiro", "RJ", 1, 86, "Maracanã"),
-            TeamTemplate("Palmeiras", "São Paulo", "SP", 1, 85, "Allianz Parque"),
-            TeamTemplate("Atlético Mineiro", "Belo Horizonte", "MG", 1, 83, "Arena MRV"),
-            TeamTemplate("Cruzeiro", "Belo Horizonte", "MG", 1, 81, "Mineirão"),
-            TeamTemplate("São Paulo", "São Paulo", "SP", 1, 82, "Morumbis"),
-            TeamTemplate("Fluminense", "Rio de Janeiro", "RJ", 1, 80, "Maracanã"),
-            TeamTemplate("Grêmio", "Porto Alegre", "RS", 1, 79, "Arena do Grêmio"),
-            TeamTemplate("Internacional", "Porto Alegre", "RS", 1, 80, "Beira-Rio"),
-            TeamTemplate("Botafogo", "Rio de Janeiro", "RJ", 1, 82, "Nilton Santos"),
-            TeamTemplate("Corinthians", "São Paulo", "SP", 1, 78, "Neo Química Arena"),
-            TeamTemplate("Vasco da Gama", "Rio de Janeiro", "RJ", 2, 75, "São Januário"),
-            TeamTemplate("Santos", "Santos", "SP", 2, 76, "Vila Belmiro"),
-            TeamTemplate("Bahia", "Salvador", "BA", 2, 74, "Arena Fonte Nova"),
-            TeamTemplate("Fortaleza", "Fortaleza", "CE", 2, 75, "Castelão"),
-            TeamTemplate("América Mineiro", "Belo Horizonte", "MG", 2, 73, "Independência"),
-            TeamTemplate("Sport Recife", "Recife", "PE", 2, 71, "Ilha do Retiro"),
-            TeamTemplate("Coritiba", "Curitiba", "PR", 2, 70, "Couto Pereira"),
-            TeamTemplate("Goiás", "Goiânia", "GO", 2, 69, "Serrinha"),
-            TeamTemplate("Ceará", "Fortaleza", "CE", 2, 71, "Castelão"),
-            TeamTemplate("Novorizontino", "Novo Horizonte", "SP", 2, 68, "Jorge Biasi"),
-            TeamTemplate("Paysandu", "Belém", "PA", 3, 64, "Curuzu"),
-            TeamTemplate("Amazonas FC", "Manaus", "AM", 3, 63, "Arena da Amazônia"),
-            TeamTemplate("Vila Nova", "Goiânia", "GO", 3, 62, "OBA"),
-            TeamTemplate("Operário", "Ponta Grossa", "PR", 3, 61, "Germano Krüger"),
-            TeamTemplate("Chapecoense", "Chapecó", "SC", 3, 63, "Arena Condá"),
-            TeamTemplate("Ponte Preta", "Campinas", "SP", 3, 62, "Moisés Lucarelli"),
-            TeamTemplate("Ituano", "Itu", "SP", 3, 60, "Novelli Júnior"),
-            TeamTemplate("Mirassol", "Mirassol", "SP", 3, 65, "José Maia"),
-            TeamTemplate("Guarani", "Campinas", "SP", 3, 60, "Brinco de Ouro"),
-            TeamTemplate("Athletic Club", "São João del Rei", "MG", 3, 61, "Arena Unimed")
-        ),
-        "Argentina" to listOf(
-            TeamTemplate("River Plate", "Buenos Aires", "BA", 1, 84, "Monumental de Núñez"),
-            TeamTemplate("Boca Juniors", "Buenos Aires", "BA", 1, 83, "La Bombonera"),
-            TeamTemplate("Racing Club", "Avellaneda", "BA", 1, 81, "El Cilindro"),
-            TeamTemplate("Independiente", "Avellaneda", "BA", 1, 79, "Libertadores de América"),
-            TeamTemplate("San Lorenzo", "Buenos Aires", "BA", 1, 78, "Nuevo Gasómetro"),
-            TeamTemplate("Estudiantes LP", "La Plata", "BA", 1, 80, "Jorge Luis Hirschi"),
-            TeamTemplate("Vélez Sarsfield", "Buenos Aires", "BA", 1, 79, "José Amalfitani"),
-            TeamTemplate("Lanús", "Lanús", "BA", 1, 78, "La Fortaleza"),
-            TeamTemplate("Talleres Córdoba", "Córdoba", "CB", 1, 81, "Mario Alberto Kempes"),
-            TeamTemplate("Newell's Old Boys", "Rosario", "SF", 1, 77, "Marcelo Bielsa"),
-            TeamTemplate("Rosario Central", "Rosario", "SF", 2, 75, "Gigante de Arroyito"),
-            TeamTemplate("Huracán", "Buenos Aires", "BA", 2, 74, "Tomás Ducó"),
-            TeamTemplate("Argentinos Juniors", "Buenos Aires", "BA", 2, 75, "Diego Maradona"),
-            TeamTemplate("Belgrano", "Córdoba", "CB", 2, 73, "Julio Villagra"),
-            TeamTemplate("Defensa y Justicia", "Florencio Varela", "BA", 2, 74, "Norberto Tomaghello"),
-            TeamTemplate("Banfield", "Banfield", "BA", 2, 71, "Florencio Sola"),
-            TeamTemplate("Gimnasia LP", "La Plata", "BA", 2, 72, "Juan Zerillo"),
-            TeamTemplate("Unión Santa Fe", "Santa Fe", "SF", 2, 71, "15 de Abril"),
-            TeamTemplate("Atlético Tucumán", "Tucumán", "TM", 2, 72, "José Fierro"),
-            TeamTemplate("Godoy Cruz", "Mendoza", "MZ", 2, 75, "Malvinas Argentinas"),
-            TeamTemplate("Colón de Santa Fe", "Santa Fe", "SF", 3, 66, "Brigadier López"),
-            TeamTemplate("Quilmes", "Quilmes", "BA", 3, 64, "Centenario"),
-            TeamTemplate("Platense", "Vicente López", "BA", 3, 65, "Ciudad de Vicente López"),
-            TeamTemplate("Tigre", "Victoria", "BA", 3, 63, "José Dellagiovanna"),
-            TeamTemplate("Instituto ACC", "Córdoba", "CB", 3, 65, "Monumental de Alta Córdoba"),
-            TeamTemplate("Barracas Central", "Buenos Aires", "BA", 3, 63, "Claudio Tapia"),
-            TeamTemplate("Central Córdoba", "Santiago", "SE", 3, 62, "Alfredo Terrera"),
-            TeamTemplate("Sarmiento Junín", "Junín", "BA", 3, 61, "Eva Perón"),
-            TeamTemplate("Deportivo Riestra", "Buenos Aires", "BA", 3, 60, "Guillermo Laza"),
-            TeamTemplate("Independiente Riv.", "Mendoza", "MZ", 3, 62, "Bautista Gargantini")
-        ),
-        "Inglaterra" to listOf(
-            TeamTemplate("Manchester City", "Manchester", "MNC", 1, 88, "Etihad Stadium"),
-            TeamTemplate("Arsenal FC", "London", "LON", 1, 86, "Emirates Stadium"),
-            TeamTemplate("Liverpool FC", "Liverpool", "LIV", 1, 87, "Anfield"),
-            TeamTemplate("Chelsea FC", "London", "LON", 1, 83, "Stamford Bridge"),
-            TeamTemplate("Manchester United", "Manchester", "MNC", 1, 82, "Old Trafford"),
-            TeamTemplate("Tottenham Hotspur", "London", "LON", 1, 81, "Tottenham Stadium"),
-            TeamTemplate("Aston Villa", "Birmingham", "BIR", 1, 82, "Villa Park"),
-            TeamTemplate("Newcastle United", "Newcastle", "NEW", 1, 81, "St James' Park"),
-            TeamTemplate("West Ham United", "London", "LON", 1, 79, "London Stadium"),
-            TeamTemplate("Everton FC", "Liverpool", "LIV", 1, 77, "Goodison Park"),
-            TeamTemplate("Leicester City", "Leicester", "LEI", 2, 76, "King Power Stadium"),
-            TeamTemplate("Leeds United", "Leeds", "LEE", 2, 75, "Elland Road"),
-            TeamTemplate("Southampton FC", "Southampton", "SOU", 2, 74, "St Mary's Stadium"),
-            TeamTemplate("Ipswich Town", "Ipswich", "IPS", 2, 73, "Portman Road"),
-            TeamTemplate("West Bromwich", "West Bromwich", "WBA", 2, 72, "The Hawthorns"),
-            TeamTemplate("Norwich City", "Norwich", "NOR", 2, 71, "Carrow Road"),
-            TeamTemplate("Coventry City", "Coventry", "COV", 2, 70, "Coventry Arena"),
-            TeamTemplate("Middlesbrough", "Middlesbrough", "MID", 2, 71, "Riverside Stadium"),
-            TeamTemplate("Hull City", "Hull", "HUL", 2, 69, "MKM Stadium"),
-            TeamTemplate("Sunderland AFC", "Sunderland", "SUN", 2, 70, "Stadium of Light"),
-            TeamTemplate("Derby County", "Derby", "DER", 3, 65, "Pride Park Stadium"),
-            TeamTemplate("Portsmouth FC", "Portsmouth", "POR", 3, 66, "Fratton Park"),
-            TeamTemplate("Bolton Wanderers", "Bolton", "BOL", 3, 64, "Toughsheet Stadium"),
-            TeamTemplate("Peterborough Utd", "Peterborough", "PET", 3, 63, "Weston Homes Stadium"),
-            TeamTemplate("Barnsley FC", "Barnsley", "BAR", 3, 62, "Oakwell"),
-            TeamTemplate("Oxford United", "Oxford", "OXF", 3, 61, "Kassam Stadium"),
-            TeamTemplate("Lincoln City", "Lincoln", "LIN", 3, 60, "Sincil Bank"),
-            TeamTemplate("Blackpool FC", "Blackpool", "BLA", 3, 62, "Bloomfield Road"),
-            TeamTemplate("Reading FC", "Reading", "REA", 3, 61, "Select Car Leasing Stadium"),
-            TeamTemplate("Wigan Athletic", "Wigan", "WIG", 3, 60, "DW Stadium")
-        ),
-        "Espanha" to listOf(
-            TeamTemplate("Real Madrid", "Madrid", "MDR", 1, 89, "Santiago Bernabéu"),
-            TeamTemplate("Barcelona", "Barcelona", "BCN", 1, 87, "Camp Nou"),
-            TeamTemplate("Atlético de Madrid", "Madrid", "MDR", 1, 84, "Cívitas Metropolitano"),
-            TeamTemplate("Girona", "Girona", "GIR", 1, 80, "Montilivi"),
-            TeamTemplate("Real Sociedad", "San Sebastián", "SSG", 1, 81, "Reale Arena"),
-            TeamTemplate("Athletic Bilbao", "Bilbao", "BIL", 1, 82, "San Mamés"),
-            TeamTemplate("Real Betis", "Seville", "SEV", 1, 80, "Benito Villamarín"),
-            TeamTemplate("Villarreal", "Villarreal", "VIL", 1, 79, "Estádio de la Cerâmica"),
-            TeamTemplate("Sevilla FC", "Seville", "SEV", 1, 78, "Ramón Sánchez Pizjuán"),
-            TeamTemplate("Valencia CF", "Valencia", "VAL", 1, 77, "Mestalla"),
-            TeamTemplate("Espanyol", "Barcelona", "BCN", 2, 75, "Stage Front Stadium"),
-            TeamTemplate("Real Zaragoza", "Zaragoza", "ZAR", 2, 73, "La Romareda"),
-            TeamTemplate("Real Valladolid", "Valladolid", "VAL", 2, 74, "José Zorrilla"),
-            TeamTemplate("Eibar", "Eibar", "EIB", 2, 72, "Ipurua"),
-            TeamTemplate("Leganés", "Leganés", "LEG", 2, 73, "Butarque"),
-            TeamTemplate("Sporting Gijón", "Gijón", "GIJ", 2, 71, "El Molinón"),
-            TeamTemplate("Levante UD", "Valencia", "VAL", 2, 72, "Ciutat de València"),
-            TeamTemplate("Elche CF", "Elche", "ELC", 2, 71, "Martínez Valero"),
-            TeamTemplate("Tenerife", "Tenerife", "TEN", 2, 70, "Heliodoro Rodríguez"),
-            TeamTemplate("Real Oviedo", "Oviedo", "OVI", 2, 72, "Carlos Tartiere"),
-            TeamTemplate("Deportivo La Coruña", "La Coruña", "COR", 3, 67, "Riazor"),
-            TeamTemplate("Málaga CF", "Málaga", "MAL", 3, 66, "La Rosaleda"),
-            TeamTemplate("Castellón", "Castellón", "CAS", 3, 65, "Castalia"),
-            TeamTemplate("Ibiza", "Ibiza", "IBZ", 3, 64, "Can Misses"),
-            TeamTemplate("Córdoba CF", "Córdoba", "COR", 3, 65, "El Arcángel"),
-            TeamTemplate("Recreativo Huelva", "Huelva", "HUE", 3, 63, "Nuevo Colombino"),
-            TeamTemplate("Real Murcia", "Murcia", "MUR", 3, 62, "Nueva Condomina"),
-            TeamTemplate("Ponferradina", "Ponferrada", "PON", 3, 63, "El Toralín"),
-            TeamTemplate("Algeciras CF", "Algeciras", "ALG", 3, 60, "Nuevo Mirador"),
-            TeamTemplate("AD Ceuta", "Ceuta", "CEU", 3, 61, "Alfonso Murube")
-        )
-    )
-
     fun countryStateCode(country: String, random: java.util.Random = java.util.Random(country.hashCode().toLong() and 0x7FFFFFFF)): String {
         val list = when (country) {
             "Brasil" -> listOf("SP", "RJ", "MG", "RS", "PR", "BA", "CE")
@@ -966,10 +234,8 @@ object DefaultData {
             val requestedCount = sizes[divisionIndex]
             val existingInDiv = preDefined.filter { it.division == div }
             
-            // Add existing ones first
             list.addAll(existingInDiv.take(requestedCount))
             
-            // Generate missing ones
             val missingCount = requestedCount - existingInDiv.size
             if (missingCount > 0) {
                 val cities = countryCities[country] ?: listOf("Capital", "Cidade A", "Cidade B", "Cidade C", "Cidade D")
@@ -987,7 +253,6 @@ object DefaultData {
                         else -> "$city FC"
                     }
                     
-                    // Ensure unique name
                     var uniqueName = name
                     var suffixIndex = 1
                     while (list.any { it.name == uniqueName } || preDefined.any { it.name == uniqueName }) {
@@ -996,10 +261,10 @@ object DefaultData {
                     }
                     
                     val baseRating = when (div) {
-                        1 -> 75 + random.nextInt(11) // 75-85
-                        2 -> 67 + random.nextInt(9)  // 67-75
-                        3 -> 58 + random.nextInt(9)  // 58-66
-                        else -> 45 + random.nextInt(13) // 45-57
+                        1 -> 75 + random.nextInt(11)
+                        2 -> 67 + random.nextInt(9)
+                        3 -> 58 + random.nextInt(9)
+                        else -> 45 + random.nextInt(13)
                     }
                     
                     list.add(
@@ -1053,27 +318,23 @@ object DefaultData {
         return countriesMap[country] ?: countriesMap["Brasil"]!!
     }
 
-private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
-    val min = minOf(fromInclusive, toInclusive)
-    val max = maxOf(fromInclusive, toInclusive)
-    if (min == max) return min
-    return nextInt(min, max + 1)
-}
+    private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
+        val min = minOf(fromInclusive, toInclusive)
+        val max = maxOf(fromInclusive, toInclusive)
+        if (min == max) return min
+        return nextInt(min, max + 1)
+    }
 
     fun generateRosterForTeam(teamId: Long, teamRating: Int, teamName: String, country: String): List<Player> {
         val list = mutableListOf<Player>()
         val rand = Random(teamId + teamRating * 17L)
 
         val positions = listOf(
-            // GOLEIROS (3)
             "GOL", "GOL", "GOL",
-            // DEFESA (9: 5 ZAG, 2 LD, 2 LE = 4 LAT)
             "ZAG", "ZAG", "ZAG", "ZAG", "ZAG",
             "LAT", "LAT", "LAT", "LAT",
-            // MEIO-CAMPO (9: 3 Volantes contenção, 2 Volantes transição = 5 VOL, 4 Meias de criação = 4 MEI)
             "VOL", "VOL", "VOL", "VOL", "VOL",
             "MEI", "MEI", "MEI", "MEI",
-            // ATAQUE (9: 5 Pontas, 4 Centroavantes = 9 ATA)
             "ATA", "ATA", "ATA", "ATA", "ATA", "ATA", "ATA", "ATA", "ATA"
         )
 
@@ -1333,7 +594,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
 
     fun getLogoForTeam(name: String, country: String): String {
         val mappedLogo = when (name) {
-            // Brasil
             "Flamengo" -> "https://upload.wikimedia.org/wikipedia/commons/2/2e/Flamengo_brazil_logo.svg"
             "Palmeiras" -> "https://upload.wikimedia.org/wikipedia/commons/1/10/Palmeiras_logo.svg"
             "Atlético Mineiro" -> "https://upload.wikimedia.org/wikipedia/commons/2/2f/Clube_Atl%C3%A9tico_Mineiro_logo.svg"
@@ -1357,7 +617,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Chapecoense" -> "https://upload.wikimedia.org/wikipedia/commons/6/6e/Associa%C3%A7%C3%A3o_Chapecoense_de_Futebol_logo.svg"
             "Athletic Club" -> "https://upload.wikimedia.org/wikipedia/commons/0/04/Athletic_Club_de_Sao_Joao_del-Rei.png"
 
-            // Inglaterra
             "Manchester City" -> "https://upload.wikimedia.org/wikipedia/en/e/eb/Manchester_City_FC_badge.svg"
             "Arsenal FC" -> "https://upload.wikimedia.org/wikipedia/en/5/53/Arsenal_FC.svg"
             "Liverpool FC" -> "https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg"
@@ -1372,7 +631,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Leeds United" -> "https://upload.wikimedia.org/wikipedia/en/5/54/Leeds_United_F.C._logo.svg"
             "Wrexham AFC" -> "https://upload.wikimedia.org/wikipedia/en/a/ae/Wrexham_AFC_crest.svg"
 
-            // Espanha
             "Real Madrid" -> "https://upload.wikimedia.org/wikipedia/en/5/56/Real_Madrid_CF.svg"
             "Barcelona" -> "https://upload.wikimedia.org/wikipedia/en/4/47/FC_Barcelona_%28crest%29.svg"
             "Atlético de Madrid" -> "https://upload.wikimedia.org/wikipedia/en/f/f4/Atletico_Madrid_2017_logo.svg"
@@ -1384,7 +642,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Sevilla FC" -> "https://upload.wikimedia.org/wikipedia/en/3/3b/Sevilla_FC_logo.svg"
             "Valencia CF" -> "https://upload.wikimedia.org/wikipedia/en/7/75/Valencia_CF_logo.svg"
 
-            // Argentina
             "River Plate" -> "https://upload.wikimedia.org/wikipedia/commons/a/ac/Escudo_do_Club_Atl%C3%A9tico_River_Plate.svg"
             "Boca Juniors" -> "https://upload.wikimedia.org/wikipedia/commons/1/14/Escudo_do_Club_Atl%C3%A9tico_Boca_Juniors.svg"
             "Racing Club" -> "https://upload.wikimedia.org/wikipedia/commons/5/5f/Escudo_de_Racing_Club.svg"
@@ -1394,7 +651,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Vélez Sarsfield" -> "https://upload.wikimedia.org/wikipedia/commons/a/a1/Escudo_del_Club_Atl%C3%A9tico_V%C3%A9lez_Sarsfield.svg"
             "Talleres Córdoba" -> "https://upload.wikimedia.org/wikipedia/commons/d/d3/Escudo_Talleres_de_Cordoba.svg"
 
-            // EUA / México
             "Inter Miami CF" -> "https://upload.wikimedia.org/wikipedia/en/1/1c/Inter_Miami_CF_logo.svg"
             "Columbus Crew" -> "https://upload.wikimedia.org/wikipedia/en/0/0a/Columbus_Crew_logo.svg"
             "LAFC" -> "https://upload.wikimedia.org/wikipedia/en/3/3d/Los_Angeles_FC_logo.svg"
@@ -1405,7 +661,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "CF Monterrey" -> "https://upload.wikimedia.org/wikipedia/en/c/ca/CF_Monterrey_logo.svg"
             "Chivas Guadalajara" -> "https://upload.wikimedia.org/wikipedia/commons/0/07/Club_Deportivo_Guadalajara.png"
 
-            // Outros continentes
             "Al Ahly SC" -> "https://upload.wikimedia.org/wikipedia/commons/b/b9/Al_Ahly_New_Logo.svg"
             "Mamelodi Sundowns" -> "https://upload.wikimedia.org/wikipedia/en/1/13/Mamelodi_Sundowns_logo.svg"
             "Wydad AC" -> "https://upload.wikimedia.org/wikipedia/en/c/cb/Wydad_Athletic_Club_logo.svg"
@@ -1425,7 +680,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
 
         if (mappedLogo != null) return mappedLogo
 
-        // Procedural initials logo using Dicebear (fully free and reliable API)
         val encodedSeed = try {
             java.net.URLEncoder.encode(name, "UTF-8")
         } catch (e: Exception) {
@@ -1622,7 +876,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
 
     fun getStadiumCapacityForTeam(name: String, rating: Int): Int {
         return when (name) {
-            // Espanha
             "Barcelona", "FC Barcelona" -> 99354
             "Real Madrid" -> 85000
             "Atlético de Madrid" -> 70460
@@ -1644,7 +897,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Sporting Gijón" -> 30000
             "Eibar" -> 8164
 
-            // Brasil
             "Flamengo", "Fluminense" -> 78838
             "Palmeiras" -> 43713
             "Atlético Mineiro" -> 46000
@@ -1664,7 +916,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Goiás" -> 14525
             "Novorizontino" -> 14000
 
-            // Inglaterra
             "Manchester City" -> 53400
             "Arsenal FC" -> 60704
             "Liverpool FC" -> 61276
@@ -1686,7 +937,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Coventry City" -> 32609
             "Hull City" -> 25400
 
-            // Argentina
             "Boca Juniors" -> 54000
             "River Plate" -> 84567
             "Racing Club" -> 51389
@@ -1696,7 +946,6 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
             "Vélez Sarsfield" -> 49540
             "Talleres Córdoba" -> 57000
 
-            // Standard / default based on rating
             else -> 10000 + rating * 250
         }
     }
@@ -1711,59 +960,32 @@ private fun Random.safeNextInt(fromInclusive: Int, toInclusive: Int): Int {
     }
 
     val copaDoBrasilParticipants = listOf(
-        // Acre (3)
         "Galvez", "Vasco-AC", "Independência",
-        // Alagoas (4)
         "Penedense", "ASA", "CRB", "CSA",
-        // Amapá (3)
         "Oratório", "Independente", "Trem",
-        // Amazonas (4)
         "Amazonas", "Nacional", "Manaus", "Manauara",
-        // Bahia (6)
         "Porto", "Atlético-BA", "Jacuipense", "Juazeirense", "Bahia", "Vitória",
-        // Ceará (4)
         "Tirol", "Ceará", "Fortaleza", "Maracanã",
-        // Distrito Federal (3)
         "Brasiliense", "Capital", "Gama",
-        // Espírito Santo (3)
         "Desportiva Ferroviária", "Porto Vitória", "Rio Branco-ES",
-        // Goiás (4)
         "Anápolis", "Atlético-GO", "Goiás", "Vila Nova",
-        // Maranhão (3)
         "Iape", "Imperatriz", "Maranhão",
-        // Mato Grosso (4)
         "Primavera", "Cuiabá", "Mixto", "Operário VG",
-        // Mato Grosso do Sul (3)
         "Ivinhema", "Pantanal", "Operário-MS",
-        // Minas Gerais (7)
         "Betim", "América-MG", "Athletic Club", "Tombense", "Uberlândia", "Atlético-MG", "Cruzeiro",
-        // Pará (6)
         "Bragantino-PA", "Águia de Marabá", "Castanhal", "Tuna Luso", "Paysandu", "Remo",
-        // Paraíba (3)
         "Serra Branca", "Botafogo-PB", "Sousa",
-        // Paraná (7)
         "Azuriz", "Cianorte", "Londrina", "Maringá", "Operário-PR", "Athletico-PR", "Coritiba",
-        // Pernambuco (4)
         "Maguary", "Retrô", "Santa Cruz", "Sport",
-        // Piauí (3)
         "Piauí", "Altos", "Fluminense-PI",
-        // Rio de Janeiro (10)
         "Sampaio Corrêa-RJ", "Boavista", "Madureira", "Nova Iguaçu", "Portuguesa-RJ", "Volta Redonda", "Botafogo", "Flamengo", "Fluminense", "Vasco",
-        // Rio Grande do Norte (3)
         "Laguna", "ABC", "América-RN",
-        // Rio Grande do Sul (7)
         "Guarany de Bagé", "Caxias", "Juventude", "São Luiz", "Ypiranga-RS", "Grêmio", "Internacional",
-        // Rondônia (3)
         "Guaporé", "Ji-Paraná", "Porto Velho",
-        // Roraima (3)
         "Baré", "Monte Roraima", "GAS",
-        // Santa Catarina (6)
         "Santa Catarina", "Avaí", "Figueirense", "Joinville", "Barra-SC", "Chapecoense",
-        // São Paulo (13)
         "Primavera-SP", "Velo Clube", "Guarani", "Novorizontino", "Portuguesa", "São Bernardo", "Ponte Preta", "Bragantino", "Corinthians", "Mirassol", "Palmeiras", "Santos", "São Paulo",
-        // Sergipe (4)
         "América de Propriá", "Itabaiana", "Lagarto", "Confiança",
-        // Tocantins (3)
         "Araguaína", "Gurupi", "Tocantinópolis"
     )
 }
