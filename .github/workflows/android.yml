@@ -94,6 +94,17 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      - name: Validate and Repair Gradle Wrapper
+        run: |
+          if ! java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --version >/dev/null 2>&1; then
+            echo "gradle-wrapper.jar is invalid or corrupted. Repairing Gradle Wrapper..."
+            mkdir -p gradle/wrapper
+            if ! command -v gradle >/dev/null 2>&1; then
+              sudo apt-get update -qq && sudo apt-get install -y gradle
+            fi
+            gradle wrapper --gradle-version 8.7
+          fi
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
