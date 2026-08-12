@@ -18,6 +18,10 @@ import com.example.data.TransferOrder
 import com.example.data.TransferInstallment
 import com.example.data.PlayerLoan
 import com.example.data.repository.GameSaveRepository
+import com.example.data.GamePreferencesRepository
+import com.example.data.model.SaveSlotMetadata
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,13 +42,12 @@ data class SaveSlot(
     val balance: Long = 0L
 )
 
-class SaveManagerViewModel(
-    application: Application
+@HiltViewModel
+class SaveManagerViewModel @Inject constructor(
+    application: Application,
+    private val gameSaveRepository: GameSaveRepository,
+    private val preferencesRepository: GamePreferencesRepository
 ) : AndroidViewModel(application) {
-
-    private val gameSaveRepository by lazy {
-        GameSaveRepository(getApplication())
-    }
 
     companion object {
         const val MAX_SAVE_SLOTS = 5
@@ -72,33 +75,16 @@ class SaveManagerViewModel(
     fun loadSaveSlots() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val slots = mutableListOf<SaveSlot>()
-                for (i in 1..MAX_SAVE_SLOTS) {
-                    val slotId = i.toString()
-                    val repo = gameSaveRepository.getRepositoryForSlot(slotId)
-                    val save = repo.getGameSave()
-
-                    if (save != null) {
-                        val userTeam = repo.getTeam(save.playerTeamId)
-                        slots.add(
-                            SaveSlot(
-                                id = slotId,
-                                exists = true,
-                                coachName = save.coachName,
-                                teamName = userTeam?.name ?: "Time Desconhecido",
-                                season = save.currentSeason,
-                                week = save.currentWeek,
-                                balance = save.bankBalance
-                            )
-                        )
-                    } else {
-                        slots.add(
-                            SaveSlot(
-                                id = slotId,
-                                exists = false
-                            )
-                        )
-                    }
+                val slots = preferencesRepository.loadSaveSlots().map { meta ->
+                    SaveSlot(
+                        id = meta.id,
+                        exists = meta.exists,
+                        coachName = meta.coachName,
+                        teamName = meta.teamName,
+                        season = meta.season,
+                        week = meta.week,
+                        balance = meta.balance
+                    )
                 }
                 _saveSlots.value = slots
             } catch (e: Exception) {

@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.ui.viewmodel.GameViewModel
+import com.example.data.model.SaveSlotMetadata
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -85,14 +85,14 @@ class GamePreferencesRepository @Inject constructor(
         return currentSet
     }
 
-    suspend fun loadSaveSlots(): List<GameViewModel.SaveSlot> {
+    suspend fun loadSaveSlots(): List<SaveSlotMetadata> {
         val prefs = try { dataStore.data.first() } catch (e: Exception) { null }
         return (1..5).map { i ->
             val id = i.toString()
             val existsKey = booleanPreferencesKey("slot_${id}_exists")
             val exists = prefs?.get(existsKey) ?: legacyPrefs.getBoolean("slot_${id}_exists", false)
             if (exists) {
-                GameViewModel.SaveSlot(
+                SaveSlotMetadata(
                     id = id,
                     exists = true,
                     coachName = prefs?.get(stringPreferencesKey("slot_${id}_coach_name")) ?: legacyPrefs.getString("slot_${id}_coach_name", "") ?: "",
@@ -102,7 +102,7 @@ class GamePreferencesRepository @Inject constructor(
                     balance = prefs?.get(longPreferencesKey("slot_${id}_balance")) ?: legacyPrefs.getLong("slot_${id}_balance", 0L)
                 )
             } else {
-                GameViewModel.SaveSlot(id = id, exists = false)
+                SaveSlotMetadata(id = id, exists = false)
             }
         }
     }

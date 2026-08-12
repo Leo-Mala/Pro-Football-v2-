@@ -2,7 +2,6 @@ package com.example
 
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.*
 import com.example.usecase.*
 import kotlinx.coroutines.runBlocking
@@ -12,12 +11,11 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-import kotlin.random.Random
-
-@RunWith(AndroidJUnit4::class)
-@Config(manifest = Config.NONE)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class OneHundredSeasonMatchByMatchStressTest {
 
     private lateinit var db: AppDatabase

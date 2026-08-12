@@ -19,6 +19,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import com.example.data.repository.GameSaveRepository
+
 enum class MatchState {
     IDLE,
     SIMULATING,
@@ -50,14 +54,20 @@ data class MatchStats(
     val awayRedCards: Int = 0
 )
 
-class MatchViewModel(
-    application: Application
+@HiltViewModel
+class MatchViewModel @Inject constructor(
+    application: Application,
+    private val saveRepository: GameSaveRepository
 ) : AndroidViewModel(application) {
 
-    private val repository by lazy {
-        val db = AppDatabase.getDatabase(getApplication())
-        GameRepository(db)
+    private var activeSlotId: String = "1"
+
+    fun setSlotId(slotId: String) {
+        activeSlotId = slotId
     }
+
+    private val repository: GameRepository
+        get() = saveRepository.getRepositoryForSlot(activeSlotId)
 
     private val _matchState = MutableStateFlow(MatchState.IDLE)
     val matchState: StateFlow<MatchState> = _matchState.asStateFlow()

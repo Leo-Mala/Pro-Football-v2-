@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import com.example.data.repository.GameSaveRepository
+
 data class TransferFilter(
     val query: String = "",
     val position: String = "TODAS",
@@ -26,14 +30,20 @@ data class TransferFilter(
     val minForce: Int = 0
 )
 
-class TransfersViewModel(
-    application: Application
+@HiltViewModel
+class TransfersViewModel @Inject constructor(
+    application: Application,
+    private val saveRepository: GameSaveRepository
 ) : AndroidViewModel(application) {
 
-    private val repository by lazy {
-        val db = AppDatabase.getDatabase(getApplication())
-        GameRepository(db)
+    private var activeSlotId: String = "1"
+
+    fun setSlotId(slotId: String) {
+        activeSlotId = slotId
     }
+
+    private val repository: GameRepository
+        get() = saveRepository.getRepositoryForSlot(activeSlotId)
 
     private val _filter = MutableStateFlow(TransferFilter())
     val filter: StateFlow<TransferFilter> = _filter.asStateFlow()

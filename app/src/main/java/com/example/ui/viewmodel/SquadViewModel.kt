@@ -17,6 +17,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import com.example.data.repository.GameSaveRepository
+
 data class SquadTactics(
     val formation: String = "4-3-3",
     val style: String = "EQUILIBRADO",
@@ -25,14 +29,20 @@ data class SquadTactics(
     val freeKickTakerId: Long? = null
 )
 
-class SquadViewModel(
-    application: Application
+@HiltViewModel
+class SquadViewModel @Inject constructor(
+    application: Application,
+    private val saveRepository: GameSaveRepository
 ) : AndroidViewModel(application) {
 
-    private val repository by lazy {
-        val db = AppDatabase.getDatabase(getApplication())
-        GameRepository(db)
+    private var activeSlotId: String = "1"
+
+    fun setSlotId(slotId: String) {
+        activeSlotId = slotId
     }
+
+    private val repository: GameRepository
+        get() = saveRepository.getRepositoryForSlot(activeSlotId)
 
     private val _tactics = MutableStateFlow(SquadTactics())
     val tactics: StateFlow<SquadTactics> = _tactics.asStateFlow()

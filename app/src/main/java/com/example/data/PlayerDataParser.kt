@@ -14,8 +14,7 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okio.buffer
 import okio.source
 import java.io.InputStream
-import java.time.LocalDate
-import java.time.Period
+import java.util.Calendar
 
 @Keep
 @JsonClass(generateAdapter = true)
@@ -104,8 +103,20 @@ data class ApiPlayer(
 fun ApiPlayer.toDomainPlayer(teamId: Long): Player {
     val calculatedAge = try {
         if (!dateBorn.isNullOrEmpty()) {
-            val birthDate = LocalDate.parse(dateBorn)
-            Period.between(birthDate, LocalDate.now()).years
+            val parts = dateBorn.split("-")
+            if (parts.size == 3) {
+                val birthYear = parts[0].toIntOrNull() ?: 2000
+                val birthMonth = parts[1].toIntOrNull() ?: 1
+                val birthDay = parts[2].toIntOrNull() ?: 1
+                val today = Calendar.getInstance()
+                var age = today.get(Calendar.YEAR) - birthYear
+                val currentMonth = today.get(Calendar.MONTH) + 1
+                val currentDay = today.get(Calendar.DAY_OF_MONTH)
+                if (currentMonth < birthMonth || (currentMonth == birthMonth && currentDay < birthDay)) {
+                    age--
+                }
+                if (age in 15..45) age else 24
+            } else 24
         } else 24
     } catch (e: Exception) {
         24

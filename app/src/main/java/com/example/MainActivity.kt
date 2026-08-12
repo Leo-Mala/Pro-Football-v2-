@@ -4,23 +4,20 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import coil.ImageLoader
 import coil.decode.SvgDecoder
 import com.example.ui.screens.GameApp
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.GameViewModel
-import com.example.ui.viewmodel.MatchViewModel
-import com.example.ui.viewmodel.SaveManagerViewModel
-import com.example.ui.viewmodel.SquadViewModel
-import com.example.ui.viewmodel.TransfersViewModel
+import dagger.hilt.android.AndroidEntryPoint
 import okhttp3.OkHttpClient
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Configure Coil to support SVG rendering, hardware bitmaps and set User-Agent header
         val imageLoader = ImageLoader.Builder(this)
             .allowHardware(true)
             .okHttpClient {
@@ -45,19 +42,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
-                val gameViewModel: GameViewModel = viewModel()
-                val matchViewModel: MatchViewModel = viewModel()
-                val transfersViewModel: TransfersViewModel = viewModel()
-                val squadViewModel: SquadViewModel = viewModel()
-                val saveManagerViewModel: SaveManagerViewModel = viewModel()
-
-                GameApp(
-                    viewModel = gameViewModel,
-                    matchViewModel = matchViewModel,
-                    transfersViewModel = transfersViewModel,
-                    squadViewModel = squadViewModel,
-                    saveManagerViewModel = saveManagerViewModel
-                )
+                val gameViewModel: GameViewModel = hiltViewModel()
+                GameApp(viewModel = gameViewModel)
             }
         }
     }

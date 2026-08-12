@@ -159,8 +159,12 @@ fun SquadTab(viewModel: GameViewModel) {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            val startersList = roster.filter { it.isStarter }.sortedWith(compareBy({ when(it.position) { "GOL" -> 1; "LAT" -> 2; "ZAG" -> 3; "VOL" -> 4; "MEI" -> 5; else -> 6 } }, { -it.force }))
-            val reservesList = roster.filter { !it.isStarter }.sortedWith(compareBy({ when(it.position) { "GOL" -> 1; "LAT" -> 2; "ZAG" -> 3; "VOL" -> 4; "MEI" -> 5; else -> 6 } }, { -it.force }))
+            val startersList = remember(roster) {
+                roster.filter { it.isStarter }.sortedWith(compareBy({ when(it.position) { "GOL" -> 1; "LAT" -> 2; "ZAG" -> 3; "VOL" -> 4; "MEI" -> 5; else -> 6 } }, { -it.force }))
+            }
+            val reservesList = remember(roster) {
+                roster.filter { !it.isStarter }.sortedWith(compareBy({ when(it.position) { "GOL" -> 1; "LAT" -> 2; "ZAG" -> 3; "VOL" -> 4; "MEI" -> 5; else -> 6 } }, { -it.force }))
+            }
 
             LazyColumn(
                 modifier = Modifier.weight(1f),

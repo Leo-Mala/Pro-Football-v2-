@@ -4,17 +4,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.test.core.app.ApplicationProvider
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.migrations.MIGRATION_14_15
 import com.example.data.migrations.MIGRATION_15_16
 import com.example.data.migrations.MIGRATION_16_17
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-@RunWith(AndroidJUnit4::class)
-@Config(manifest = Config.NONE)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class MigrationTest {
 
     @Test

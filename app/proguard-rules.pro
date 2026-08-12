@@ -1,13 +1,10 @@
-# Preserve Data Models, Room Entities, DAOs and JSON DTOs
+# Keep Application class and Activities
+-keep class * extends android.app.Application { *; }
+-keep class * extends android.app.Activity { *; }
+
+# Keep Data Models, Room Entities, DAOs and JSON DTOs
 -keep class com.example.data.** { *; }
 -keepclassmembers class com.example.data.** { *; }
-
-# Keep androidx.annotation.Keep annotated elements
--keep @androidx.annotation.Keep class * { *; }
--keepclassmembers class * {
-    @androidx.annotation.Keep <fields>;
-    @androidx.annotation.Keep <methods>;
-}
 
 # Keep ViewModels and UI States
 -keep class com.example.ui.viewmodel.** { *; }
@@ -22,4 +19,10 @@
 -keep class * extends androidx.room.RoomDatabase
 -keep class * extends androidx.room.RoomDatabaseKt
 -dontwarn androidx.room.paging.**
+
+# Hilt / Dagger rules
+-keep class com.example.MainApplication { *; }
+-keep class com.example.** { *; }
+-keep class dagger.hilt.** { *; }
+-keep class hilt_aggregated_deps.** { *; }
 

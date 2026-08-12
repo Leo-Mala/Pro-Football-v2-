@@ -24,6 +24,8 @@ import org.json.JSONObject
 import kotlin.random.Random
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.State
+import com.example.data.repository.GameSaveRepository
+import com.example.data.model.SaveSlotMetadata
 
 data class IncomingOffer(
     val id: Long,
@@ -35,8 +37,13 @@ data class IncomingOffer(
     val durationWeeks: Int = 0 // For loan, 0 for buy
 )
 
-class GameViewModel(
-    application: Application
+@HiltViewModel
+class GameViewModel @Inject constructor(
+    application: Application,
+    private val saveRepository: GameSaveRepository,
+    internal val preferencesRepo: GamePreferencesRepository,
+    internal val youthAcademyUseCase: com.example.usecase.YouthAcademyUseCase,
+    internal val tacticsUseCase: com.example.usecase.TacticsUseCase
 ) : AndroidViewModel(application) {
 
     data class IAOfferResult(
@@ -66,10 +73,8 @@ class GameViewModel(
             return current
         }
         val gen = sessionGeneration.incrementAndGet()
-        val dbName = if (saveId == "1") "brasfut_retro_database" else "brasfut_retro_database_$saveId"
-        val dbInstance = AppDatabase.getDatabaseWithName(getApplication(), dbName)
-        val repository = GameRepository(dbInstance)
-        val session = SaveSession(saveId, dbName, dbInstance, repository, gen)
+        val repository = saveRepository.getRepositoryForSlot(saveId)
+        val session = SaveSession(saveId, repository, gen)
         _activeSaveSession.value = session
         return session
     }
@@ -77,23 +82,7 @@ class GameViewModel(
     internal val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val toastMessage = _toastMessage.asSharedFlow()
 
-    data class SaveSlot(
-        val id: String,
-        val exists: Boolean,
-        val coachName: String = "",
-        val teamName: String = "",
-        val season: Int = 2026,
-        val week: Int = 1,
-        val balance: Long = 0L
-    )
-
     val saveSlots = MutableStateFlow<List<SaveSlot>>(emptyList())
-
-    internal val preferencesRepo by lazy {
-        GamePreferencesRepository(getApplication<Application>().dataStore, getApplication<Application>())
-    }
-    internal val youthAcademyUseCase by lazy { com.example.usecase.YouthAcademyUseCase() }
-    internal val tacticsUseCase by lazy { com.example.usecase.TacticsUseCase() }
 
     // Active repository flow
     internal val activeRepositoryFlow: Flow<GameRepository?> = _currentSaveId.map { saveId ->
@@ -179,54 +168,60 @@ class GameViewModel(
 
     fun setPlayerStarter(playerId: Long, isStarter: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
-            val player = repo.getPlayer(playerId) ?: return@launch
-            val roster = repo.getPlayersByTeam(player.teamId)
-            
-            if (isStarter) {
-                val currentStarters = roster.filter { it.isStarter }
-                if (player.position == "GOL") {
-                    val currentGK = currentStarters.find { it.position == "GOL" }
-                    if (currentGK != null) {
-                        repo.updatePlayer(currentGK.copy(isStarter = false))
-                        _toastMessage.emit("Goleiro titular alterado!")
-                    } else {
-                        if (currentStarters.size >= 11) {
-                            val lowestField = currentStarters.filter { it.position != "GOL" }.minByOrNull { it.force }
-                            if (lowestField != null) {
-                                repo.updatePlayer(lowestField.copy(isStarter = false))
+            try {
+                repo.withTransaction {
+                    val player = repo.getPlayer(playerId) ?: return@withTransaction
+                    val roster = repo.getPlayersByTeam(player.teamId)
+                    
+                    if (isStarter) {
+                        val currentStarters = roster.filter { it.isStarter }
+                        if (player.position == "GOL") {
+                            val currentGK = currentStarters.find { it.position == "GOL" }
+                            if (currentGK != null) {
+                                repo.updatePlayer(currentGK.copy(isStarter = false))
+                                _toastMessage.tryEmit("Goleiro titular alterado!")
+                            } else {
+                                if (currentStarters.size >= 11) {
+                                    val lowestField = currentStarters.filter { it.position != "GOL" }.minByOrNull { it.force }
+                                    if (lowestField != null) {
+                                        repo.updatePlayer(lowestField.copy(isStarter = false))
+                                    }
+                                }
+                                _toastMessage.tryEmit("${player.name} escalado como goleiro titular!")
+                            }
+                        } else {
+                            val currentFieldStarters = currentStarters.filter { it.position != "GOL" }
+                            if (currentFieldStarters.size >= 10) {
+                                val lowestField = currentFieldStarters.minByOrNull { it.force }
+                                if (lowestField != null) {
+                                    repo.updatePlayer(lowestField.copy(isStarter = false))
+                                    _toastMessage.tryEmit("${player.name} escalado! ${lowestField.name} foi para o banco.")
+                                }
+                            } else if (currentStarters.size >= 11) {
+                                val lowest = currentStarters.minByOrNull { it.force }
+                                if (lowest != null) {
+                                    repo.updatePlayer(lowest.copy(isStarter = false))
+                                }
+                                _toastMessage.tryEmit("${player.name} escalado!")
+                            } else {
+                                _toastMessage.tryEmit("${player.name} escalado!")
                             }
                         }
-                        _toastMessage.emit("${player.name} escalado como goleiro titular!")
-                    }
-                } else {
-                    val currentFieldStarters = currentStarters.filter { it.position != "GOL" }
-                    if (currentFieldStarters.size >= 10) {
-                        val lowestField = currentFieldStarters.minByOrNull { it.force }
-                        if (lowestField != null) {
-                            repo.updatePlayer(lowestField.copy(isStarter = false))
-                            _toastMessage.emit("${player.name} escalado! ${lowestField.name} foi para o banco.")
-                        }
-                    } else if (currentStarters.size >= 11) {
-                        val lowest = currentStarters.minByOrNull { it.force }
-                        if (lowest != null) {
-                            repo.updatePlayer(lowest.copy(isStarter = false))
-                        }
-                        _toastMessage.emit("${player.name} escalado!")
                     } else {
-                        _toastMessage.emit("${player.name} escalado!")
+                        if (player.position == "GOL") {
+                            val startingGKs = roster.count { it.isStarter && it.position == "GOL" }
+                            if (startingGKs <= 1) {
+                                _toastMessage.tryEmit("O time deve jogar com exatamente 1 goleiro titular!")
+                                return@withTransaction
+                            }
+                        }
+                        _toastMessage.tryEmit("${player.name} foi para o banco.")
                     }
+                    repo.updatePlayer(player.copy(isStarter = isStarter))
                 }
-            } else {
-                if (player.position == "GOL") {
-                    val startingGKs = roster.count { it.isStarter && it.position == "GOL" }
-                    if (startingGKs <= 1) {
-                        _toastMessage.emit("O time deve jogar com exatamente 1 goleiro titular!")
-                        return@launch
-                    }
-                }
-                _toastMessage.emit("${player.name} foi para o banco.")
+            } catch (e: Exception) {
+                Log.e("GameViewModel", "Erro ao alterar titularidade de jogador", e)
             }
-            repo.updatePlayer(player.copy(isStarter = isStarter))
         }
     }
 
@@ -372,6 +367,8 @@ class GameViewModel(
     private val simulationMutex = Mutex()
     val isStartingNewGame = MutableStateFlow(false)
     val _isStartingNewGame = isStartingNewGame
+    val isProcessingAction = MutableStateFlow(false)
+    val isProcessingActionFlow: StateFlow<Boolean> = isProcessingAction.asStateFlow()
 
     val liveHomeFormation = MutableStateFlow("4-4-2")
     val liveHomeStyle = MutableStateFlow("Equilibrada")
@@ -1214,7 +1211,17 @@ class GameViewModel(
 
     fun loadSaveSlots() {
         viewModelScope.launch(Dispatchers.IO) {
-            saveSlots.value = preferencesRepo.loadSaveSlots()
+            saveSlots.value = preferencesRepo.loadSaveSlots().map { metadata ->
+                SaveSlot(
+                    id = metadata.id,
+                    exists = metadata.exists,
+                    coachName = metadata.coachName,
+                    teamName = metadata.teamName,
+                    season = metadata.season,
+                    week = metadata.week,
+                    balance = metadata.balance
+                )
+            }
         }
     }
 
@@ -1287,8 +1294,13 @@ class GameViewModel(
     }
 
     fun selectSaveSlot(saveId: String) {
+        val gen = sessionGeneration.incrementAndGet()
+        val repository = saveRepository.getRepositoryForSlot(saveId)
+        val session = SaveSession(saveId, repository, gen)
+        _activeSaveSession.value = session
         _currentSaveId.value = saveId
-        val session = getOrCreateSession(saveId)
+        _selectedTeamId.value = null
+
         viewModelScope.launch(Dispatchers.IO) {
             if (session.generation != sessionGeneration.get()) return@launch
             val targetRepo = session.repository
@@ -1380,6 +1392,7 @@ class GameViewModel(
     fun deleteSaveSlot(saveId: String) {
         removeSlotMetadata(saveId)
         viewModelScope.launch(Dispatchers.IO) {
+            saveRepository.closeAndRemoveSlot(saveId)
             val dbName = if (saveId == "1") "brasfut_retro_database" else "brasfut_retro_database_$saveId"
             getApplication<Application>().deleteDatabase(dbName)
         }

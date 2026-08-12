@@ -47,7 +47,7 @@ jobs:
                 "client_info": {
                   "mobilesdk_app_id": "1:1234567890:android:1234567890abcdef",
                   "android_client_info": {
-                    "package_name": "com.aistudio.brasfutretro.wjqzkx"
+                    "package_name": "com.aistudio.brasfutretro.djuxzt"
                   }
                 },
                 "oauth_client": [],
@@ -93,17 +93,6 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-
-      - name: Validate and Repair Gradle Wrapper
-        run: |
-          if ! java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain --version >/dev/null 2>&1; then
-            echo "gradle-wrapper.jar is invalid or corrupted. Repairing Gradle Wrapper..."
-            mkdir -p gradle/wrapper
-            if ! command -v gradle >/dev/null 2>&1; then
-              sudo apt-get update -qq && sudo apt-get install -y gradle
-            fi
-            gradle wrapper --gradle-version 8.10.2
-          fi
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace

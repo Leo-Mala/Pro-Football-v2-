@@ -8,13 +8,17 @@ import com.example.data.AppDatabase
 import com.example.data.GameRepository
 import com.example.data.Player
 import com.example.data.PlayerDataParser
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import com.example.data.repository.GameSaveRepository
 
 sealed interface PlayerListUiState {
     object Loading : PlayerListUiState
@@ -28,14 +32,20 @@ sealed interface PlayerListUiState {
     data class Error(val message: String) : PlayerListUiState
 }
 
-class PlayerViewModel(
-    application: Application
+@HiltViewModel
+class PlayerViewModel @Inject constructor(
+    application: Application,
+    private val saveRepository: GameSaveRepository
 ) : AndroidViewModel(application) {
 
-    private val gameRepository by lazy {
-        val db = AppDatabase.getDatabase(getApplication())
-        GameRepository(db)
+    private var activeSlotId: String = "1"
+
+    fun setSlotId(slotId: String) {
+        activeSlotId = slotId
     }
+
+    private val gameRepository: GameRepository
+        get() = saveRepository.getRepositoryForSlot(activeSlotId)
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
@@ -86,6 +96,7 @@ class PlayerViewModel(
                     )
                 }
             }
+            .flowOn(Dispatchers.Default)
             .catch { e ->
                 _uiState.value = PlayerListUiState.Error(e.message ?: "Erro desconhecido ao carregar jogadores")
             }

@@ -40,61 +40,28 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun playerLoanDao(): PlayerLoanDao
 
     companion object {
-        private val INSTANCES = java.util.concurrent.ConcurrentHashMap<String, AppDatabase>()
-        private val lock = Any()
-
-        fun fixCursorWindowSize() {
-            try {
-                val field = android.database.CursorWindow::class.java.getDeclaredField("sCursorWindowSize")
-                field.isAccessible = true
-                field.set(null, 100 * 1024 * 1024) // 100 MB
-            } catch (_: Throwable) {
-                // Ignore if field doesn't exist on specific Android version
-            }
+        fun buildDatabaseWithName(context: Context, name: String): AppDatabase {
+            return Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                name
+            )
+            .addMigrations(
+                com.example.data.migrations.MIGRATION_14_15,
+                com.example.data.migrations.MIGRATION_15_16,
+                com.example.data.migrations.MIGRATION_16_17
+            )
+            .fallbackToDestructiveMigrationFrom(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+            .fallbackToDestructiveMigrationOnDowngrade()
+            .build()
         }
 
         fun getDatabaseWithName(context: Context, name: String): AppDatabase {
-            fixCursorWindowSize()
-            val existing = INSTANCES[name]
-            if (existing != null) return existing
-
-            synchronized(lock) {
-                val doubleCheck = INSTANCES[name]
-                if (doubleCheck != null) return doubleCheck
-
-                val newInstance = Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    name
-                )
-                .addMigrations(
-                    com.example.data.migrations.MIGRATION_14_15,
-                    com.example.data.migrations.MIGRATION_15_16,
-                    com.example.data.migrations.MIGRATION_16_17
-                )
-                .build()
-
-
-                INSTANCES[name] = newInstance
-                return newInstance
-            }
+            return buildDatabaseWithName(context, name)
         }
 
         fun getDatabase(context: Context): AppDatabase {
-            return getDatabaseWithName(context, "brasfut_retro_database")
-        }
-
-        fun closeAndRemoveDatabase(name: String) {
-            synchronized(lock) {
-                val instance = INSTANCES.remove(name)
-                if (instance != null && instance.isOpen) {
-                    try {
-                        instance.close()
-                    } catch (_: Throwable) {
-                        // Ignore close error if already closed
-                    }
-                }
-            }
+            return buildDatabaseWithName(context, "brasfut_retro_database")
         }
     }
 }
