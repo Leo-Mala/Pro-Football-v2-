@@ -88,28 +88,14 @@ jobs:
       - name: Create dummy .env.example
         run: touch .env.example
 
-      - name: Grant execute permission for gradlew
-        run: test -f gradlew && chmod +x gradlew || true
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
 
-      - name: Ensure valid Gradle Wrapper
-        run: |
-          if ! java -jar gradle/wrapper/gradle-wrapper.jar --version >/dev/null 2>&1; then
-            echo "Gradle wrapper JAR is corrupt or invalid. Regenerating..."
-            mkdir -p gradle/wrapper
-            if ! command -v gradle >/dev/null 2>&1; then
-              sudo apt-get update -qq && sudo apt-get install -y gradle
-            fi
-            gradle wrapper --gradle-version 8.7
-          fi
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: |
-          if [ -f "./gradlew" ] && java -jar gradle/wrapper/gradle-wrapper.jar --version >/dev/null 2>&1; then
-            ./gradlew assembleDebug --stacktrace
-          else
-            echo "Using system gradle..."
-            gradle assembleDebug --stacktrace
-          fi
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
