@@ -101,6 +101,31 @@ suspend fun GameViewModel.runMatchSimulationLoop() {
     }
 }
 
+fun GameViewModel.substitutePlayer(playerOut: Player, playerIn: Player) {
+    viewModelScope.launch(Dispatchers.IO) {
+        val currentMinute = _matchMinute.value
+        val isHome = liveMatchHomeTeam?.isPlayerControlled == true
+        if (isHome) {
+            val list = liveMatchHomePlayers.toMutableList()
+            val idx = list.indexOfFirst { it.id == playerOut.id }
+            if (idx != -1) {
+                list[idx] = playerIn
+                liveMatchHomePlayers = list
+                val newEvent = GameEngine.MatchEventDetail(
+                    minute = currentMinute,
+                    type = "SUBSTITUTION",
+                    teamId = liveMatchHomeTeam?.id ?: 0L,
+                    description = "Substituição: Sai ${playerOut.name}, Entra ${playerIn.name}",
+                    isHomeEvent = true,
+                    playerId = playerIn.id
+                )
+                _matchEvents.value = _matchEvents.value + newEvent
+                liveTacticalFeedback.value = "Substituição realizada: ${playerIn.name} em campo!"
+            }
+        }
+    }
+}
+
 fun GameViewModel.pauseLiveMatch() {
     _matchState.value = GameViewModel.MatchState.PAUSED
     liveMatchJob?.cancel()

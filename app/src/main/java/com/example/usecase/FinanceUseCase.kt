@@ -384,5 +384,100 @@ class FinanceUseCase(private val repository: GameRepository) {
 
         updatedSave
     }
+
+    /**
+     * Ajusta o valor do ingresso dos jogos em casa.
+     */
+    suspend fun setTicketPrice(save: GameSave, price: Double): FinanceResult = repository.withTransaction {
+        val currentSave = repository.getGameSave() ?: save
+        val clampedPrice = price.coerceIn(10.0, 300.0)
+        val updatedSave = currentSave.copy(ticketPrice = clampedPrice)
+        repository.saveGameSave(updatedSave)
+        FinanceResult.Success(updatedSave, "Preço do ingresso atualizado para R$ %.2f".format(clampedPrice))
+    }
+
+    /**
+     * Assina contrato de patrocínio com bônus de entrada e pagamento semanal.
+     */
+    suspend fun signSponsorshipContract(
+        save: GameSave,
+        sponsorName: String,
+        weeklyPayment: Long,
+        durationWeeks: Int,
+        upFrontBonus: Long = 0L
+    ): FinanceResult = repository.withTransaction {
+        val currentSave = repository.getGameSave() ?: save
+        if (sponsorName.isBlank()) return@withTransaction FinanceResult.Error("Nome do patrocinador inválido.")
+        if (weeklyPayment <= 0L) return@withTransaction FinanceResult.Error("Valor semanal inválido.")
+        if (durationWeeks <= 0) return@withTransaction FinanceResult.Error("Duração de contrato inválida.")
+
+        val newBalance = currentSave.bankBalance + upFrontBonus
+        val updatedSave = currentSave.copy(
+            bankBalance = newBalance,
+            sponsorName = sponsorName,
+            sponsorWeekly = weeklyPayment,
+            sponsorWeeksRemaining = durationWeeks
+        )
+        repository.saveGameSave(updatedSave)
+
+        if (upFrontBonus > 0L) {
+            repository.saveTransaction(
+                TransactionRecord(
+                    week = currentSave.currentWeek,
+                    season = currentSave.currentSeason,
+                    type = "PATROCINIO_BONUS",
+                    description = "Bônus Luvas de Patrocínio: $sponsorName",
+                    amount = upFrontBonus,
+                    isIncome = true
+                )
+            )
+        }
+
+        FinanceResult.Success(
+            updatedSave,
+            "Contrato fechado com $sponsorName! R$ %,d/semana por %d semanas.".format(weeklyPayment, durationWeeks)
+        )
+    }
+
+    /**
+     * Melhora o Centro de Treinamento do clube.
+     */
+    suspend fun upgradeTrainingCenter(save: GameSave): FinanceResult = repository.withTransaction {
+        val currentSave = repository.getGameSave() ?: save
+        val team = repository.getTeam(currentSave.playerTeamId)
+            ?: return@withTransaction FinanceResult.Error("Time do jogador não encontrado.")
+
+        val currentLevel = team.trainingCenterLevel
+        if (currentLevel >= 5) {
+            return@withTransaction FinanceResult.Error("Centro de Treinamento já está no nível máximo (Nível 5).")
+        }
+
+        val cost = currentLevel * 5_000_000L
+        if (currentSave.bankBalance < cost) {
+            return@withTransaction FinanceResult.Error("Saldo insuficiente. Custo de ampliação: R$ %,d.".format(cost))
+        }
+
+        val updatedTeam = team.copy(trainingCenterLevel = currentLevel + 1)
+        repository.updateTeam(updatedTeam)
+
+        val updatedSave = currentSave.copy(bankBalance = currentSave.bankBalance - cost)
+        repository.saveGameSave(updatedSave)
+
+        repository.saveTransaction(
+            TransactionRecord(
+                week = currentSave.currentWeek,
+                season = currentSave.currentSeason,
+                type = "MELHORIA_CT",
+                description = "Ampliação do CT para Nível ${currentLevel + 1}",
+                amount = cost,
+                isIncome = false
+            )
+        )
+
+        FinanceResult.Success(
+            updatedSave,
+            "Centro de Treinamento ampliado para o Nível ${currentLevel + 1}!"
+        )
+    }
 }
 

@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
+import com.example.ui.components.bounceClick
+import com.example.ui.components.pulseGlow
 import com.example.ui.screens.TeamBadge
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.*
@@ -354,6 +356,8 @@ fun DashboardTab(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
+                            .pulseGlow()
+                            .bounceClick()
                             .testTag("play_match_button"),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,

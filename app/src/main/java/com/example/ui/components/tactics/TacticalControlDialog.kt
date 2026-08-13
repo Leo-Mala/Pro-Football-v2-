@@ -26,6 +26,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.GameViewModel
+import com.example.ui.viewmodel.substitutePlayer
+import com.example.data.*
 
 @Composable
 fun TacticalControlDialog(
@@ -75,7 +77,7 @@ fun TacticalControlDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val tabs = listOf("FORMAÇÃO", "MENTALIDADE", "OPÇÕES")
+                    val tabs = listOf("FORMAÇÃO", "MENTALIDADE", "TROCAS", "OPÇÕES")
                     tabs.forEach { tab ->
                         Button(
                             onClick = { activeTab = tab },
@@ -87,7 +89,7 @@ fun TacticalControlDialog(
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(vertical = 8.dp)
                         ) {
-                            Text(tab, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(tab, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -98,6 +100,102 @@ fun TacticalControlDialog(
                         .weight(1f)
                 ) {
                     when (activeTab) {
+                        "TROCAS" -> {
+                            val starters = viewModel.liveMatchHomePlayers
+                            val allPlayers by viewModel.playerRoster.collectAsStateWithLifecycle()
+                            val bench = allPlayers.filter { p -> starters.none { s -> s.id == p.id } }
+
+                            var selectedStarter by remember { mutableStateOf<com.example.data.Player?>(null) }
+                            var selectedBench by remember { mutableStateOf<com.example.data.Player?>(null) }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "Substituições ao Vivo na Partida",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Text("1. Selecione o Titular para sair:", color = Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    starters.forEach { p ->
+                                        val isSel = selectedStarter?.id == p.id
+                                        Card(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { selectedStarter = p },
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = if (isSel) AccentGold.copy(alpha = 0.2f) else CardSurfaceDark
+                                            ),
+                                            border = BorderStroke(1.dp, if (isSel) AccentGold else Color.White.copy(alpha = 0.05f)),
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(10.dp).fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text("${p.position} - ${p.name}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                Text("Força: ${p.force} | Energ: ${p.energy}%", color = AccentLime, fontSize = 11.sp)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text("2. Selecione o Reserva para entrar:", color = Color.Gray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (bench.isEmpty()) {
+                                        Text("Nenhum reserva disponível no banco.", color = Color.Gray, fontSize = 11.sp)
+                                    } else {
+                                        bench.forEach { p ->
+                                            val isSel = selectedBench?.id == p.id
+                                            Card(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable { selectedBench = p },
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = if (isSel) AccentLime.copy(alpha = 0.2f) else CardSurfaceDark
+                                                ),
+                                                border = BorderStroke(1.dp, if (isSel) AccentLime else Color.White.copy(alpha = 0.05f)),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(10.dp).fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text("${p.position} - ${p.name}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                    Text("Força: ${p.force} | Energ: ${p.energy}%", color = AccentGold, fontSize = 11.sp)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Button(
+                                    onClick = {
+                                        val pOut = selectedStarter
+                                        val pIn = selectedBench
+                                        if (pOut != null && pIn != null) {
+                                            viewModel.substitutePlayer(pOut, pIn)
+                                            selectedStarter = null
+                                            selectedBench = null
+                                        }
+                                    },
+                                    enabled = selectedStarter != null && selectedBench != null,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AccentGold, contentColor = TurfDeepGreen)
+                                ) {
+                                    Text("REALIZAR SUBSTITUIÇÃO", fontWeight = FontWeight.Black)
+                                }
+                            }
+                        }
                         "FORMAÇÃO" -> {
                             Column(
                                 modifier = Modifier.fillMaxSize(),

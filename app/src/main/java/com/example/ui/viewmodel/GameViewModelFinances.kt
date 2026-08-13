@@ -34,21 +34,30 @@ fun GameViewModel.scoutPlayer(player: Player, level: Int = 1) {
 fun GameViewModel.signSponsorContract(sponsorName: String, weeklyPayout: Long, weeks: Int, bonus: Long) {
     viewModelScope.launch(Dispatchers.IO) {
         val save = repo.getGameSave() ?: return@launch
-        val updated = save.copy(
-            sponsorName = sponsorName,
-            sponsorWeekly = weeklyPayout,
-            sponsorWeeksRemaining = weeks,
-            bankBalance = save.bankBalance + bonus
-        )
-        repo.saveGameSave(updated)
+        val result = financeUseCase.signSponsorshipContract(save, sponsorName, weeklyPayout, weeks, bonus)
+        if (result is FinanceUseCase.FinanceResult.Success) {
+            repo.saveGameSave(result.updatedSave)
+        }
     }
 }
 
 fun GameViewModel.adjustTicketPrice(newPrice: Double) {
     viewModelScope.launch(Dispatchers.IO) {
         val save = repo.getGameSave() ?: return@launch
-        val updated = save.copy(ticketPrice = newPrice)
-        repo.saveGameSave(updated)
+        val result = financeUseCase.setTicketPrice(save, newPrice)
+        if (result is FinanceUseCase.FinanceResult.Success) {
+            repo.saveGameSave(result.updatedSave)
+        }
+    }
+}
+
+fun GameViewModel.upgradeTrainingCenter() {
+    viewModelScope.launch(Dispatchers.IO) {
+        val save = repo.getGameSave() ?: return@launch
+        val result = financeUseCase.upgradeTrainingCenter(save)
+        if (result is FinanceUseCase.FinanceResult.Success) {
+            repo.saveGameSave(result.updatedSave)
+        }
     }
 }
 

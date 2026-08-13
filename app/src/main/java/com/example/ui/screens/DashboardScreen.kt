@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.ui.components.dashboard.DashboardTab
+import com.example.ui.components.squad.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.GameViewModel
 

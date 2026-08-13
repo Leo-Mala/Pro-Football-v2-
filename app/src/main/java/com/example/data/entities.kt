@@ -72,9 +72,8 @@ data class Team(
 @Entity(
     tableName = "players",
     indices = [
-        Index(value = ["teamId"]),
-        Index(value = ["position"]),
-        Index(value = ["isStarter"]),
+        Index(value = ["teamId", "position", "force"]),
+        Index(value = ["teamId", "isStarter"]),
         Index(value = ["originalTeamId"])
     ]
 )

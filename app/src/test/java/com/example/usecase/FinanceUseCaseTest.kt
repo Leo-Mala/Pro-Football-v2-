@@ -108,4 +108,51 @@ class FinanceUseCaseTest {
 
         assertTrue(updatedSave.bankBalance != 2_000_000L)
     }
+
+    @Test
+    fun setTicketPrice_updates_and_clamps_ticket_price() = runTest {
+        val save = GameSave(id = 1, ticketPrice = 25.0)
+        repository.saveGameSave(save)
+
+        val result = useCase.setTicketPrice(save, 50.0)
+
+        assertTrue(result is FinanceUseCase.FinanceResult.Success)
+        val success = result as FinanceUseCase.FinanceResult.Success
+        assertEquals(50.0, success.updatedSave.ticketPrice, 0.01)
+    }
+
+    @Test
+    fun signSponsorshipContract_updates_sponsor_and_grants_bonus() = runTest {
+        val save = GameSave(id = 1, bankBalance = 1_000_000L, sponsorName = "Nenhum")
+        repository.saveGameSave(save)
+
+        val result = useCase.signSponsorshipContract(
+            save = save,
+            sponsorName = "Banco Master",
+            weeklyPayment = 500_000L,
+            durationWeeks = 38,
+            upFrontBonus = 2_000_000L
+        )
+
+        assertTrue(result is FinanceUseCase.FinanceResult.Success)
+        val success = result as FinanceUseCase.FinanceResult.Success
+        assertEquals(3_000_000L, success.updatedSave.bankBalance)
+        assertEquals("Banco Master", success.updatedSave.sponsorName)
+        assertEquals(500_000L, success.updatedSave.sponsorWeekly)
+        assertEquals(38, success.updatedSave.sponsorWeeksRemaining)
+    }
+
+    @Test
+    fun upgradeTrainingCenter_upgrades_team_tc_level() = runTest {
+        val save = GameSave(id = 1, bankBalance = 10_000_000L, playerTeamId = 10L)
+        repository.saveGameSave(save)
+        val team = com.example.data.Team(id = 10L, name = "Meu Time", city = "SP", state = "SP", division = 1, trainingCenterLevel = 1)
+        repository.saveTeams(listOf(team))
+
+        val result = useCase.upgradeTrainingCenter(save)
+
+        assertTrue(result is FinanceUseCase.FinanceResult.Success)
+        val updatedTeam = repository.getTeam(10L)
+        assertEquals(2, updatedTeam?.trainingCenterLevel)
+    }
 }

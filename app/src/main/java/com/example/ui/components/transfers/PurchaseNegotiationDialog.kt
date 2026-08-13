@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.Player
-import com.example.ui.screens.ScoutSelectionDialog
+import com.example.ui.components.finances.ScoutSelectionDialog
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.*
 
