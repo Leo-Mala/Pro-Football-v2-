@@ -90,17 +90,13 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.10.2'
 
-      - name: Validate and Repair Gradle Wrapper
+      - name: Ensure Gradle Wrapper Integrity
         run: |
-          if ! jar tf gradle/wrapper/gradle-wrapper.jar > /dev/null 2>&1; then
-            echo "⚠️ gradle-wrapper.jar is invalid or corrupted. Downloading official wrapper jar..."
-            curl -sLo gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.10.2/gradle/wrapper/gradle-wrapper.jar
-          fi
-          echo "Gradle wrapper verified successfully."
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+          gradle wrapper --gradle-version 8.10.2 --distribution-type bin
+          chmod +x gradlew
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
