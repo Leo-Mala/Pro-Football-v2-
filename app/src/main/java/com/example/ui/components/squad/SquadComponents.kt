@@ -502,7 +502,10 @@ fun MonthlyEvolutionSummaryModal(
                     .heightIn(max = 400.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(summaryList) { res ->
+                items(
+                    items = summaryList,
+                    key = { it.player.id }
+                ) { res ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(

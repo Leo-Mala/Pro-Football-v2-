@@ -11,13 +11,14 @@ import com.example.data.TransactionRecord
 class FinanceUseCase(private val repository: GameRepository) {
 
     companion object {
+        const val CANONICAL_SEASON_WEEKS = 40
         const val BANK_LOAN_WEEKLY_INTEREST_RATE = 0.002
 
         fun calcNextDueDate(currentSeason: Int, currentWeek: Int, deltaWeeks: Int = 1): Pair<Int, Int> {
             var w = currentWeek + deltaWeeks
             var s = currentSeason
-            while (w > 38) {
-                w -= 38
+            while (w > CANONICAL_SEASON_WEEKS) {
+                w -= CANONICAL_SEASON_WEEKS
                 s += 1
             }
             return Pair(s, w)

@@ -53,16 +53,21 @@ class SeasonTransitionUseCase(
                     val upperStandings = calculateSeasonStandings(upperTeams, seasonFixtures, upperCode)
                     val lowerStandings = calculateSeasonStandings(lowerTeams, seasonFixtures, lowerCode)
 
-                    val relegated = upperStandings.takeLast(4).map { it.first }
-                    val promoted = lowerStandings.take(4).map { it.first }
+                    // Apenas processa acesso e rebaixamento se o campeonato do país e divisões foram de fato disputados
+                    val hadMatchesPlayed = upperStandings.any { it.second.gp > 0 } && lowerStandings.any { it.second.gp > 0 }
+                    if (hadMatchesPlayed) {
+                        val quota = minOf(4, upperTeams.size / 4, lowerTeams.size / 4).coerceAtLeast(1)
+                        val relegated = upperStandings.takeLast(quota).map { it.first }
+                        val promoted = lowerStandings.take(quota).map { it.first }
 
-                    for (t in relegated) {
-                        val currentT = updatedTeamsMap[t.id] ?: t
-                        updatedTeamsMap[t.id] = currentT.copy(division = div + 1)
-                    }
-                    for (t in promoted) {
-                        val currentT = updatedTeamsMap[t.id] ?: t
-                        updatedTeamsMap[t.id] = currentT.copy(division = div)
+                        for (t in relegated) {
+                            val currentT = updatedTeamsMap[t.id] ?: t
+                            updatedTeamsMap[t.id] = currentT.copy(division = div + 1)
+                        }
+                        for (t in promoted) {
+                            val currentT = updatedTeamsMap[t.id] ?: t
+                            updatedTeamsMap[t.id] = currentT.copy(division = div)
+                        }
                     }
                 }
             }
@@ -81,22 +86,30 @@ class SeasonTransitionUseCase(
             return candidate
         }
 
-        // 2. Incrementar idade dos atletas e renovar idades / aposentadorias de forma collision-safe
+        // 2. Incrementar idade dos atletas e renovar idades / aposentadorias de forma balanceada e segura
         val rand = Random(currentSeason * 31L + save.playerTeamId)
         val updatedPlayers = allPlayers.map { p ->
             val newAge = p.age + 1
             if (newAge >= 38) {
-                // Aposentadoria -> renovar como promessa jovem
-                val newForce = if (p.teamId == save.playerTeamId) 95 else rand.nextInt(55, 75)
+                // Aposentadoria -> renovar como promessa jovem com atributos balanceados e sem herdar estatísticas
+                val baseForce = if (p.teamId == save.playerTeamId) {
+                    rand.nextInt(62, 78)
+                } else {
+                    rand.nextInt(55, 75)
+                }
                 p.copy(
                     age = 18,
-                    force = newForce,
+                    force = baseForce,
                     energy = 100,
                     moral = 80,
                     injuryWeeksRemaining = 0,
                     suspensionWeeksRemaining = 0,
                     yellowCardsAccumulated = 0,
-                    name = "Novo Prospecto ${p.name.takeLast(6)}"
+                    careerApps = 0,
+                    careerGoals = 0,
+                    isOnLoan = false,
+                    loanWeeksRemaining = 0,
+                    name = "Prospecto ${p.name.takeLast(6)}"
                 )
             } else {
                 p.copy(
@@ -114,9 +127,8 @@ class SeasonTransitionUseCase(
         // 3. Executar reparo de integridade no banco de dados ativo
         databaseIntegrityUseCase.repairDatabase()
 
-        // 4. Excluir fixtures antigas e purgar registros legados
+        // 4. Purgar apenas registros antigos preservando histórico da temporada recente
         repository.purgeOldData(nextSeason)
-        repository.deleteFixtures()
 
         // 5. Gerar novo calendário oficial para a temporada vindoura
         val updatedTeamsList = updatedTeamsMap.values.toList()

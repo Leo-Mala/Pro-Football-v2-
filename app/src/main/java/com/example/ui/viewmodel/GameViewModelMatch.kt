@@ -167,12 +167,16 @@ fun GameViewModel.skipLiveMatch(fixture: Fixture? = null) {
 
 suspend fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: List<Any>) {
     @Suppress("UNCHECKED_CAST")
-    val detailEvents = events as? List<GameEngine.MatchEventDetail> ?: return
-    val playerIds = detailEvents.mapNotNull { it.playerId }.distinct()
-    if (playerIds.isEmpty()) return
+    val detailEvents = events as? List<GameEngine.MatchEventDetail> ?: emptyList()
+    
+    // Todos os jogadores titulares e participantes em campo recebem presença na partida
+    val starterIds = (liveMatchHomePlayers.map { it.id } + liveMatchAwayPlayers.map { it.id })
+    val eventPlayerIds = detailEvents.mapNotNull { it.playerId } + detailEvents.mapNotNull { it.scorerId }
+    val allParticipatingIds = (starterIds + eventPlayerIds).distinct()
+    if (allParticipatingIds.isEmpty()) return
 
     val playersToUpdate = mutableListOf<Player>()
-    for (pid in playerIds) {
+    for (pid in allParticipatingIds) {
         val p = repo.getPlayer(pid) ?: continue
         var goals = p.careerGoals
         var yellow = p.yellowCardsAccumulated

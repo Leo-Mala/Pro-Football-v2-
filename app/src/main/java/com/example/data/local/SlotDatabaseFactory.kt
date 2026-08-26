@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.example.data.AppDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -11,21 +12,19 @@ import javax.inject.Singleton
 class SlotDatabaseFactory @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    private var currentDatabase: AppDatabase? = null
-    private var currentSlotId: String? = null
+    private val databaseCache = ConcurrentHashMap<String, AppDatabase>()
 
     @Synchronized
     fun getDatabaseForSlot(slotId: String): AppDatabase {
-        if (currentSlotId == slotId && currentDatabase != null && currentDatabase!!.isOpen) {
-            return currentDatabase!!
+        val existing = databaseCache[slotId]
+        if (existing != null && existing.isOpen) {
+            return existing
         }
-
-        currentDatabase?.close()
 
         val dbName = if (slotId == "1") "brasfut_retro_database" else "game_save_slot_$slotId.db"
 
         val db = Room.databaseBuilder(
-            context,
+            context.applicationContext,
             AppDatabase::class.java,
             dbName
         )
@@ -38,22 +37,31 @@ class SlotDatabaseFactory @Inject constructor(
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
 
-        currentDatabase = db
-        currentSlotId = slotId
+        databaseCache[slotId] = db
         return db
     }
 
     @Synchronized
     fun closeCurrentDatabase() {
-        currentDatabase?.close()
-        currentDatabase = null
-        currentSlotId = null
+        closeAll()
     }
 
     @Synchronized
     fun closeAndRemoveSlot(slotId: String) {
-        if (currentSlotId == slotId) {
-            closeCurrentDatabase()
+        databaseCache.remove(slotId)?.let { db ->
+            if (db.isOpen) {
+                db.close()
+            }
         }
+    }
+
+    @Synchronized
+    fun closeAll() {
+        databaseCache.forEach { (_, db) ->
+            if (db.isOpen) {
+                db.close()
+            }
+        }
+        databaseCache.clear()
     }
 }
