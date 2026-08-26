@@ -20,10 +20,10 @@ import com.example.data.PlayerLoan
 import com.example.data.repository.GameSaveRepository
 import com.example.data.GamePreferencesRepository
 import com.example.data.model.SaveSlotMetadata
+import com.example.util.DispatcherProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.google.gson.Gson
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +46,8 @@ data class SaveSlot(
 class SaveManagerViewModel @Inject constructor(
     application: Application,
     private val gameSaveRepository: GameSaveRepository,
-    private val preferencesRepository: GamePreferencesRepository
+    private val preferencesRepository: GamePreferencesRepository,
+    private val dispatchers: DispatcherProvider
 ) : AndroidViewModel(application) {
 
     companion object {
@@ -73,7 +74,7 @@ class SaveManagerViewModel @Inject constructor(
     }
 
     fun loadSaveSlots() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             try {
                 val slots = preferencesRepository.loadSaveSlots().map { meta ->
                     SaveSlot(
@@ -95,7 +96,7 @@ class SaveManagerViewModel @Inject constructor(
 
     fun selectSaveSlot(slotId: String) {
         _currentSaveId.value = slotId
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             try {
                 val repo = gameSaveRepository.getRepositoryForSlot(slotId)
                 val save = repo.getGameSave()
@@ -110,7 +111,7 @@ class SaveManagerViewModel @Inject constructor(
     }
 
     fun startNewGameInSlot(slotId: String, coachName: String, selectedTeam: Team) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             try {
                 val repo = gameSaveRepository.getRepositoryForSlot(slotId)
 
@@ -204,7 +205,7 @@ class SaveManagerViewModel @Inject constructor(
     }
 
     fun deleteSaveSlot(slotId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             try {
                 val repo = gameSaveRepository.getRepositoryForSlot(slotId)
 
@@ -248,10 +249,10 @@ class SaveManagerViewModel @Inject constructor(
         val databaseVersion: Int = 17,
         val appVersion: String = "1.0",
         val createdAt: Long = System.currentTimeMillis(),
-        val save: GameSave,
-        val teams: List<Team>,
-        val players: List<Player>,
-        val fixtures: List<Fixture>,
+        val save: GameSave? = null,
+        val teams: List<Team>? = emptyList(),
+        val players: List<Player>? = emptyList(),
+        val fixtures: List<Fixture>? = emptyList(),
         val records: List<HistoricalRecord>? = emptyList(),
         val transactions: List<TransactionRecord>? = emptyList(),
         val installments: List<TransferInstallment>? = emptyList(),
@@ -262,7 +263,7 @@ class SaveManagerViewModel @Inject constructor(
         val historicoEvolucao: List<HistoricoEvolucao>? = emptyList()
     )
 
-    suspend fun exportSaveToJson(slotId: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun exportSaveToJson(slotId: String): Result<String> = withContext(dispatchers.io) {
         runCatching {
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
             val save = repo.getGameSave() ?: throw IllegalStateException("Save não encontrado no slot $slotId")
@@ -333,7 +334,7 @@ class SaveManagerViewModel @Inject constructor(
         return true
     }
 
-    suspend fun importSaveFromJson(slotId: String, jsonStr: String): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun importSaveFromJson(slotId: String, jsonStr: String): Result<Boolean> = withContext(dispatchers.io) {
         runCatching {
             if (jsonStr.isBlank()) {
                 throw IllegalArgumentException("O conteúdo do backup JSON está vazio.")
@@ -363,10 +364,10 @@ class SaveManagerViewModel @Inject constructor(
                 repo.deleteOrders()
                 repo.deleteAllHistorico()
 
-                repo.saveGameSave(backup.save)
-                repo.saveTeams(backup.teams)
-                repo.savePlayers(backup.players)
-                repo.saveFixtures(backup.fixtures)
+                repo.saveGameSave(backup.save!!)
+                repo.saveTeams(backup.teams ?: emptyList())
+                repo.savePlayers(backup.players ?: emptyList())
+                repo.saveFixtures(backup.fixtures ?: emptyList())
 
                 val recordsList = backup.records ?: emptyList()
                 if (recordsList.isNotEmpty()) {

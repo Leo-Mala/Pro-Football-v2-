@@ -34,14 +34,20 @@ fun TopScorersView(allPlayers: List<Player>, allTeams: List<Team>) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedPosFilter by remember { mutableStateOf("TODOS") }
 
-    val filteredScorers = remember(allPlayers, searchQuery, selectedPosFilter) {
+    val teamMap = remember(allTeams) { allTeams.associateBy { it.id } }
+
+    val filteredScorers = remember(allPlayers, teamMap, searchQuery, selectedPosFilter) {
+        val trimmedQuery = searchQuery.trim()
+        val isQueryBlank = trimmedQuery.isBlank()
+
         allPlayers
+            .asSequence()
             .filter { it.careerGoals > 0 }
             .filter { player ->
-                if (searchQuery.isBlank()) true
+                if (isQueryBlank) true
                 else {
-                    val teamName = allTeams.find { it.id == player.teamId }?.name ?: ""
-                    player.name.contains(searchQuery, ignoreCase = true) || teamName.contains(searchQuery, ignoreCase = true)
+                    val teamName = teamMap[player.teamId]?.name.orEmpty()
+                    player.name.contains(trimmedQuery, ignoreCase = true) || teamName.contains(trimmedQuery, ignoreCase = true)
                 }
             }
             .filter { player ->
@@ -53,6 +59,7 @@ fun TopScorersView(allPlayers: List<Player>, allTeams: List<Team>) {
                 }
             }
             .sortedByDescending { it.careerGoals }
+            .toList()
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

@@ -36,7 +36,9 @@ fun TacticsTab(viewModel: GameViewModel) {
     val style by viewModel.playerStyle.collectAsStateWithLifecycle()
     val roster by viewModel.playerRoster.collectAsStateWithLifecycle()
 
-    val calculatedRating = GameEngine.calculateTeamRating(roster)
+    val calculatedRating = remember(roster) {
+        GameEngine.calculateTeamRating(roster)
+    }
 
     Column(
         modifier = Modifier
@@ -399,7 +401,7 @@ fun TacticsTab(viewModel: GameViewModel) {
         }
 
         // Assistant Coach Suggestions Card
-        val context = LocalContext.current
+        val context = LocalContext.current.applicationContext
         val (recForm, recStyle, recAdvice) = remember(roster) {
             val rating = GameEngine.calculateTeamRating(roster)
             val forwards = roster.filter { it.position == "ATA" }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.example.data.repository.GameSaveRepository
+import com.example.util.DispatcherProvider
 
 data class SquadTactics(
     val formation: String = "4-3-3",
@@ -32,7 +33,8 @@ data class SquadTactics(
 @HiltViewModel
 class SquadViewModel @Inject constructor(
     application: Application,
-    private val saveRepository: GameSaveRepository
+    private val saveRepository: GameSaveRepository,
+    private val dispatchers: DispatcherProvider
 ) : AndroidViewModel(application) {
 
     private var activeSlotId: String = "1"
@@ -79,7 +81,7 @@ class SquadViewModel @Inject constructor(
     }
 
     fun setStarter(playerId: Long, isStarter: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             val player = repository.getPlayer(playerId) ?: return@launch
             val roster = repository.getPlayersByTeam(player.teamId)
 
@@ -112,7 +114,7 @@ class SquadViewModel @Inject constructor(
 
     fun setCaptain(playerId: Long) {
         _tactics.value = _tactics.value.copy(captainId = playerId)
-        viewModelScope.launch {
+        viewModelScope.launch(dispatchers.io) {
             val player = repository.getPlayer(playerId)
             if (player != null) {
                 _toastMessage.emit("${player.name} é o novo Capitão da equipe!")
@@ -122,7 +124,7 @@ class SquadViewModel @Inject constructor(
 
     fun setPenaltyTaker(playerId: Long) {
         _tactics.value = _tactics.value.copy(penaltyTakerId = playerId)
-        viewModelScope.launch {
+        viewModelScope.launch(dispatchers.io) {
             val player = repository.getPlayer(playerId)
             if (player != null) {
                 _toastMessage.emit("${player.name} é o cobrador oficial de pênaltis!")
@@ -131,7 +133,7 @@ class SquadViewModel @Inject constructor(
     }
 
     fun treatInjuryInMedicalDepartment(player: Player, treatmentCost: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             if (player.injuryWeeksRemaining <= 0) return@launch
 
             val newWeeks = (player.injuryWeeksRemaining - 1).coerceAtLeast(0)
@@ -148,7 +150,7 @@ class SquadViewModel @Inject constructor(
     }
 
     fun autoSelectBestStartingXI(userTeamId: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             val players = repository.getPlayersByTeam(userTeamId)
             val available = players.filter { it.injuryWeeksRemaining == 0 && it.suspensionWeeksRemaining == 0 }
 

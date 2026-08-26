@@ -12,8 +12,10 @@ import android.util.Log
 import com.example.ui.state.DashboardUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -26,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.State
 import com.example.data.repository.GameSaveRepository
 import com.example.data.model.SaveSlotMetadata
+import com.example.util.DispatcherProvider
 
 data class IncomingOffer(
     val id: Long,
@@ -37,13 +40,15 @@ data class IncomingOffer(
     val durationWeeks: Int = 0 // For loan, 0 for buy
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class GameViewModel @Inject constructor(
     application: Application,
     private val saveRepository: GameSaveRepository,
     internal val preferencesRepo: GamePreferencesRepository,
     internal val youthAcademyUseCase: com.example.usecase.YouthAcademyUseCase,
-    internal val tacticsUseCase: com.example.usecase.TacticsUseCase
+    internal val tacticsUseCase: com.example.usecase.TacticsUseCase,
+    internal val dispatchers: DispatcherProvider
 ) : AndroidViewModel(application) {
 
     data class IAOfferResult(
@@ -79,7 +84,10 @@ class GameViewModel @Inject constructor(
         return session
     }
 
-    internal val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    internal val _toastMessage = MutableSharedFlow<String>(
+        extraBufferCapacity = 8,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
     val toastMessage = _toastMessage.asSharedFlow()
 
     val saveSlots = MutableStateFlow<List<SaveSlot>>(emptyList())
@@ -167,7 +175,7 @@ class GameViewModel @Inject constructor(
     }
 
     fun setPlayerStarter(playerId: Long, isStarter: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             try {
                 repo.withTransaction {
                     val player = repo.getPlayer(playerId) ?: return@withTransaction
@@ -179,7 +187,7 @@ class GameViewModel @Inject constructor(
                             val currentGK = currentStarters.find { it.position == "GOL" }
                             if (currentGK != null) {
                                 repo.updatePlayer(currentGK.copy(isStarter = false))
-                                _toastMessage.tryEmit("Goleiro titular alterado!")
+                                _toastMessage.emit("Goleiro titular alterado!")
                             } else {
                                 if (currentStarters.size >= 11) {
                                     val lowestField = currentStarters.filter { it.position != "GOL" }.minByOrNull { it.force }
@@ -187,7 +195,7 @@ class GameViewModel @Inject constructor(
                                         repo.updatePlayer(lowestField.copy(isStarter = false))
                                     }
                                 }
-                                _toastMessage.tryEmit("${player.name} escalado como goleiro titular!")
+                                _toastMessage.emit("${player.name} escalado como goleiro titular!")
                             }
                         } else {
                             val currentFieldStarters = currentStarters.filter { it.position != "GOL" }
@@ -195,27 +203,27 @@ class GameViewModel @Inject constructor(
                                 val lowestField = currentFieldStarters.minByOrNull { it.force }
                                 if (lowestField != null) {
                                     repo.updatePlayer(lowestField.copy(isStarter = false))
-                                    _toastMessage.tryEmit("${player.name} escalado! ${lowestField.name} foi para o banco.")
+                                    _toastMessage.emit("${player.name} escalado! ${lowestField.name} foi para o banco.")
                                 }
                             } else if (currentStarters.size >= 11) {
                                 val lowest = currentStarters.minByOrNull { it.force }
                                 if (lowest != null) {
                                     repo.updatePlayer(lowest.copy(isStarter = false))
                                 }
-                                _toastMessage.tryEmit("${player.name} escalado!")
+                                _toastMessage.emit("${player.name} escalado!")
                             } else {
-                                _toastMessage.tryEmit("${player.name} escalado!")
+                                _toastMessage.emit("${player.name} escalado!")
                             }
                         }
                     } else {
                         if (player.position == "GOL") {
                             val startingGKs = roster.count { it.isStarter && it.position == "GOL" }
                             if (startingGKs <= 1) {
-                                _toastMessage.tryEmit("O time deve jogar com exatamente 1 goleiro titular!")
+                                _toastMessage.emit("O time deve jogar com exatamente 1 goleiro titular!")
                                 return@withTransaction
                             }
                         }
-                        _toastMessage.tryEmit("${player.name} foi para o banco.")
+                        _toastMessage.emit("${player.name} foi para o banco.")
                     }
                     repo.updatePlayer(player.copy(isStarter = isStarter))
                 }
@@ -226,37 +234,46 @@ class GameViewModel @Inject constructor(
     }
 
     fun swapPlayers(starterId: Long, benchId: Long) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val starter = repo.getPlayer(starterId)
-            val bench = repo.getPlayer(benchId)
-            if (starter != null && bench != null) {
-                if (bench.position == "GOL") {
-                    val roster = repo.getPlayersByTeam(bench.teamId)
-                    val otherGK = roster.find { it.isStarter && it.id != starter.id && it.position == "GOL" }
-                    if (otherGK != null) {
-                        repo.updatePlayer(otherGK.copy(isStarter = false))
+        viewModelScope.launch(dispatchers.io) {
+            try {
+                val repository = repo
+                repository.withTransaction {
+                    val starter = repository.getPlayer(starterId)
+                    val bench = repository.getPlayer(benchId)
+                    if (starter != null && bench != null) {
+                        val playersToUpdate = mutableListOf<Player>()
+                        if (bench.position == "GOL") {
+                            val roster = repository.getPlayersByTeam(bench.teamId)
+                            val otherGK = roster.find { it.isStarter && it.id != starter.id && it.position == "GOL" }
+                            if (otherGK != null) {
+                                playersToUpdate.add(otherGK.copy(isStarter = false))
+                            }
+                            _toastMessage.emit("Goleiro titular alterado!")
+                        } else if (starter.position == "GOL" && bench.position != "GOL") {
+                            val roster = repository.getPlayersByTeam(bench.teamId)
+                            val otherGK = roster.find { it.isStarter && it.id != starter.id && it.position == "GOL" }
+                            if (otherGK == null) {
+                                _toastMessage.emit("Não é permitido jogar sem um goleiro titular!")
+                                return@withTransaction
+                            }
+                            _toastMessage.emit("Substituição realizada!")
+                        } else {
+                            _toastMessage.emit("Substituição realizada!")
+                        }
+
+                        playersToUpdate.add(starter.copy(isStarter = false))
+                        playersToUpdate.add(bench.copy(isStarter = true))
+                        repository.updatePlayers(playersToUpdate)
                     }
-                    _toastMessage.emit("Goleiro titular alterado!")
-                } else if (starter.position == "GOL" && bench.position != "GOL") {
-                    val roster = repo.getPlayersByTeam(bench.teamId)
-                    val otherGK = roster.find { it.isStarter && it.id != starter.id && it.position == "GOL" }
-                    if (otherGK == null) {
-                        _toastMessage.emit("Não é permitido jogar sem um goleiro titular!")
-                        return@launch
-                    }
-                } else {
-                    _toastMessage.emit("Substituição realizada!")
                 }
-                
-                val updatedStarter = starter.copy(isStarter = false)
-                val updatedBench = bench.copy(isStarter = true)
-                repo.updatePlayers(listOf(updatedStarter, updatedBench))
+            } catch (e: Exception) {
+                Log.e("GameViewModel", "Erro ao alternar jogadores na escalação", e)
             }
         }
     }
 
     fun autoReplaceSuspendedAndInjuredPlayers(teamId: Long): kotlinx.coroutines.Job {
-        return viewModelScope.launch(Dispatchers.IO) {
+        return viewModelScope.launch(dispatchers.io) {
             val players = repo.getPlayersByTeam(teamId)
             val starters = players.filter { it.isStarter }
             val reserves = players.filter { !it.isStarter }

@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.example.data.repository.GameSaveRepository
+import com.example.util.DispatcherProvider
 
 data class TransferFilter(
     val query: String = "",
@@ -33,7 +34,8 @@ data class TransferFilter(
 @HiltViewModel
 class TransfersViewModel @Inject constructor(
     application: Application,
-    private val saveRepository: GameSaveRepository
+    private val saveRepository: GameSaveRepository,
+    private val dispatchers: DispatcherProvider
 ) : AndroidViewModel(application) {
 
     private var activeSlotId: String = "1"
@@ -97,17 +99,56 @@ class TransfersViewModel @Inject constructor(
     }
 
     fun buyPlayer(player: Player, userTeamId: Long, userBankBalance: Long, season: Int, week: Int, onComplete: (Boolean) -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             try {
                 val cost = player.calculateMarketValue()
                 if (userBankBalance < cost) {
                     _toastMessage.emit("Saldo insuficiente para contratar ${player.name}!")
-                    kotlinx.coroutines.withContext(Dispatchers.Main) { onComplete(false) }
+                    kotlinx.coroutines.withContext(dispatchers.main) { onComplete(false) }
                     return@launch
                 }
 
+                repository.withTransaction {
+                    val updatedPlayer = player.copy(
+                        teamId = userTeamId,
+                        isStarter = false
+                    )
+                    repository.updatePlayer(updatedPlayer)
+
+                    // Save transaction record
+                    repository.saveTransaction(
+                        TransactionRecord(
+                            season = season,
+                            week = week,
+                            description = "Contratação de ${player.name}",
+                            amount = -cost,
+                            isIncome = false,
+                            type = "TRANSFERENCIA"
+                        )
+                    )
+
+                    // Deduct team balance
+                    val save = repository.getGameSave()
+                    if (save != null) {
+                        repository.saveGameSave(save.copy(bankBalance = save.bankBalance - cost))
+                    }
+                }
+
+                _toastMessage.emit("${player.name} foi contratado com sucesso!")
+                _selectedPlayer.value = null
+                kotlinx.coroutines.withContext(dispatchers.main) { onComplete(true) }
+            } catch (e: Exception) {
+                _toastMessage.emit("Erro ao contratar jogador: ${e.localizedMessage ?: "Erro desconhecido"}")
+                kotlinx.coroutines.withContext(dispatchers.main) { onComplete(false) }
+            }
+        }
+    }
+
+    fun sellPlayer(player: Player, offerPrice: Long, season: Int, week: Int, onComplete: (Boolean) -> Unit) {
+        viewModelScope.launch(dispatchers.io) {
+            repository.withTransaction {
                 val updatedPlayer = player.copy(
-                    teamId = userTeamId,
+                    teamId = -1L,
                     isStarter = false
                 )
                 repository.updatePlayer(updatedPlayer)
@@ -117,69 +158,34 @@ class TransfersViewModel @Inject constructor(
                     TransactionRecord(
                         season = season,
                         week = week,
-                        description = "Contratação de ${player.name}",
-                        amount = -cost,
-                        isIncome = false,
+                        description = "Venda de ${player.name}",
+                        amount = offerPrice,
+                        isIncome = true,
                         type = "TRANSFERENCIA"
                     )
                 )
 
-                // Deduct team balance
+                // Increase team balance
                 val save = repository.getGameSave()
                 if (save != null) {
-                    repository.saveGameSave(save.copy(bankBalance = save.bankBalance - cost))
+                    repository.saveGameSave(save.copy(bankBalance = save.bankBalance + offerPrice))
                 }
-
-                _toastMessage.emit("${player.name} foi contratado com sucesso!")
-                _selectedPlayer.value = null
-                kotlinx.coroutines.withContext(Dispatchers.Main) { onComplete(true) }
-            } catch (e: Exception) {
-                _toastMessage.emit("Erro ao contratar jogador: ${e.localizedMessage ?: "Erro desconhecido"}")
-                kotlinx.coroutines.withContext(Dispatchers.Main) { onComplete(false) }
-            }
-        }
-    }
-
-    fun sellPlayer(player: Player, offerPrice: Long, season: Int, week: Int, onComplete: (Boolean) -> Unit) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val updatedPlayer = player.copy(
-                teamId = -1L,
-                isStarter = false
-            )
-            repository.updatePlayer(updatedPlayer)
-
-            // Save transaction record
-            repository.saveTransaction(
-                TransactionRecord(
-                    season = season,
-                    week = week,
-                    description = "Venda de ${player.name}",
-                    amount = offerPrice,
-                    isIncome = true,
-                    type = "TRANSFERENCIA"
-                )
-            )
-
-            // Increase team balance
-            val save = repository.getGameSave()
-            if (save != null) {
-                repository.saveGameSave(save.copy(bankBalance = save.bankBalance + offerPrice))
             }
 
             _toastMessage.emit("${player.name} vendido por R$ ${offerPrice / 1_000_000}M!")
-            onComplete(true)
+            kotlinx.coroutines.withContext(dispatchers.main) { onComplete(true) }
         }
     }
 
     fun addTransferOrder(order: TransferOrder) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             repository.saveOrder(order)
             _toastMessage.emit("Ordem de transferência adicionada!")
         }
     }
 
     fun cancelTransferOrder(order: TransferOrder) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             repository.deleteOrder(order)
             _toastMessage.emit("Ordem cancelada com sucesso.")
         }

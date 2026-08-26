@@ -134,9 +134,11 @@ interface FixtureDao {
     @Query("DELETE FROM fixtures")
     suspend fun deleteFixtures()
 
+    @Transaction
     @Query("DELETE FROM fixtures WHERE season < :currentSeason")
     suspend fun deleteOldSeasonFixtures(currentSeason: Int)
 
+    @Transaction
     @Query("DELETE FROM fixtures WHERE id IN (:ids)")
     suspend fun deleteFixturesByIds(ids: List<Long>)
 }

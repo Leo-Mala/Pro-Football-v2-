@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -193,10 +195,14 @@ fun StandingsTab(viewModel: GameViewModel) {
                 }
 
                 val groupCode = selectedLeague + "_GP_" + selectedGroupLetter
-                val groupFixtures = allFixtures.filter { it.competitionType == groupCode }
-                val groupTeamIds = groupFixtures.flatMap { listOf(it.homeTeamId, it.awayTeamId) }.distinct().filter { it != -1L && it != 0L }
-                val groupTeams = groupTeamIds.map { id ->
-                    allTeams.find { it.id == id } ?: GlobalFootballSystem.getVirtualTeam(id)
+                val groupFixtures = remember(groupCode, allFixtures) {
+                    allFixtures.filter { it.competitionType == groupCode }
+                }
+                val groupTeams = remember(groupCode, allFixtures, allTeams) {
+                    val groupTeamIds = groupFixtures.flatMap { listOf(it.homeTeamId, it.awayTeamId) }.distinct().filter { it != -1L && it != 0L }
+                    groupTeamIds.map { id ->
+                        allTeams.find { it.id == id } ?: GlobalFootballSystem.getVirtualTeam(id)
+                    }
                 }
 
                 val groupStandings = remember(groupCode, allFixtures, groupTeams) {
@@ -278,8 +284,10 @@ fun StandingsTab(viewModel: GameViewModel) {
                         }
                     }
 
-                    items(groupStandings.size) { index ->
-                        val (team, row) = groupStandings[index]
+                    itemsIndexed(
+                        items = groupStandings,
+                        key = { _, (team, _) -> team.id }
+                    ) { index, (team, row) ->
                         val pos = index + 1
                         val isPlayer = team.isPlayerControlled
                         val isQualified = pos <= 2
@@ -335,8 +343,10 @@ fun StandingsTab(viewModel: GameViewModel) {
                         )
                     }
 
-                    items(groupFixtures.size) { matchIdx ->
-                        val f = groupFixtures[matchIdx]
+                    items(
+                        items = groupFixtures,
+                        key = { it.id }
+                    ) { f ->
                         val homeTeam = allTeams.find { it.id == f.homeTeamId } ?: GlobalFootballSystem.getVirtualTeam(f.homeTeamId)
                         val awayTeam = allTeams.find { it.id == f.awayTeamId } ?: GlobalFootballSystem.getVirtualTeam(f.awayTeamId)
 
@@ -477,8 +487,10 @@ fun StandingsTab(viewModel: GameViewModel) {
                                     modifier = Modifier.padding(vertical = 6.dp)
                                 )
                             }
-                            items(matches.size) { matchIdx ->
-                                val f = matches[matchIdx]
+                            items(
+                                items = matches,
+                                key = { it.id }
+                            ) { f ->
                                 val homeTeam = allTeams.find { it.id == f.homeTeamId } ?: GlobalFootballSystem.getVirtualTeam(f.homeTeamId)
                                 val awayTeam = allTeams.find { it.id == f.awayTeamId } ?: GlobalFootballSystem.getVirtualTeam(f.awayTeamId)
 
@@ -586,17 +598,19 @@ fun StandingsTab(viewModel: GameViewModel) {
                     }
                 }
             } else {
-                val leagueTeams = allTeams.filter {
-                    if (it.id <= 0L) return@filter false
-                    if (selectedLeague == "SERIE_C_PH2_A" || selectedLeague == "SERIE_C_PH2_B") {
-                        val teamIds = allFixtures.filter { it.competitionType == selectedLeague }.flatMap { listOf(it.homeTeamId, it.awayTeamId) }.distinct()
-                        teamIds.contains(it.id)
-                    } else {
-                        it.country == selectedCountry && it.division == when (selectedLeague) {
-                            "SERIE_A" -> 1
-                            "SERIE_B" -> 2
-                            "SERIE_C" -> 3
-                            else -> 4
+                val leagueTeams = remember(allTeams, allFixtures, selectedLeague, selectedCountry) {
+                    allTeams.filter {
+                        if (it.id <= 0L) return@filter false
+                        if (selectedLeague == "SERIE_C_PH2_A" || selectedLeague == "SERIE_C_PH2_B") {
+                            val teamIds = allFixtures.filter { f -> f.competitionType == selectedLeague }.flatMap { f -> listOf(f.homeTeamId, f.awayTeamId) }.distinct()
+                            teamIds.contains(it.id)
+                        } else {
+                            it.country == selectedCountry && it.division == when (selectedLeague) {
+                                "SERIE_A" -> 1
+                                "SERIE_B" -> 2
+                                "SERIE_C" -> 3
+                                else -> 4
+                            }
                         }
                     }
                 }
@@ -674,9 +688,11 @@ fun StandingsTab(viewModel: GameViewModel) {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
-                    items(standings.size) { idx ->
-                        val (team, sRow) = standings[idx]
-                        val rank = idx + 1
+                    itemsIndexed(
+                        items = standings,
+                        key = { _, (team, _) -> team.id }
+                    ) { index, (team, sRow) ->
+                        val rank = index + 1
                         val isPlayer = team.isPlayerControlled
 
                         Row(

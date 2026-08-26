@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.example.data.repository.GameSaveRepository
+import com.example.util.DispatcherProvider
 
 sealed interface PlayerListUiState {
     object Loading : PlayerListUiState
@@ -35,7 +36,8 @@ sealed interface PlayerListUiState {
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     application: Application,
-    private val saveRepository: GameSaveRepository
+    private val saveRepository: GameSaveRepository,
+    private val dispatchers: DispatcherProvider
 ) : AndroidViewModel(application) {
 
     private var activeSlotId: String = "1"
@@ -96,7 +98,7 @@ class PlayerViewModel @Inject constructor(
                     )
                 }
             }
-            .flowOn(Dispatchers.Default)
+            .flowOn(dispatchers.default)
             .catch { e ->
                 _uiState.value = PlayerListUiState.Error(e.message ?: "Erro desconhecido ao carregar jogadores")
             }
@@ -275,19 +277,19 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun addPlayer(player: Player) {
-        viewModelScope.launch {
+        viewModelScope.launch(dispatchers.io) {
             gameRepository.savePlayers(listOf(player))
         }
     }
 
     fun updatePlayer(player: Player) {
-        viewModelScope.launch {
+        viewModelScope.launch(dispatchers.io) {
             gameRepository.updatePlayer(player)
         }
     }
 
     fun deletePlayer(playerId: Long) {
-        viewModelScope.launch {
+        viewModelScope.launch(dispatchers.io) {
             gameRepository.deletePlayer(playerId)
         }
     }

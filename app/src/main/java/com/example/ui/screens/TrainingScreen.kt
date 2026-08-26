@@ -157,7 +157,10 @@ fun TrainingScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                items(filteredPlayers) { player ->
+                items(
+                    items = filteredPlayers,
+                    key = { it.id }
+                ) { player ->
                     PlayerTrainingCard(
                         player = player,
                         onSelectFocus = { focus -> onUpdateTrainingFocus(player, focus) }
@@ -168,13 +171,16 @@ fun TrainingScreen(
     }
 }
 
+private val FOCUS_OPTIONS = listOf(
+    "NENHUM", "TECNICO", "MENTAL", "FISICO", "FINALIZACAO", "PASSE", "DESARME", "DRIBLES"
+)
+
 @Composable
 fun PlayerTrainingCard(
     player: Player,
     onSelectFocus: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val focusOptions = listOf("NENHUM", "TECNICO", "MENTAL", "FISICO", "FINALIZACAO", "PASSE", "DESARME", "DRIBLES")
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -251,7 +257,7 @@ fun PlayerTrainingCard(
                         expanded = expanded,
                         onDismissRequest = { expanded = false }
                     ) {
-                        focusOptions.forEach { option ->
+                        FOCUS_OPTIONS.forEach { option ->
                             DropdownMenuItem(
                                 text = { Text(option, fontSize = 13.sp) },
                                 onClick = {

@@ -64,26 +64,7 @@ import com.example.ui.viewmodel.SaveManagerViewModel
 import coil.compose.rememberAsyncImagePainter
 
 fun resolveLogoUrl(url: String?): String? {
-    if (url.isNullOrBlank()) return null
-    // First, decode the URL to avoid double-encoding issues
-    val decoded = try {
-        java.net.URLDecoder.decode(url, "UTF-8")
-    } catch (e: Exception) {
-        url
-    }
-    
-    // Convert to a 240px PNG thumbnail if it's a Wikimedia SVG
-    if (decoded.startsWith("https://upload.wikimedia.org/wikipedia/") && decoded.endsWith(".svg")) {
-        val lastSlash = decoded.lastIndexOf('/')
-        if (lastSlash != -1) {
-            val fileName = decoded.substring(lastSlash + 1)
-            val basePath = decoded.substring(0, lastSlash)
-            val thumbPath = basePath.replace("/wikipedia/commons", "/wikipedia/commons/thumb")
-                                    .replace("/wikipedia/en", "/wikipedia/en/thumb")
-            return "$thumbPath/$fileName/240px-$fileName.png"
-        }
-    }
-    return decoded
+    return com.example.util.UrlResolver.resolveLogoUrl(url)
 }
 
 // Theme colors are imported from com.example.ui.theme.*
@@ -226,7 +207,7 @@ fun GameApp(
     val matchState by viewModel.matchState.collectAsStateWithLifecycle()
     val saveSlots by viewModel.saveSlots.collectAsStateWithLifecycle()
 
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
     var activeToast by remember { mutableStateOf<Toast?>(null) }
     LaunchedEffect(viewModel) {
         viewModel.toastMessage.collect { message ->

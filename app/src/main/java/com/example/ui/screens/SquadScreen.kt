@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.ui.viewmodel.*
 import com.example.ui.components.squad.*
 import com.example.ui.components.finances.*
@@ -130,7 +131,7 @@ fun SquadTab(viewModel: GameViewModel) {
         Spacer(modifier = Modifier.height(12.dp))
 
         if (activeSubTab == "CARDS_RETRO") {
-            val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+            val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = hiltViewModel()
             PlayerListScreen(
                 viewModel = playerViewModel
             )
@@ -204,7 +205,9 @@ fun SquadTab(viewModel: GameViewModel) {
             }
         } else {
             // CATEGORIA DE BASE VIEW
-            val prospects = viewModel.parseProspects(s.academyProspects)
+            val prospects = remember(s.academyProspects) {
+                viewModel.parseProspects(s.academyProspects)
+            }
 
             Column(
                 modifier = Modifier

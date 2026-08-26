@@ -66,48 +66,79 @@ import com.example.ui.viewmodel.SaveManagerViewModel
 import coil.compose.rememberAsyncImagePainter
 
 
+internal data class FinancialSummary(
+    val totalWage: Long,
+    val expectedRevenue: Long,
+    val totalAcademyCost: Long,
+    val socioRevenue: Long,
+    val estAttendance: Int,
+    val estTicketRevenue: Long,
+    val overheadCost: Long,
+    val cap: Long
+)
+
 @Composable
 fun FinanceTab(viewModel: GameViewModel) {
     val saveState by viewModel.gameSave.collectAsStateWithLifecycle()
     val roster by viewModel.playerRoster.collectAsStateWithLifecycle()
     val playerTeam by viewModel.playerTeam.collectAsStateWithLifecycle()
 
-    val s = saveState
-    if (s == null) return
+    val s = saveState ?: return
 
-    val totalWage = (roster.sumOf { it.salary } * 0.18).toLong()
-    val expectedRevenue = if (s.sponsorWeeksRemaining > 0) {
-        (300000.0 + (s.coachReputation * 15000.0)).toLong()
-    } else {
-        s.sponsorWeekly
+    val finMetrics = remember(s, roster, playerTeam) {
+        val totalWage = (roster.sumOf { it.salary } * 0.18).toLong()
+        val expectedRevenue = if (s.sponsorWeeksRemaining > 0) {
+            (300000.0 + (s.coachReputation * 15000.0)).toLong()
+        } else {
+            s.sponsorWeekly
+        }
+
+        val academyMaintenance = when (s.academyLevel) {
+            2 -> 25000L
+            3 -> 50000L
+            else -> 10000L
+        }
+        val totalAcademyCost = academyMaintenance + s.academyWeeklyInvestment
+
+        // Sócio-Torcedores calculations
+        val socioRevenue = (s.socioTorcedoresCount * 45.0).toLong()
+
+        // Bilheteria calculations
+        val baseAttendanceRate = 0.4 + (s.coachReputation / 200.0)
+        val priceFactor = (1.5 - ((s.ticketPrice - 30.0) * 0.012)).coerceIn(0.35, 1.5)
+        val maxCap = maxOf(1000, s.stadiumCapacity)
+        val minCap = minOf(1000, maxCap)
+        val estAttendance = (s.stadiumCapacity * baseAttendanceRate * priceFactor).toInt().coerceIn(minCap, maxCap)
+        val estTicketRevenue = (estAttendance * s.ticketPrice * 2.0).toLong()
+
+        val division = playerTeam?.division ?: 1
+        val overheadCost = when (division) {
+            1 -> 500000L
+            2 -> 150000L
+            3 -> 50000L
+            else -> 15000L
+        }
+        val cap = ((expectedRevenue + socioRevenue + (estTicketRevenue / 2)) * 0.65).toLong()
+
+        FinancialSummary(
+            totalWage = totalWage,
+            expectedRevenue = expectedRevenue,
+            totalAcademyCost = totalAcademyCost,
+            socioRevenue = socioRevenue,
+            estAttendance = estAttendance,
+            estTicketRevenue = estTicketRevenue,
+            overheadCost = overheadCost,
+            cap = cap
+        )
     }
 
-    val academyMaintenance = when (s.academyLevel) {
-        2 -> 25000L
-        3 -> 50000L
-        else -> 10000L
-    }
-    val totalAcademyCost = academyMaintenance + s.academyWeeklyInvestment
-
-    // Sócio-Torcedores calculations
-    val socioRevenue = (s.socioTorcedoresCount * 45.0).toLong()
-
-    // Bilheteria calculations
-    val baseAttendanceRate = 0.4 + (s.coachReputation / 200.0)
-    val priceFactor = (1.5 - ((s.ticketPrice - 30.0) * 0.012)).coerceIn(0.35, 1.5)
-    val maxCap = maxOf(1000, s.stadiumCapacity)
-    val minCap = minOf(1000, maxCap)
-    val estAttendance = (s.stadiumCapacity * baseAttendanceRate * priceFactor).toInt().coerceIn(minCap, maxCap)
-    val estTicketRevenue = (estAttendance * s.ticketPrice * 2.0).toLong()
-
-    val division = playerTeam?.division ?: 1
-    val overheadCost = when (division) {
-        1 -> 500000L
-        2 -> 150000L
-        3 -> 50000L
-        else -> 15000L
-    }
-    val cap = ((expectedRevenue + socioRevenue + (estTicketRevenue / 2)) * 0.65).toLong()
+    val totalWage = finMetrics.totalWage
+    val expectedRevenue = finMetrics.expectedRevenue
+    val totalAcademyCost = finMetrics.totalAcademyCost
+    val socioRevenue = finMetrics.socioRevenue
+    val estTicketRevenue = finMetrics.estTicketRevenue
+    val overheadCost = finMetrics.overheadCost
+    val cap = finMetrics.cap
 
     Column(
         modifier = Modifier

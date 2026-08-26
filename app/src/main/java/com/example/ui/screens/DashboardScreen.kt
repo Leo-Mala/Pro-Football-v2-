@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -27,7 +28,25 @@ import com.example.ui.components.squad.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.GameViewModel
 
-data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+@Immutable
+data class NavigationTabItem(
+    val index: Int,
+    val title: String,
+    val icon: ImageVector,
+    val tag: String
+)
+
+private val CareerNavigationTabs = listOf(
+    NavigationTabItem(0, "Painel", Icons.Default.Home, "dashboard_tab"),
+    NavigationTabItem(1, "Elenco", Icons.Default.Groups, "squad_tab"),
+    NavigationTabItem(2, "Tática", Icons.Default.Assessment, "tactics_tab"),
+    NavigationTabItem(3, "Treino", Icons.Default.Build, "training_tab"),
+    NavigationTabItem(4, "Mercado", Icons.Default.Storefront, "market_tab"),
+    NavigationTabItem(5, "Finanças", Icons.Default.AttachMoney, "finance_tab"),
+    NavigationTabItem(6, "Tabelas", Icons.Default.Leaderboard, "standings_tab"),
+    NavigationTabItem(7, "Técnico", Icons.Default.AccountBox, "coach_tab"),
+    NavigationTabItem(8, "Galeria", Icons.Default.EmojiEvents, "history_tab")
+)
 
 @Composable
 fun CareerDashboardScreen(viewModel: GameViewModel) {
@@ -48,18 +67,7 @@ fun CareerDashboardScreen(viewModel: GameViewModel) {
     }
 
     var activeTabIndex by remember { mutableIntStateOf(0) }
-
-    val tabs = listOf(
-        Quadruple(0, "Painel", Icons.Default.Home, "dashboard_tab"),
-        Quadruple(1, "Elenco", Icons.Default.Groups, "squad_tab"),
-        Quadruple(2, "Tática", Icons.Default.Assessment, "tactics_tab"),
-        Quadruple(3, "Treino", Icons.Default.Build, "training_tab"),
-        Quadruple(4, "Mercado", Icons.Default.Storefront, "market_tab"),
-        Quadruple(5, "Finanças", Icons.Default.AttachMoney, "finance_tab"),
-        Quadruple(6, "Tabelas", Icons.Default.Leaderboard, "standings_tab"),
-        Quadruple(7, "Técnico", Icons.Default.AccountBox, "coach_tab"),
-        Quadruple(8, "Galeria", Icons.Default.EmojiEvents, "history_tab")
-    )
+    val tabs = remember { CareerNavigationTabs }
 
     val saveStatus by viewModel.saveStatus.collectAsStateWithLifecycle()
     val evolutionSummary by viewModel.monthlyEvolutionSummary.collectAsStateWithLifecycle()

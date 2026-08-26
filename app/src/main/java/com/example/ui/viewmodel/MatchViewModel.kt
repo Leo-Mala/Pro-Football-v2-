@@ -10,11 +10,14 @@ import com.example.data.Player
 import com.example.data.Team
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import com.example.ui.state.LiveMatchUiState
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
@@ -22,6 +25,7 @@ import kotlin.random.Random
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.example.data.repository.GameSaveRepository
+import com.example.util.DispatcherProvider
 
 enum class MatchState {
     IDLE,
@@ -57,10 +61,12 @@ data class MatchStats(
 @HiltViewModel
 class MatchViewModel @Inject constructor(
     application: Application,
-    private val saveRepository: GameSaveRepository
+    private val saveRepository: GameSaveRepository,
+    private val dispatchers: DispatcherProvider
 ) : AndroidViewModel(application) {
 
     private var activeSlotId: String = "1"
+    private var simulationJob: Job? = null
 
     fun setSlotId(slotId: String) {
         activeSlotId = slotId
@@ -69,34 +75,54 @@ class MatchViewModel @Inject constructor(
     private val repository: GameRepository
         get() = saveRepository.getRepositoryForSlot(activeSlotId)
 
-    private val _matchState = MutableStateFlow(MatchState.IDLE)
-    val matchState: StateFlow<MatchState> = _matchState.asStateFlow()
+    private val _uiState = MutableStateFlow(LiveMatchUiState())
+    val uiState: StateFlow<LiveMatchUiState> = _uiState.asStateFlow()
 
-    private val _currentMatchNarration = MutableStateFlow<List<LiveMatchEvent>>(emptyList())
-    val currentMatchNarration: StateFlow<List<LiveMatchEvent>> = _currentMatchNarration.asStateFlow()
+    // Backward-compatible delegating StateFlows for UI accessors
+    val matchState: StateFlow<MatchState>
+        get() = MutableStateFlow(_uiState.value.matchState).apply {
+            viewModelScope.launch { _uiState.collect { value = it.matchState } }
+        }
 
-    private val _matchStats = MutableStateFlow(MatchStats())
-    val matchStats: StateFlow<MatchStats> = _matchStats.asStateFlow()
+    val currentMatchNarration: StateFlow<List<LiveMatchEvent>>
+        get() = MutableStateFlow(_uiState.value.narration).apply {
+            viewModelScope.launch { _uiState.collect { value = it.narration } }
+        }
 
-    private val _activeFixture = MutableStateFlow<Fixture?>(null)
-    val activeFixture: StateFlow<Fixture?> = _activeFixture.asStateFlow()
+    val matchStats: StateFlow<MatchStats>
+        get() = MutableStateFlow(_uiState.value.stats).apply {
+            viewModelScope.launch { _uiState.collect { value = it.stats } }
+        }
 
-    private val _homeTeam = MutableStateFlow<Team?>(null)
-    val homeTeam: StateFlow<Team?> = _homeTeam.asStateFlow()
+    val activeFixture: StateFlow<Fixture?>
+        get() = MutableStateFlow(_uiState.value.fixture).apply {
+            viewModelScope.launch { _uiState.collect { value = it.fixture } }
+        }
 
-    private val _awayTeam = MutableStateFlow<Team?>(null)
-    val awayTeam: StateFlow<Team?> = _awayTeam.asStateFlow()
+    val homeTeam: StateFlow<Team?>
+        get() = MutableStateFlow(_uiState.value.homeTeam).apply {
+            viewModelScope.launch { _uiState.collect { value = it.homeTeam } }
+        }
+
+    val awayTeam: StateFlow<Team?>
+        get() = MutableStateFlow(_uiState.value.awayTeam).apply {
+            viewModelScope.launch { _uiState.collect { value = it.awayTeam } }
+        }
 
     private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val toastMessage = _toastMessage.asSharedFlow()
 
     fun setupLiveMatch(fixture: Fixture, home: Team, away: Team) {
-        _activeFixture.value = fixture
-        _homeTeam.value = home
-        _awayTeam.value = away
-        _currentMatchNarration.value = emptyList()
-        _matchStats.value = MatchStats()
-        _matchState.value = MatchState.IDLE
+        simulationJob?.cancel()
+        _uiState.value = LiveMatchUiState(
+            matchState = MatchState.IDLE,
+            fixture = fixture,
+            homeTeam = home,
+            awayTeam = away,
+            narration = emptyList(),
+            stats = MatchStats(),
+            currentMinute = 0
+        )
     }
 
     fun startLiveMatchSimulation(
@@ -104,18 +130,20 @@ class MatchViewModel @Inject constructor(
         awayStarters: List<Player>,
         onFinished: (Int, Int) -> Unit = { _, _ -> }
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val fixture = _activeFixture.value ?: return@launch
-            val home = _homeTeam.value ?: return@launch
-            val away = _awayTeam.value ?: return@launch
+        simulationJob?.cancel()
+        simulationJob = viewModelScope.launch(dispatchers.io) {
+            val currentState = _uiState.value
+            val fixture = currentState.fixture ?: return@launch
+            val home = currentState.homeTeam ?: return@launch
+            val away = currentState.awayTeam ?: return@launch
 
-            _matchState.value = MatchState.SIMULATING
+            _uiState.update { it.copy(matchState = MatchState.SIMULATING) }
             var hScore = 0
             var aScore = 0
             val events = ArrayDeque<LiveMatchEvent>()
 
             events.add(LiveMatchEvent(0, "Apito inicial! Começa o jogo entre ${home.name} e ${away.name}."))
-            _currentMatchNarration.value = events.toList()
+            _uiState.update { it.copy(narration = events.toList()) }
 
             var homeShots = 0
             var awayShots = 0
@@ -263,8 +291,7 @@ class MatchViewModel @Inject constructor(
                     }
 
                     if (events.size >= 30) events.removeFirst()
-                    _currentMatchNarration.value = events.toList()
-                    _matchStats.value = MatchStats(
+                    val newStats = MatchStats(
                         homeShots = homeShots,
                         awayShots = awayShots,
                         homePossession = 50 + ((homeAttack - awayAttack) / 2).toInt().coerceIn(-20, 20),
@@ -276,13 +303,25 @@ class MatchViewModel @Inject constructor(
                         homeRedCards = homeReds,
                         awayRedCards = awayReds
                     )
+                    _uiState.update {
+                        it.copy(
+                            narration = events.toList(),
+                            stats = newStats,
+                            currentMinute = minute
+                        )
+                    }
                 }
             }
 
             if (events.size >= 30) events.removeFirst()
             events.add(LiveMatchEvent(90, "Fim de jogo! Placar final: ${home.name} $hScore x $aScore ${away.name}."))
-            _currentMatchNarration.value = events.toList()
-            _matchState.value = MatchState.FINISHED
+            _uiState.update {
+                it.copy(
+                    narration = events.toList(),
+                    matchState = MatchState.FINISHED,
+                    currentMinute = 90
+                )
+            }
 
             val updatedFixture = fixture.copy(
                 homeScore = hScore,
@@ -291,17 +330,19 @@ class MatchViewModel @Inject constructor(
             )
             repository.updateFixture(updatedFixture)
 
-            withContext(Dispatchers.Main) {
+            withContext(dispatchers.main) {
                 onFinished(hScore, aScore)
             }
         }
     }
 
     fun resetMatch() {
-        _matchState.value = MatchState.IDLE
-        _currentMatchNarration.value = emptyList()
-        _activeFixture.value = null
-        _homeTeam.value = null
-        _awayTeam.value = null
+        simulationJob?.cancel()
+        _uiState.value = LiveMatchUiState()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        simulationJob?.cancel()
     }
 }

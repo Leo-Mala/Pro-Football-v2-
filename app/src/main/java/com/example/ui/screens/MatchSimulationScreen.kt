@@ -85,6 +85,13 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
     val hTeam = viewModel.liveMatchHomeTeam
     val aTeam = viewModel.liveMatchAwayTeam
 
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(viewModel) {
+        viewModel.toastMessage.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(TurfPitchDark)) {
         Column(
             modifier = Modifier

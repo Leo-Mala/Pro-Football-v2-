@@ -29,6 +29,15 @@ import com.example.ui.components.editor.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.*
 
+private val EDITOR_POSITIONS = listOf("Todas", "GOL", "ZAG", "LAT", "VOL", "MEI", "ATA")
+private val EDITOR_DIVISION_FILTERS = listOf(
+    0 to "Todas Div.",
+    1 to "Série A",
+    2 to "Série B",
+    3 to "Série C",
+    4 to "Série D"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TeamAndPlayerEditorScreen(
@@ -63,7 +72,10 @@ fun TeamAndPlayerEditorScreen(
     var playerToTransfer by remember { mutableStateOf<Player?>(null) }
 
     val countries = remember(allTeams) {
-        listOf("Todos") + (GlobalFootballSystem.keys + allTeams.map { it.country }).distinct().sorted()
+        val uniqueCountries = sortedSetOf<String>()
+        uniqueCountries.addAll(GlobalFootballSystem.keys)
+        allTeams.forEach { uniqueCountries.add(it.country) }
+        listOf("Todos") + uniqueCountries
     }
 
     LaunchedEffect(selectedPlayerTeamFilter) {
@@ -84,7 +96,7 @@ fun TeamAndPlayerEditorScreen(
         allTeams.associateBy { it.id }
     }
 
-    val positions = listOf("Todas", "GOL", "ZAG", "LAT", "VOL", "MEI", "ATA")
+    val positions = EDITOR_POSITIONS
 
     val filteredTeams = remember(allTeams, teamSearchQuery, selectedTeamCountryFilter, selectedTeamDivisionFilter) {
         var seq = allTeams.asSequence()
@@ -295,7 +307,7 @@ fun TeamAndPlayerEditorScreen(
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
                     ) {
-                        listOf(0 to "Todas Div.", 1 to "Série A", 2 to "Série B", 3 to "Série C", 4 to "Série D").forEach { (div, label) ->
+                        EDITOR_DIVISION_FILTERS.forEach { (div, label) ->
                             FilterChip(
                                 selected = selectedTeamDivisionFilter == div,
                                 onClick = { selectedTeamDivisionFilter = div },

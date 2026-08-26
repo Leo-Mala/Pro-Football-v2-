@@ -51,23 +51,24 @@ fun MarketTab(viewModel: GameViewModel) {
     val isWindowOpen = save?.let { GameCalendar.isTransferWindowOpen(it.currentSeason, it.currentWeek) } ?: false
     val currentDateStr = save?.let { GameCalendar.getLongFormattedDate(it.currentSeason, it.currentWeek) } ?: ""
 
-    val availablePlayers = remember(allPlayers, searchQuery, searchPos, searchMinForce, searchMaxAge, searchMaxPrice, searchSortBy) {
-        allPlayers.filter { player ->
-            player.teamId != save?.playerTeamId &&
+    val availablePlayers = remember(allPlayers, searchQuery, searchPos, searchMinForce, searchMaxAge, searchMaxPrice, searchSortBy, save?.playerTeamId) {
+        val userTeamId = save?.playerTeamId
+        allPlayers.asSequence().filter { player ->
+            player.teamId != userTeamId &&
             (searchQuery.isBlank() || player.name.contains(searchQuery, ignoreCase = true)) &&
             (searchPos == "TODOS" || player.position == searchPos) &&
             player.force >= searchMinForce &&
             player.age <= searchMaxAge &&
-            (searchMaxPrice >= 500_000_000L || viewModel.getDynamicPlayerPrice(player) <= searchMaxPrice)
-        }.let { filtered ->
+            (searchMaxPrice >= 500_000_000L || player.resolvedMarketValue() <= searchMaxPrice)
+        }.toList().let { filtered ->
             when (searchSortBy) {
                 "FORCA_DESC" -> filtered.sortedByDescending { it.force }
                 "FORCA_ASC" -> filtered.sortedBy { it.force }
                 "IDADE_ASC" -> filtered.sortedBy { it.age }
                 "IDADE_DESC" -> filtered.sortedByDescending { it.age }
                 "NOME" -> filtered.sortedBy { it.name }
-                "VALOR_ASC" -> filtered.sortedBy { viewModel.getDynamicPlayerPrice(it) }
-                "VALOR_DESC" -> filtered.sortedByDescending { viewModel.getDynamicPlayerPrice(it) }
+                "VALOR_ASC" -> filtered.sortedBy { it.resolvedMarketValue() }
+                "VALOR_DESC" -> filtered.sortedByDescending { it.resolvedMarketValue() }
                 else -> filtered
             }
         }.take(80)

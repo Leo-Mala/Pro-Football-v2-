@@ -226,15 +226,19 @@ data class Player(
         return (baseValue * ageFactor).toLong().coerceAtLeast(40000L)
     }
 
+    fun resolvedMarketValue(): Long {
+        return if (market_value > 0L) market_value else calculateMarketValue()
+    }
+
     fun getMinPrice(): Long {
         if (min_price > 0L) return min_price
-        val mv = calculateMarketValue()
+        val mv = resolvedMarketValue()
         return (mv * 0.8).toLong().coerceAtLeast(30000L)
     }
 
     fun getMaxPrice(): Long {
         if (max_price > 0L) return max_price
-        val mv = calculateMarketValue()
+        val mv = resolvedMarketValue()
         return (mv * 1.3).toLong().coerceAtLeast(50000L)
     }
 
@@ -335,7 +339,14 @@ data class DatabaseValidationResult(
             teamsWithInvalidShields.isEmpty()
 }
 
-@Entity(tableName = "transfer_orders")
+@Entity(
+    tableName = "transfer_orders",
+    indices = [
+        Index(value = ["playerId"]),
+        Index(value = ["status"]),
+        Index(value = ["season", "week"])
+    ]
+)
 data class TransferOrder(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val type: String, // "COMPRA" or "VENDA"
