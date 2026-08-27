@@ -28,6 +28,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Announcement
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -389,7 +390,7 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
                                     "CARD_RED" -> Icons.Default.Cancel
                                     "SUBSTITUTION" -> Icons.Default.Autorenew
                                     "INJURY" -> Icons.Default.Healing
-                                    else -> Icons.Default.Announcement
+                                    else -> Icons.AutoMirrored.Filled.Announcement
                                 },
                                 contentDescription = null,
                                 tint = when (event.type) {

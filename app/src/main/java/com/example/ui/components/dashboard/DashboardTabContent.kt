@@ -600,7 +600,7 @@ fun DashboardTab(
                     Spacer(modifier = Modifier.height(12.dp))
                     
                     LinearProgressIndicator(
-                        progress = averageEnergy.toFloat() / 100f,
+                        progress = { averageEnergy.toFloat() / 100f },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)

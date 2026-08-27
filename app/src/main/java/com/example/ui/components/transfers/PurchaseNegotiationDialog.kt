@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -401,7 +402,7 @@ fun PurchaseNegotiationDialog(
                             if (isSubmitting) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), color = TurfDeepGreen)
                             } else {
-                                Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("ENVIAR OFERTA", fontWeight = FontWeight.Black, fontSize = 12.sp)
                             }
