@@ -55,6 +55,7 @@ class ProcessTransfersUseCaseTest {
             force = 80,
             market_value = 3_000_000L
         )
+        repository.savePlayers(listOf(player))
 
         val result = useCase.buyPlayer(save, player, offerPrice = 3_000_000L)
 
@@ -78,6 +79,7 @@ class ProcessTransfersUseCaseTest {
             force = 88,
             market_value = 15_000_000L
         )
+        repository.savePlayers(listOf(player))
 
         val result = useCase.buyPlayer(save, player, offerPrice = 15_000_000L)
 
