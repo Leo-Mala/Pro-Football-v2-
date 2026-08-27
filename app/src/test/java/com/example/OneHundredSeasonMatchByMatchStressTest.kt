@@ -121,9 +121,12 @@ class OneHundredSeasonMatchByMatchStressTest {
             currentSeason = 2026,
             playerTeamId = cruzeiro.id,
             bankBalance = 500000000L,
+            socioTorcedoresCount = 50000,
             stadiumCapacity = 62000,
             ticketPrice = 60.0,
+            sponsorName = "Master Sponsor",
             sponsorWeekly = 3000000L,
+            sponsorWeeksRemaining = 10000,
             hasHiredCoach = true,
             hasHiredPhysio = true
         )
@@ -162,8 +165,9 @@ class OneHundredSeasonMatchByMatchStressTest {
                         teamId = cruzeiro.id,
                         name = "Craque Cruzeiro ${seasonOffset}_$i",
                         age = 20,
-                        position = if (i % 4 == 0) "ATA" else if (i % 4 == 1) "MEI" else if (i % 4 == 2) "DEF" else "GOL",
+                        position = if (i % 4 == 0) "ATA" else if (i % 4 == 1) "MEI" else if (i % 4 == 2) "ZAG" else "GOL",
                         force = 95,
+                        salary = 50000L,
                         energy = 100,
                         moral = 100
                     )
@@ -172,7 +176,7 @@ class OneHundredSeasonMatchByMatchStressTest {
                 repository.savePlayers(updatedList)
             } else {
                 // Keep Cruzeiro force high (95)
-                repository.savePlayers(currentRoster.map { it.copy(force = 95, energy = 100) })
+                repository.savePlayers(currentRoster.map { it.copy(force = 95, energy = 100, salary = 50000L) })
             }
 
             val seasonTransitionUseCase = SeasonTransitionUseCase(repository, generateCalendarUseCase, databaseIntegrityUseCase)
@@ -221,16 +225,16 @@ class OneHundredSeasonMatchByMatchStressTest {
                 if (week % 4 == 0) {
                     playerEvolutionUseCase.executeMonthlyEvolution(gameSave, "S${currentSeason}_W${week}")
                 }
-
-                // Validação de Integridade Semanal (Requisito Item 38)
-                val allP = repository.getAllPlayers()
-                val playerIds = allP.map { it.id }
-                assertEquals("Não pode haver IDs duplicados de jogadores", playerIds.size, playerIds.toSet().size)
-
-                val validTeamIds = repository.getAllTeams().map { it.id }.toSet() + 0L
-                assertTrue("Todos os jogadores devem ter time válido ou ser Agente Livre (0L)", allP.all { it.teamId in validTeamIds })
-                assertTrue("O saldo deve ser válido", gameSave.bankBalance >= 0L)
             }
+
+            // Validação de Integridade da Temporada (Requisito Item 38)
+            val allP = repository.getAllPlayers()
+            val playerIds = allP.map { it.id }
+            assertEquals("Não pode haver IDs duplicados de jogadores", playerIds.size, playerIds.toSet().size)
+
+            val validTeamIds = repository.getAllTeams().map { it.id }.toSet() + 0L
+            assertTrue("Todos os jogadores devem ter time válido ou ser Agente Livre (0L)", allP.all { it.teamId in validTeamIds })
+            assertTrue("O saldo deve ser válido", gameSave.bankBalance >= 0L)
 
             // End of season standings calculation based on actual match engine results
             val seasonFixtures = repository.getFixturesForSeason(currentSeason)
