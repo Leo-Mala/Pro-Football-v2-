@@ -21,7 +21,7 @@ class MigrationTest {
     fun testMigrationChainFrom14To17() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val config = SupportSQLiteOpenHelper.Configuration.builder(context)
-            .name("test-migration.db")
+            .name(null)
             .callback(object : SupportSQLiteOpenHelper.Callback(14) {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     db.execSQL("CREATE TABLE IF NOT EXISTS `game_save` (`id` INTEGER PRIMARY KEY NOT NULL, `coachName` TEXT NOT NULL, `coachReputation` INTEGER NOT NULL, `currentWeek` INTEGER NOT NULL, `currentSeason` INTEGER NOT NULL, `playerTeamId` INTEGER NOT NULL, `bankBalance` INTEGER NOT NULL)")
@@ -68,6 +68,22 @@ class MigrationTest {
         assertEquals(1, cursorLoans.getInt(0))
         cursorLoans.close()
 
-        db.close()
+        db.query("SELECT coachName, bankBalance, playerTeamId FROM game_save WHERE id=1").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("Técnico Migração", it.getString(0))
+            assertEquals(5000000L, it.getLong(1))
+            assertEquals(100L, it.getLong(2))
+        }
+        db.query("SELECT name, teamId, force FROM players WHERE id=1001").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("Jogador Migração", it.getString(0))
+            assertEquals(100L, it.getLong(1))
+            assertEquals(80, it.getInt(2))
+        }
+        db.query("SELECT name FROM teams WHERE id=100").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("Time Migração", it.getString(0))
+        }
+        openHelper.close()
     }
 }
