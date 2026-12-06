@@ -51,8 +51,6 @@ abstract class AppDatabase : RoomDatabase() {
                 com.example.data.migrations.MIGRATION_15_16,
                 com.example.data.migrations.MIGRATION_16_17
             )
-            .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
-            .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
             .build()
         }
 
