@@ -209,18 +209,20 @@ class SaveManagerViewModel @Inject constructor(
             try {
                 val repo = gameSaveRepository.getRepositoryForSlot(slotId)
 
-                repo.deleteSave()
-                repo.deleteTeams()
-                repo.deletePlayers()
-                repo.deleteFixtures()
-                repo.deleteTransactions()
-                repo.deleteOrders()
-                repo.deleteLegends()
-                repo.deleteRecords()
-                repo.deleteOffers()
-                repo.deleteAllHistorico()
-                repo.deleteInstallments()
-                repo.deleteLoans()
+                repo.withTransaction {
+                    repo.deleteSave()
+                    repo.deleteTeams()
+                    repo.deletePlayers()
+                    repo.deleteFixtures()
+                    repo.deleteTransactions()
+                    repo.deleteOrders()
+                    repo.deleteLegends()
+                    repo.deleteRecords()
+                    repo.deleteOffers()
+                    repo.deleteAllHistorico()
+                    repo.deleteInstallments()
+                    repo.deleteLoans()
+                }
 
                 gameSaveRepository.closeAndRemoveSlot(slotId)
 
@@ -266,37 +268,39 @@ class SaveManagerViewModel @Inject constructor(
     suspend fun exportSaveToJson(slotId: String): Result<String> = withContext(dispatchers.io) {
         runCatching {
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
-            val save = repo.getGameSave() ?: throw IllegalStateException("Save não encontrado no slot $slotId")
-            val teams = repo.getAllTeams()
-            val players = repo.getAllPlayers()
-            val fixtures = repo.getAllFixtures()
-            val records = repo.getAllHistoricalRecords()
-            val transactions = repo.getAllTransactions()
-            val installments = repo.getAllInstallments()
-            val loans = repo.getAllLoans()
-            val legends = repo.getAllLegends()
-            val offers = repo.getAllOffers()
-            val orders = repo.getOrders()
-            val historico = repo.getAllHistorico()
+            val backup = repo.withTransaction {
+                val save = repo.getGameSave() ?: throw IllegalStateException("Save não encontrado no slot $slotId")
+                val teams = repo.getAllTeams()
+                val players = repo.getAllPlayers()
+                val fixtures = repo.getAllFixtures()
+                val records = repo.getAllHistoricalRecords()
+                val transactions = repo.getAllTransactions()
+                val installments = repo.getAllInstallments()
+                val loans = repo.getAllLoans()
+                val legends = repo.getAllLegends()
+                val offers = repo.getAllOffers()
+                val orders = repo.getOrders()
+                val historico = repo.getAllHistorico()
 
-            val backup = SaveBackupData(
-                backupVersion = 1,
-                databaseVersion = 17,
-                appVersion = "1.0",
-                createdAt = System.currentTimeMillis(),
-                save = save,
-                teams = teams,
-                players = players,
-                fixtures = fixtures,
-                records = records,
-                transactions = transactions,
-                installments = installments,
-                loans = loans,
-                legends = legends,
-                offers = offers,
-                orders = orders,
-                historicoEvolucao = historico
-            )
+                SaveBackupData(
+                    backupVersion = 1,
+                    databaseVersion = 17,
+                    appVersion = "1.0",
+                    createdAt = System.currentTimeMillis(),
+                    save = save,
+                    teams = teams,
+                    players = players,
+                    fixtures = fixtures,
+                    records = records,
+                    transactions = transactions,
+                    installments = installments,
+                    loans = loans,
+                    legends = legends,
+                    offers = offers,
+                    orders = orders,
+                    historicoEvolucao = historico
+                )
+            }
             Gson().toJson(backup)
         }.onFailure { e ->
             Log.e("SaveManagerViewModel", "Erro ao exportar save do slot $slotId", e)
@@ -304,8 +308,8 @@ class SaveManagerViewModel @Inject constructor(
     }
 
     fun validateBackupIntegrity(backup: SaveBackupData): Boolean {
-        if (backup.backupVersion < 1) return false
-        if (backup.databaseVersion <= 0) return false
+        if (backup.backupVersion != 1) return false
+        if (backup.databaseVersion !in 1..17) return false
         if (backup.save == null) return false
         if (backup.teams.isNullOrEmpty()) return false
         if (backup.players.isNullOrEmpty()) return false
