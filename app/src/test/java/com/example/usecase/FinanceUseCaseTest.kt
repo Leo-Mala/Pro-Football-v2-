@@ -155,4 +155,22 @@ class FinanceUseCaseTest {
         val updatedTeam = repository.getTeam(10L)
         assertEquals(2, updatedTeam?.trainingCenterLevel)
     }
+
+    @Test
+    fun requestLoan_rejectsOverflowWithoutChangingSave() = runTest {
+        val save = GameSave(id = 1, bankBalance = 1_000_000L, loanAmount = 1L)
+        repository.saveGameSave(save)
+        assertTrue(useCase.requestLoan(save, Long.MAX_VALUE) is FinanceUseCase.FinanceResult.Error)
+        assertEquals(save.bankBalance, repository.getGameSave()?.bankBalance)
+        assertEquals(save.loanAmount, repository.getGameSave()?.loanAmount)
+    }
+
+    @Test
+    fun sponsorship_rejectsNegativeBonusWithoutChangingSave() = runTest {
+        val save = GameSave(id = 1, bankBalance = 1_000_000L)
+        repository.saveGameSave(save)
+        assertTrue(useCase.signSponsorshipContract(save, "Teste", 1000L, 10, -1L) is FinanceUseCase.FinanceResult.Error)
+        assertEquals(save.bankBalance, repository.getGameSave()?.bankBalance)
+        assertEquals(save.sponsorName, repository.getGameSave()?.sponsorName)
+    }
 }
