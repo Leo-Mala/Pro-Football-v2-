@@ -75,6 +75,9 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             return TransferResult.Error("A folha salarial excederia o limite permitido de R$ %,d!".format(wageCap))
         }
 
+        if (offerPrice < installments.toLong()) {
+            return TransferResult.Error("O valor da oferta deve ser suficiente para todas as parcelas.")
+        }
         val remainingWeeks = (installments - 1).coerceAtLeast(1)
         val weeklyInstallment = (offerPrice / installments).coerceAtLeast(1L)
         val downPayment = offerPrice - (weeklyInstallment * remainingWeeks)
@@ -180,6 +183,9 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
             return TransferResult.Error("O clube comprador já possui o elenco cheio (35 jogadores)!")
         }
 
+        if (offerPrice < installments.toLong()) {
+            return TransferResult.Error("O valor da oferta deve ser suficiente para todas as parcelas.")
+        }
         val remainingWeeks = (installments - 1).coerceAtLeast(1)
         val weeklyInstallment = (offerPrice / installments).coerceAtLeast(1L)
         val downPayment = offerPrice - (weeklyInstallment * remainingWeeks)
