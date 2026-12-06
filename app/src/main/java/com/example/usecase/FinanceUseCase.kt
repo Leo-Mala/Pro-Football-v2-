@@ -241,10 +241,13 @@ class FinanceUseCase(private val repository: GameRepository) {
             else -> 5_000_000L
         }
 
-        if (currentSave.loanAmount + amount > maxLoanByDiv) {
+        if (currentSave.loanAmount < 0L || currentSave.loanAmount > maxLoanByDiv || amount > maxLoanByDiv - currentSave.loanAmount) {
             return@withTransaction FinanceResult.Error("O limite total de empréstimo bancário para a sua divisão é de R$ %,d.".format(maxLoanByDiv))
         }
 
+        if (currentSave.bankBalance > Long.MAX_VALUE - amount) {
+            return@withTransaction FinanceResult.Error("O saldo resultante excede o limite permitido.")
+        }
         val updatedSave = currentSave.copy(
             bankBalance = currentSave.bankBalance + amount,
             loanAmount = currentSave.loanAmount + amount
@@ -412,6 +415,9 @@ class FinanceUseCase(private val repository: GameRepository) {
         if (weeklyPayment <= 0L) return@withTransaction FinanceResult.Error("Valor semanal inválido.")
         if (durationWeeks <= 0) return@withTransaction FinanceResult.Error("Duração de contrato inválida.")
 
+        if (upFrontBonus < 0L || currentSave.bankBalance > Long.MAX_VALUE - upFrontBonus) {
+            return@withTransaction FinanceResult.Error("Bônus de patrocínio inválido.")
+        }
         val newBalance = currentSave.bankBalance + upFrontBonus
         val updatedSave = currentSave.copy(
             bankBalance = newBalance,
