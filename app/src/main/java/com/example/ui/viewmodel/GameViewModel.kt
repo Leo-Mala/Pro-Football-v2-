@@ -423,18 +423,12 @@ class GameViewModel @Inject constructor(
     }
 
     fun upgradeTrainingCenter() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val save = repo.getGameSave() ?: return@launch
-            val team = repo.getTeam(save.playerTeamId) ?: return@launch
-            val cost = 2_000_000L * team.trainingCenterLevel
-            if (save.bankBalance >= cost && team.trainingCenterLevel < 5) {
-                val updatedTeam = team.copy(trainingCenterLevel = team.trainingCenterLevel + 1)
-                val updatedSave = save.copy(bankBalance = save.bankBalance - cost)
-                repo.updateTeam(updatedTeam)
-                repo.saveGameSave(updatedSave)
-                _toastMessage.emit("Centro de Treinamento evoluído para Nível ${updatedTeam.trainingCenterLevel}!")
-            } else {
-                _toastMessage.emit("Saldo insuficiente ou nível máximo atingido.")
+        viewModelScope.launch(dispatchers.io) {
+            val repository = repo
+            val save = repository.getGameSave() ?: return@launch
+            when (val result = com.example.usecase.FinanceUseCase(repository).upgradeTrainingCenter(save)) {
+                is com.example.usecase.FinanceUseCase.FinanceResult.Success -> _toastMessage.emit(result.message)
+                is com.example.usecase.FinanceUseCase.FinanceResult.Error -> _toastMessage.emit(result.reason)
             }
         }
     }
