@@ -84,6 +84,15 @@ class BackupRestoreRoundTripTest {
         val record1 = HistoricalRecord(id = 1, season = 2026, competitionName = "Campeonato Brasileiro", championTeamName = "Time Principal", runnerUpTeamName = "Time Rival", topScorerName = "Artilheiro 1", topScorerGoals = 22, topScorerTeam = "Time Principal")
         repositorySource.saveRecord(record1)
 
+        val legend = ClubLegend(id = 601L, teamId = 100L, playerName = "Lenda", position = "ATA", apps = 120, goals = 65)
+        val offer = CoachOffer(id = 602L, teamId = 101L, teamName = "Time Rival", rating = 82, weeklySalary = 50000L, description = "Proposta")
+        val order = TransferOrder(id = 603L, type = "COMPRA", playerId = 1002L, buyerTeamId = 100L, sellerTeamId = 101L, playerName = "Craque 2", playerPosition = "MEI", playerForce = 84, offeredPrice = 3000000L, demandLevel = "medium", status = "pending", week = 15, season = 2027)
+        val history = HistoricoEvolucao(id = 604L, jogadorId = 1001L, data = "2027-03", atributo = "force", valorAntigo = 89, valorNovo = 90)
+        repositorySource.saveLegends(listOf(legend))
+        repositorySource.saveOffers(listOf(offer))
+        repositorySource.saveOrder(order)
+        repositorySource.saveHistoricoEvolucaoList(listOf(history))
+
         // 2. Leitura do Snapshot Original (Exportação)
         val sourceSave = repositorySource.getGameSave()
         val sourceTeams = repositorySource.getAllTeams()
@@ -100,6 +109,11 @@ class BackupRestoreRoundTripTest {
         val sourceOffers = repositorySource.getAllOffers()
         val sourceOrders = repositorySource.getOrders()
         val sourceHistory = repositorySource.getAllHistorico()
+
+        assertEquals(listOf(legend), sourceLegends)
+        assertEquals(listOf(offer), sourceOffers)
+        assertEquals(listOf(order), sourceOrders)
+        assertEquals(listOf(history), sourceHistory)
 
         // 3. Simulação de Restauração em novo banco de dados
         val gson = Gson()
