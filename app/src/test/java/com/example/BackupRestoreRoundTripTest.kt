@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.*
 import kotlinx.coroutines.runBlocking
+import com.google.gson.Gson
+import com.example.ui.viewmodel.SaveManagerViewModel.SaveBackupData
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -92,15 +94,25 @@ class BackupRestoreRoundTripTest {
         val sourceRecords = repositorySource.getAllHistoricalRecords()
 
         // 3. Simulação de Restauração em novo banco de dados
-        assertNotNull(sourceSave)
-        repositoryRestored.saveGameSave(sourceSave!!)
-        repositoryRestored.saveTeams(sourceTeams)
-        repositoryRestored.savePlayers(sourcePlayers)
-        repositoryRestored.saveFixtures(sourceFixtures)
-        sourceTransactions.forEach { repositoryRestored.saveTransaction(it) }
-        repositoryRestored.saveInstallments(sourceInstallments)
-        repositoryRestored.saveLoans(sourceLoans)
-        sourceRecords.forEach { repositoryRestored.saveRecord(it) }
+        val gson = Gson()
+        val json = gson.toJson(SaveBackupData(
+            save = sourceSave, teams = sourceTeams, players = sourcePlayers,
+            fixtures = sourceFixtures, transactions = sourceTransactions,
+            installments = sourceInstallments, loans = sourceLoans, records = sourceRecords
+        ))
+        val decoded = gson.fromJson(json, SaveBackupData::class.java)
+        assertEquals(1, decoded.backupVersion)
+        assertEquals(17, decoded.databaseVersion)
+        repositoryRestored.withTransaction {
+            repositoryRestored.saveGameSave(requireNotNull(decoded.save))
+            repositoryRestored.saveTeams(requireNotNull(decoded.teams))
+            repositoryRestored.savePlayers(requireNotNull(decoded.players))
+            repositoryRestored.saveFixtures(requireNotNull(decoded.fixtures))
+            requireNotNull(decoded.transactions).forEach { repositoryRestored.saveTransaction(it) }
+            repositoryRestored.saveInstallments(requireNotNull(decoded.installments))
+            repositoryRestored.saveLoans(requireNotNull(decoded.loans))
+            requireNotNull(decoded.records).forEach { repositoryRestored.saveRecord(it) }
+        }
 
         // 4. Verificação de Equivalência Pós-Restauração (100% igual ao estado pré-exportação)
         val restoredSave = repositoryRestored.getGameSave()
