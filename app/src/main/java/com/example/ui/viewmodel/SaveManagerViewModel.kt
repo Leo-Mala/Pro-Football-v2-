@@ -345,7 +345,7 @@ class SaveManagerViewModel @Inject constructor(
             }
 
             val gson = Gson()
-            val backup = gson.fromJson(jsonStr, SaveBackupData::class.java)
+            val backup = gson.fromJson(BackupJsonValidator.parse(jsonStr), SaveBackupData::class.java)
                 ?: throw IllegalArgumentException("Falha ao desserializar a estrutura JSON do backup.")
 
             if (!validateBackupIntegrity(backup)) {
