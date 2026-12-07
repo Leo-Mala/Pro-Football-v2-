@@ -24,7 +24,8 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 - A saída usa o formato de backup 1 para o banco de destino 17. A data indica a conversão. A versão Room e a versão do aplicativo que geraram o original são desconhecidas. Coleções que o exportador escolhido não gravava ficam vazias na cópia, com aviso antes de salvar.
 - O conversor rejeita campos ausentes ou incompatíveis, chaves e IDs repetidos e referências inválidas a clubes. Se um arquivo tiver exatamente os campos de um formato histórico, o JSON por si só não comprova sua origem.
 - Há regressões para os dois formatos e um teste do importador real com Room em memória, falha durante o INSERT de empréstimo, rollback e isolamento entre dois repositórios.
-- Oito testes de conversão e validação de envelope passaram em execução isolada com JUnit 4.13.2. A compilação e a suíte Android completa foram iniciadas separadamente.
+- Oito testes de conversão e validação de envelope passaram em execução isolada com JUnit 4.13.2. O APK debug também foi compilado localmente com Gradle 8.10.2 e JDK 17.
+- CI 87 aprovado para o commit c096619, com testes unitários, migrações, compilação e upload do APK debug. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47937643266
 
 ## Próxima tarefa
 Ampliar a validação interna dos backups versionados e homologar em aparelho a seleção dos arquivos, a preservação da origem e a restauração. Recuperar schemas Room reais anteriores a 14 para avaliar migrações. A auditoria completa de segurança permanece pendente.
