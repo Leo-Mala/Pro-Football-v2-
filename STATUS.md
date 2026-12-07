@@ -35,7 +35,8 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 - Os testes de migração criam bancos temporários baseados nas entidades comprovadas de 15 e 16 e os reabrem pelo Room para validar o schema de destino. A versão 14 segue coberta apenas pelo teste reduzido existente. Um banco sintético com versão 13 verifica que a ausência de migração preserva o arquivo e seus dados.
 - A importação versionada passou a validar registros antes do Gson e da abertura do slot. A conversão histórica usa a mesma validação de campos. Rejeita campos obrigatórios ausentes, tipos incompatíveis, overflow, IDs repetidos, campos desconhecidos e referências inválidas a clubes. Os testes cobrem chaves repetidas no envelope e em objetos aninhados, inclusive com escape Unicode.
 - As referências históricas a atletas removidos podem permanecer em registros auxiliares. Os arquivos de origem e os formatos históricos documentados foram preservados.
-- A execução local de 19 testes selecionados passou, incluindo inicialização, migrações e restauração. O APK debug compilou com JDK 17 e Gradle 8.10.2.
+- Os 19 testes selecionados passaram. A suíte local completa passou com 58 testes, zero falhas e zero testes omitidos, incluindo o smoke test em 3,2 segundos. O APK debug compilou com JDK 17 e Gradle 8.10.2.
+- CI 89 aprovado para ac7edc9, com testes unitários e de migração, compilação e upload do APK debug. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47945469192
 
 ## Próxima tarefa
 Obter uma fonte verificável para as versões Room 1 a 14, como APK original ou cópia autorizada de banco para leitura. Avaliar as variantes antigas já rotuladas como Room 17 e homologar a conversão e restauração em aparelho. A auditoria completa de segurança permanece pendente.
