@@ -173,4 +173,23 @@ class FinanceUseCaseTest {
         assertEquals(save.bankBalance, repository.getGameSave()?.bankBalance)
         assertEquals(save.sponsorName, repository.getGameSave()?.sponsorName)
     }
+    @Test
+    fun invalidTicketPricesLeaveSaveUnchanged() = runTest {
+        val save = GameSave(id = 1, ticketPrice = 25.0)
+        repository.saveGameSave(save)
+        for (price in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertTrue(useCase.setTicketPrice(save, price) is FinanceUseCase.FinanceResult.Error)
+        }
+        assertEquals(25.0, repository.getGameSave()!!.ticketPrice, 0.0)
+    }
+
+    @Test
+    fun stadiumOverflowLeavesSaveUnchanged() = runTest {
+        val save = GameSave(id = 1, bankBalance = 10_000_000L, stadiumCapacity = Int.MAX_VALUE)
+        repository.saveGameSave(save)
+        assertTrue(useCase.upgradeStadium(save, 1) is FinanceUseCase.FinanceResult.Error)
+        assertEquals(save.bankBalance, repository.getGameSave()?.bankBalance)
+        assertEquals(save.stadiumCapacity, repository.getGameSave()?.stadiumCapacity)
+        assertTrue(repository.getAllTransactions().isEmpty())
+    }
 }
