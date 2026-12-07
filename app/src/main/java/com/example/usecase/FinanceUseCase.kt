@@ -312,6 +312,9 @@ class FinanceUseCase(private val repository: GameRepository) {
             return@withTransaction FinanceResult.Error("Saldo insuficiente para expandir o estádio. Custo: R$ %,d.".format(totalCost))
         }
 
+        if (currentSave.stadiumCapacity > Int.MAX_VALUE - seatsToAdd) {
+            return@withTransaction FinanceResult.Error("Capacidade do estádio excede o limite permitido.")
+        }
         val newCapacity = currentSave.stadiumCapacity + seatsToAdd
         val updatedSave = currentSave.copy(
             stadiumCapacity = newCapacity,
@@ -368,7 +371,7 @@ class FinanceUseCase(private val repository: GameRepository) {
         }
 
         val newSocios = (currentSave.socioTorcedoresCount + (if (position == 1) 1500 else 500)).coerceAtMost(100_000)
-        val newBalance = currentSave.bankBalance + prizeAmount
+        val newBalance = Math.addExact(currentSave.bankBalance, prizeAmount)
         val updatedSave = currentSave.copy(
             bankBalance = newBalance,
             socioTorcedoresCount = newSocios
@@ -394,6 +397,7 @@ class FinanceUseCase(private val repository: GameRepository) {
      */
     suspend fun setTicketPrice(save: GameSave, price: Double): FinanceResult = repository.withTransaction {
         val currentSave = repository.getGameSave() ?: save
+        if (!price.isFinite()) return@withTransaction FinanceResult.Error("Preço de ingresso inválido.")
         val clampedPrice = price.coerceIn(10.0, 300.0)
         val updatedSave = currentSave.copy(ticketPrice = clampedPrice)
         repository.saveGameSave(updatedSave)
