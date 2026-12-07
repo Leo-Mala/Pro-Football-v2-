@@ -87,18 +87,25 @@ class BackupRestoreRoundTripTest {
         val sourceSave = repositorySource.getGameSave()
         val sourceTeams = repositorySource.getAllTeams()
         val sourcePlayers = repositorySource.getAllPlayers()
-        val sourceFixtures = repositorySource.getFixturesForSeason(2027)
+        val sourceFixtures = repositorySource.getAllFixtures()
         val sourceTransactions = repositorySource.getAllTransactions()
         val sourceInstallments = repositorySource.getAllInstallments()
         val sourceLoans = repositorySource.getAllLoans()
         val sourceRecords = repositorySource.getAllHistoricalRecords()
+
+        val sourceLegends = repositorySource.getAllLegends()
+        val sourceOffers = repositorySource.getAllOffers()
+        val sourceOrders = repositorySource.getOrders()
+        val sourceHistory = repositorySource.getAllHistorico()
 
         // 3. Simulação de Restauração em novo banco de dados
         val gson = Gson()
         val json = gson.toJson(SaveBackupData(
             save = sourceSave, teams = sourceTeams, players = sourcePlayers,
             fixtures = sourceFixtures, transactions = sourceTransactions,
-            installments = sourceInstallments, loans = sourceLoans, records = sourceRecords
+            installments = sourceInstallments, loans = sourceLoans, records = sourceRecords,
+            legends = sourceLegends, offers = sourceOffers, orders = sourceOrders,
+            historicoEvolucao = sourceHistory
         ))
         val decoded = gson.fromJson(json, SaveBackupData::class.java)
         assertEquals(1, decoded.backupVersion)
@@ -112,13 +119,17 @@ class BackupRestoreRoundTripTest {
             repositoryRestored.saveInstallments(requireNotNull(decoded.installments))
             repositoryRestored.saveLoans(requireNotNull(decoded.loans))
             requireNotNull(decoded.records).forEach { repositoryRestored.saveRecord(it) }
+            repositoryRestored.saveLegends(requireNotNull(decoded.legends))
+            repositoryRestored.saveOffers(requireNotNull(decoded.offers))
+            requireNotNull(decoded.orders).forEach { repositoryRestored.saveOrder(it) }
+            repositoryRestored.saveHistoricoEvolucaoList(requireNotNull(decoded.historicoEvolucao))
         }
 
         // 4. Verificação de Equivalência Pós-Restauração (100% igual ao estado pré-exportação)
         val restoredSave = repositoryRestored.getGameSave()
         val restoredTeams = repositoryRestored.getAllTeams()
         val restoredPlayers = repositoryRestored.getAllPlayers()
-        val restoredFixtures = repositoryRestored.getFixturesForSeason(2027)
+        val restoredFixtures = repositoryRestored.getAllFixtures()
         val restoredTransactions = repositoryRestored.getAllTransactions()
         val restoredInstallments = repositoryRestored.getAllInstallments()
         val restoredLoans = repositoryRestored.getAllLoans()
@@ -145,5 +156,9 @@ class BackupRestoreRoundTripTest {
 
         assertEquals("Records devem ter o mesmo tamanho", sourceRecords.size, restoredRecords.size)
         assertEquals("Records devem ser exatamente iguais", sourceRecords, restoredRecords)
+        assertEquals(sourceLegends, repositoryRestored.getAllLegends())
+        assertEquals(sourceOffers, repositoryRestored.getAllOffers())
+        assertEquals(sourceOrders, repositoryRestored.getOrders())
+        assertEquals(sourceHistory, repositoryRestored.getAllHistorico())
     }
 }
