@@ -27,5 +27,15 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 - Oito testes de conversão e validação de envelope passaram em execução isolada com JUnit 4.13.2. O APK debug também foi compilado localmente com Gradle 8.10.2 e JDK 17.
 - CI 87 aprovado para o commit c096619, com testes unitários, migrações, compilação e upload do APK debug. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47937643266
 
+## Fase 1 — inicialização, migrações e validação de restauração
+- HEAD inicial c275cdf com CI 88 aprovado. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47938918287
+- O rastreamento local mostrou o Robolectric drenando quadros da animação contínua de `pulseGlow` dentro de `ActivityController.visible()`. O smoke test usa vsync simulado de 16 ms e avança três quadros, com asserções de conteúdo visível e atividade em `RESUMED`. A execução isolada passou.
+- A versão 15 é a mais antiga encontrada nas declarações Room do histórico Git acessível (0a0b77a, também 13701a5). A versão 16 aparece em 2b01d27, f253caa e 2f5655a. O único schema exportado no Git é 17. As refs remotas contêm apenas `main` e a branch do PR. A API pública retornou zero releases e a busca no histórico não encontrou bancos SQLite ou APKs versionados.
+- Os jogadores da versão 15 usavam `@Embedded(prefix = "attr_")`. A migração 15→16 converte essas colunas em JSON, preserva os demais campos, IDs e a sequência de IDs, e rejeita estruturas parciais ou valores incompatíveis. A 16→17 ajusta os índices de jogadores e ordens usando as definições versionadas e mantém as linhas.
+- Os testes de migração criam bancos temporários baseados nas entidades comprovadas de 15 e 16 e os reabrem pelo Room para validar o schema de destino. A versão 14 segue coberta apenas pelo teste reduzido existente. Um banco sintético com versão 13 verifica que a ausência de migração preserva o arquivo e seus dados.
+- A importação versionada passou a validar registros antes do Gson e da abertura do slot. A conversão histórica usa a mesma validação de campos. Rejeita campos obrigatórios ausentes, tipos incompatíveis, overflow, IDs repetidos, campos desconhecidos e referências inválidas a clubes. Os testes cobrem chaves repetidas no envelope e em objetos aninhados, inclusive com escape Unicode.
+- As referências históricas a atletas removidos podem permanecer em registros auxiliares. Os arquivos de origem e os formatos históricos documentados foram preservados.
+- A execução local de 19 testes selecionados passou, incluindo inicialização, migrações e restauração. O APK debug compilou com JDK 17 e Gradle 8.10.2.
+
 ## Próxima tarefa
-Ampliar a validação interna dos backups versionados e homologar em aparelho a seleção dos arquivos, a preservação da origem e a restauração. Recuperar schemas Room reais anteriores a 14 para avaliar migrações. A auditoria completa de segurança permanece pendente.
+Obter uma fonte verificável para as versões Room 1 a 14, como APK original ou cópia autorizada de banco para leitura. Avaliar as variantes antigas já rotuladas como Room 17 e homologar a conversão e restauração em aparelho. A auditoria completa de segurança permanece pendente.

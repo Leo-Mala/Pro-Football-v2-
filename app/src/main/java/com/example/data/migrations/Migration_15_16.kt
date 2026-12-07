@@ -10,6 +10,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 val MIGRATION_15_16 = object : Migration(15, 16) {
     override fun migrate(db: SupportSQLiteDatabase) {
+        migrateEmbeddedPlayerAttributes(db)
+
         // 1. Cria a nova tabela transaction_history caso não exista
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS `transaction_history` (

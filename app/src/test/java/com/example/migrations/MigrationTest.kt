@@ -1,21 +1,186 @@
 package com.example.migrations
 
+import android.content.Context
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.AppDatabase
+import com.example.data.Atributos
+import com.example.data.GameRepository
+import com.example.data.GameSave
+import com.example.data.Player
+import com.example.data.Team
+import com.example.data.TransactionRecord
+import com.example.data.TransferOrder
 import com.example.data.migrations.MIGRATION_14_15
 import com.example.data.migrations.MIGRATION_15_16
 import com.example.data.migrations.MIGRATION_16_17
+import com.google.gson.Gson
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MigrationTest {
+
+    private inline fun <T> AppDatabase.useDatabase(block: (AppDatabase) -> T): T =
+        try {
+            block(this)
+        } finally {
+            close()
+        }
+
+    @Test
+    fun roomOpensVersion16AndPreservesRows() = runBlocking {
+        verifyRoomMigration(16)
+    }
+
+    @Test
+    fun roomOpensVersion15AndPreservesEmbeddedAttributes() = runBlocking {
+        verifyRoomMigration(15)
+    }
+
+    private suspend fun verifyRoomMigration(sourceVersion: Int) {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "migration-$sourceVersion-${UUID.randomUUID()}.db"
+        fun open() = AppDatabase.buildDatabaseWithName(context, name)
+
+        val save = GameSave(playerTeamId = 42, bankBalance = 123456789)
+        val team = Team(id = 42, name = "União", city = "Recife", state = "PE", division = 1)
+        val gson = Gson()
+        val attributeValues = gson.toJsonTree(Atributos()).asJsonObject.apply {
+            keySet().sorted().forEachIndexed { index, field -> addProperty(field, index + 51) }
+        }
+        val player = Player(
+            id = 81, teamId = 42, name = "João", age = 21, position = "ATA", force = 72,
+            atributos = gson.fromJson(attributeValues, Atributos::class.java), atributosJson = "{\"passe\":49}"
+        )
+        val transaction = TransactionRecord(
+            id = 12, week = 1, season = 2026, type = "VENDA", description = "Receita",
+            amount = 350000, isIncome = true, timestamp = 123
+        )
+        val order = TransferOrder(
+            id = 19, type = "VENDA", playerId = 81, sellerTeamId = 42,
+            playerName = "João", playerPosition = "ATA", playerForce = 72, offeredPrice = 250000,
+            demandLevel = "medium", status = "pending", week = 1, season = 2026, timestamp = 123
+        )
+        try {
+            open().useDatabase { database ->
+                val repo = GameRepository(database)
+                repo.saveGameSave(save)
+                repo.saveTeams(listOf(team))
+                repo.savePlayers(listOf(player))
+                repo.saveTransaction(transaction)
+                repo.saveOrder(order)
+                val db = database.openHelper.writableDatabase
+
+                // As entidades de 2b01d27 a 2f5655a têm as mesmas colunas nas tabelas
+                // compartilhadas. A versão 16 antecede as duas tabelas financeiras e
+                // declara outros índices em players e nenhum em transfer_orders.
+                db.execSQL("DROP TABLE `transfer_installments`")
+                db.execSQL("DROP TABLE `player_loans`")
+                db.execSQL("DROP INDEX `index_players_teamId_position_force`")
+                db.execSQL("DROP INDEX `index_players_teamId_isStarter`")
+                db.execSQL("DROP INDEX `index_transfer_orders_playerId`")
+                db.execSQL("DROP INDEX `index_transfer_orders_status`")
+                db.execSQL("DROP INDEX `index_transfer_orders_season_week`")
+                if (sourceVersion == 15) {
+                    // 0a0b77a e 13701a5 declaravam Atributos embutido em players.
+                    val createSql = db.query("SELECT sql FROM sqlite_master WHERE name = 'players'").use {
+                        check(it.moveToFirst())
+                        it.getString(0)
+                    }
+                    val attributeColumns = attributeValues.keySet().joinToString { "`attr_$it` INTEGER NOT NULL" }
+                    db.execSQL(createSql.substringAfter('(').let {
+                        "CREATE TABLE players_15 (" + it.replace("`atributos` TEXT NOT NULL", attributeColumns)
+                    })
+                    val originalColumns = db.query("PRAGMA table_info(`players`)").use { cursor ->
+                        val nameIndex = cursor.getColumnIndexOrThrow("name")
+                        buildList {
+                            while (cursor.moveToNext()) add(cursor.getString(nameIndex))
+                        }.filterNot { it == "atributos" }
+                    }
+                    val ordinaryColumns = originalColumns.joinToString { "`$it`" }
+                    val embeddedColumns = attributeValues.keySet().joinToString { "`attr_$it`" }
+                    val embeddedValues = attributeValues.entrySet().joinToString { it.value.asInt.toString() }
+                    db.execSQL(
+                        "INSERT INTO players_15 ($ordinaryColumns, $embeddedColumns) " +
+                            "SELECT $ordinaryColumns, $embeddedValues FROM players"
+                    )
+                    db.execSQL("DROP TABLE `players`")
+                    db.execSQL("ALTER TABLE `players_15` RENAME TO `players`")
+                }
+                db.execSQL("CREATE INDEX `index_players_teamId` ON `players` (`teamId`)")
+                db.execSQL("CREATE INDEX `index_players_position` ON `players` (`position`)")
+                db.execSQL("CREATE INDEX `index_players_isStarter` ON `players` (`isStarter`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_players_originalTeamId` ON `players` (`originalTeamId`)")
+                db.execSQL("UPDATE sqlite_sequence SET seq = 999 WHERE name = 'players'")
+                db.execSQL("DROP TABLE `room_master_table`")
+                db.version = sourceVersion
+            }
+
+            open().useDatabase { database ->
+                val repo = GameRepository(database)
+                assertEquals(17, database.openHelper.writableDatabase.version)
+                assertEquals(save, repo.getGameSave())
+                assertEquals(listOf(team), repo.getAllTeams())
+                assertEquals(listOf(player), repo.getAllPlayers())
+                database.openHelper.writableDatabase.query("SELECT seq FROM sqlite_sequence WHERE name = 'players'").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals(999L, it.getLong(0))
+                }
+                assertEquals(listOf(transaction), repo.getAllTransactions())
+                assertEquals(listOf(order), repo.getOrders())
+                assertTrue(repo.getAllInstallments().isEmpty())
+                assertTrue(repo.getAllLoans().isEmpty())
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun unsupportedVersionLeavesOriginalDatabaseIntact() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "migration-unsupported-${UUID.randomUUID()}.db"
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(name)
+            .callback(object : SupportSQLiteOpenHelper.Callback(13) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    // Marcador sintético para verificar integridade, sem representar um schema histórico.
+                    db.execSQL("CREATE TABLE marker (value TEXT NOT NULL)")
+                    db.execSQL("INSERT INTO marker VALUES ('original')")
+                }
+
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+                    error("A versão do arquivo original mudou.")
+            }).build()
+        val factory = FrameworkSQLiteOpenHelperFactory()
+        try {
+            factory.create(config).use { assertEquals(13, it.writableDatabase.version) }
+            AppDatabase.buildDatabaseWithName(context, name).useDatabase { database ->
+                val failure = assertThrows(IllegalStateException::class.java) {
+                    database.openHelper.writableDatabase
+                }
+                assertTrue(failure.message.orEmpty().contains("from 13 to 17"))
+            }
+            factory.create(config).use { helper ->
+                assertEquals(13, helper.writableDatabase.version)
+                helper.writableDatabase.query("SELECT value FROM marker").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("original", it.getString(0))
+                }
+            }
+        } finally {
+            context.deleteDatabase(name)
+        }
+    }
 
     @Test
     fun testMigrationChainFrom14To17() {
@@ -27,6 +192,10 @@ class MigrationTest {
                     db.execSQL("CREATE TABLE IF NOT EXISTS `game_save` (`id` INTEGER PRIMARY KEY NOT NULL, `coachName` TEXT NOT NULL, `coachReputation` INTEGER NOT NULL, `currentWeek` INTEGER NOT NULL, `currentSeason` INTEGER NOT NULL, `playerTeamId` INTEGER NOT NULL, `bankBalance` INTEGER NOT NULL)")
                     db.execSQL("CREATE TABLE IF NOT EXISTS `teams` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `city` TEXT NOT NULL, `state` TEXT NOT NULL, `country` TEXT NOT NULL, `division` INTEGER NOT NULL, `rating` INTEGER NOT NULL)")
                     db.execSQL("CREATE TABLE IF NOT EXISTS `players` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `teamId` INTEGER NOT NULL, `name` TEXT NOT NULL, `age` INTEGER NOT NULL, `position` TEXT NOT NULL, `force` INTEGER NOT NULL)")
+                    // Tabela mínima para exercitar os índices na última etapa da cadeia.
+                    db.execSQL("CREATE TABLE `transfer_orders` (`playerId` INTEGER, `status` TEXT, `season` INTEGER, `week` INTEGER)")
+                    db.execSQL("ALTER TABLE `players` ADD COLUMN `isStarter` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `players` ADD COLUMN `originalTeamId` INTEGER NOT NULL DEFAULT 0")
                     db.execSQL("CREATE TABLE IF NOT EXISTS `transaction_records` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `week` INTEGER NOT NULL, `season` INTEGER NOT NULL, `type` TEXT NOT NULL, `description` TEXT NOT NULL, `amount` INTEGER NOT NULL, `isIncome` INTEGER NOT NULL)")
                 }
 

@@ -73,7 +73,16 @@ class BackupRestoreRoundTripTest {
         assertTrue(viewModel.importSaveFromJson("2", original).isFailure)
         verify(exactly = 0) { saveRepository.getRepositoryForSlot(any()) }
 
-        val converted = LegacyBackupConverter.convert(original, 1234).toString()
+        val convertedBackup = LegacyBackupConverter.convert(original, 1234)
+        val converted = convertedBackup.toString()
+        val corrupt = convertedBackup.deepCopy().apply {
+            getAsJsonArray("loans")[0].asJsonObject.remove("status")
+        }
+        assertTrue(viewModel.importSaveFromJson("2", corrupt.toString()).isFailure)
+        assertEquals(existingSave, repositoryRestored.getGameSave())
+        assertEquals(otherSlotSave, repositorySource.getGameSave())
+        verify(exactly = 0) { saveRepository.getRepositoryForSlot(any()) }
+
         val database = dbRestored.openHelper.writableDatabase
         database.execSQL(
             "CREATE TRIGGER reject_loan BEFORE INSERT ON player_loans " +

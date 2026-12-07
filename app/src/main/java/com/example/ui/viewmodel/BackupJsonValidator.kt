@@ -15,6 +15,9 @@ internal object BackupJsonValidator {
         "loans", "legends", "offers", "orders", "historicoEvolucao"
     )
 
+    private val envelopeKeys = collections.toSet() +
+        setOf("save", "backupVersion", "databaseVersion", "appVersion", "createdAt")
+
     fun parse(json: String): JsonObject {
         val root = parseObject(json)
         for (key in listOf("backupVersion", "databaseVersion")) {
@@ -23,6 +26,24 @@ internal object BackupJsonValidator {
                 value.asString.toIntOrNull() != null) { "Versão ausente ou inválida: $key" }
         }
         validateCollections(root, collections)
+        return root
+    }
+
+    fun parseForRestore(json: String): JsonObject {
+        val root = parse(json)
+        val backupVersion = root.get("backupVersion").asInt
+        val databaseVersion = root.get("databaseVersion").asInt
+        require(backupVersion == 1 && databaseVersion in 1..17) { "Versão de backup incompatível." }
+        require(envelopeKeys.containsAll(root.keySet())) { "Campo desconhecido no envelope do backup." }
+        root.get("appVersion")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isString) { "Versão do aplicativo inválida." }
+        }
+        root.get("createdAt")?.let {
+            require(it.isJsonPrimitive && it.asJsonPrimitive.isNumber && it.asString.toLongOrNull() != null) {
+                "Data do backup inválida."
+            }
+        }
+        BackupRecordValidator.validate(root, collections)
         return root
     }
 
@@ -35,12 +56,17 @@ internal object BackupJsonValidator {
         }
     }
 
-    fun parseObject(json: String): JsonObject = JsonReader(StringReader(json)).use { reader ->
-        reader.isLenient = false
-        val value = readValue(reader, 0)
-        require(reader.peek() == JsonToken.END_DOCUMENT) { "Conteúdo extra no backup." }
-        require(value.isJsonObject) { "Backup deve ser um objeto JSON." }
-        value.asJsonObject
+    const val MAX_JSON_CHARS = 32_000_000
+
+    fun parseObject(json: String): JsonObject {
+        require(json.length <= MAX_JSON_CHARS) { "O backup excede o limite de 32 milhões de caracteres." }
+        return JsonReader(StringReader(json)).use { reader ->
+            reader.isLenient = false
+            val value = readValue(reader, 0)
+            require(reader.peek() == JsonToken.END_DOCUMENT) { "Conteúdo extra no backup." }
+            require(value.isJsonObject) { "Backup deve ser um objeto JSON." }
+            value.asJsonObject
+        }
     }
 
     private val primitiveAdapter = Gson().getAdapter(JsonElement::class.java)

@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.example.ui.viewmodel.BackupJsonValidator
 import com.example.ui.viewmodel.LegacyBackupConverter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +78,7 @@ internal fun LegacyBackupConversionButton() {
                                 while (true) {
                                     val count = reader.read(buffer)
                                     if (count == -1) break
-                                    require(length + count <= 32_000_000) {
+                                    require(length + count <= BackupJsonValidator.MAX_JSON_CHARS) {
                                         "O backup excede o limite de 32 milhões de caracteres."
                                     }
                                     append(buffer, 0, count)
