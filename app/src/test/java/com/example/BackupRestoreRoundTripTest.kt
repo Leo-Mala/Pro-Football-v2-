@@ -69,7 +69,8 @@ class BackupRestoreRoundTripTest {
         repositorySource.savePlayers(listOf(p1, p2))
 
         val f1 = Fixture(id = 501L, season = 2027, week = 1, homeTeamId = 100L, awayTeamId = 101L, competitionType = "SERIE_A", isPlayed = true, homeScore = 3, awayScore = 1)
-        repositorySource.saveFixtures(listOf(f1))
+        val previousSeasonFixture = f1.copy(id = 502L, season = 2026, homeScore = 1, awayScore = 2)
+        repositorySource.saveFixtures(listOf(f1, previousSeasonFixture))
 
         val t1 = TransactionRecord(id = 1, week = 1, season = 2027, type = "PRIZE", description = "Prêmio de Vitória", amount = 100000, isIncome = true)
         repositorySource.saveTransaction(t1)
@@ -88,6 +89,8 @@ class BackupRestoreRoundTripTest {
         val sourceTeams = repositorySource.getAllTeams()
         val sourcePlayers = repositorySource.getAllPlayers()
         val sourceFixtures = repositorySource.getAllFixtures()
+        assertEquals(setOf(501L, 502L), sourceFixtures.map { it.id }.toSet())
+        assertEquals(setOf(2026, 2027), sourceFixtures.map { it.season }.toSet())
         val sourceTransactions = repositorySource.getAllTransactions()
         val sourceInstallments = repositorySource.getAllInstallments()
         val sourceLoans = repositorySource.getAllLoans()
