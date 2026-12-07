@@ -16,7 +16,15 @@ Repositório: https://github.com/Leo-Mala/Pro-Football-v2- ; PR https://github.c
 ## CI
 CI 84 aprovado no fb00f21: https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47873202048 .
 CI 85 do 1ebd1e0 concluído com sucesso, testes unitários e migrações, compilação e upload APK confirmados antes da documentação: https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47926386786 .
-Verificar CI do HEAD atual antes de editar. Nenhum teste em aparelho físico confirmado.
+CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitários e de migração, APK debug e upload do artefato: https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47928404336 . Nenhum teste em aparelho físico confirmado.
+
+## Fase 1 — conversão de backups JSON históricos
+- A tela de carreiras oferece conversão explícita para uma cópia. Ela abre o original para leitura, valida o conteúdo e usa o seletor de documentos para criar a saída. A conversão independe do banco e dos slots.
+- Os formatos sem versão de d3c42f2 e 8e71708 foram conferidos nos exportadores, nos tipos das entidades e em amostras sintéticas serializadas com os DTOs e as entidades daqueles commits. O importador comum ainda exige envelope versionado.
+- A saída usa o formato de backup 1 para o banco de destino 17. A data indica a conversão. A versão Room e a versão do aplicativo que geraram o original são desconhecidas. Coleções que o exportador escolhido não gravava ficam vazias na cópia, com aviso antes de salvar.
+- O conversor rejeita campos ausentes ou incompatíveis, chaves e IDs repetidos e referências inválidas a clubes. Se um arquivo tiver exatamente os campos de um formato histórico, o JSON por si só não comprova sua origem.
+- Há regressões para os dois formatos e um teste do importador real com Room em memória, falha durante o INSERT de empréstimo, rollback e isolamento entre dois repositórios.
+- Oito testes de conversão e validação de envelope passaram em execução isolada com JUnit 4.13.2. A compilação e a suíte Android completa foram iniciadas separadamente.
 
 ## Próxima tarefa
-Investigar entidades e exportadores históricos d3c42f2, 8e71708, 550526c e implementar conversão segura explícita com fixtures reais, sem aceitar silenciosamente backups modernos incompletos. Testar preservação do original, rollback e isolamento. Não alterar main, não fazer merge. A descrição do PR precisa atualização. Auditoria completa de segurança, schemas anteriores a 14 e testes de interface continuam pendentes.
+Ampliar a validação interna dos backups versionados e homologar em aparelho a seleção dos arquivos, a preservação da origem e a restauração. Recuperar schemas Room reais anteriores a 14 para avaliar migrações. A auditoria completa de segurança permanece pendente.

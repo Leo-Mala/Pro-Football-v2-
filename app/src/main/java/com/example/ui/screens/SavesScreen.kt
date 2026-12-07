@@ -95,6 +95,8 @@ fun SavesScreen(viewModel: GameViewModel, onBack: () -> Unit) {
             modifier = Modifier.align(Alignment.Start).padding(bottom = 12.dp)
         )
 
+        LegacyBackupConversionButton()
+
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(16.dp)

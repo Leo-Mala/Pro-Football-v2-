@@ -4,6 +4,14 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.*
+import com.example.data.repository.GameSaveRepository
+import com.example.ui.viewmodel.LegacyBackupConverter
+import com.example.ui.viewmodel.SaveManagerViewModel
+import com.example.util.DefaultDispatcherProvider
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import com.google.gson.Gson
 import com.example.ui.viewmodel.SaveManagerViewModel.SaveBackupData
@@ -44,6 +52,47 @@ class BackupRestoreRoundTripTest {
     fun tearDown() {
         dbSource.close()
         dbRestored.close()
+    }
+
+    @Test
+    fun historicalConversionCanBeImportedWithRollbackAndSlotIsolation() = runBlocking {
+        val saveRepository = mockk<GameSaveRepository>()
+        every { saveRepository.getRepositoryForSlot("2") } returns repositoryRestored
+        val preferences = mockk<GamePreferencesRepository>()
+        coEvery { preferences.loadSaveSlots() } returns emptyList()
+        val viewModel = SaveManagerViewModel(
+            ApplicationProvider.getApplicationContext(), saveRepository, preferences, DefaultDispatcherProvider()
+        )
+        val original = checkNotNull(javaClass.getResourceAsStream("/backups/8e71708.json"))
+            .bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val existingSave = GameSave(coachName = "Carreira no destino")
+        val otherSlotSave = GameSave(coachName = "Outra carreira")
+        repositoryRestored.saveGameSave(existingSave)
+        repositorySource.saveGameSave(otherSlotSave)
+
+        assertTrue(viewModel.importSaveFromJson("2", original).isFailure)
+        verify(exactly = 0) { saveRepository.getRepositoryForSlot(any()) }
+
+        val converted = LegacyBackupConverter.convert(original, 1234).toString()
+        val database = dbRestored.openHelper.writableDatabase
+        database.execSQL(
+            "CREATE TRIGGER reject_loan BEFORE INSERT ON player_loans " +
+                "BEGIN SELECT RAISE(ABORT, 'falha simulada'); END"
+        )
+        assertTrue(viewModel.importSaveFromJson("2", converted).isFailure)
+        assertEquals(existingSave, repositoryRestored.getGameSave())
+        assertTrue(repositoryRestored.getAllTeams().isEmpty())
+        assertTrue(repositoryRestored.getAllInstallments().isEmpty())
+        assertEquals(otherSlotSave, repositorySource.getGameSave())
+
+        database.execSQL("DROP TRIGGER reject_loan")
+        assertEquals(true, viewModel.importSaveFromJson("2", converted).getOrThrow())
+        assertEquals(9007199254740993L, repositoryRestored.getGameSave()!!.bankBalance)
+        assertEquals(7L, repositoryRestored.getAllInstallments().single().id)
+        assertEquals(8L, repositoryRestored.getAllLoans().single().id)
+        assertEquals(otherSlotSave, repositorySource.getGameSave())
+        verify(exactly = 2) { saveRepository.getRepositoryForSlot("2") }
+        verify(exactly = 0) { saveRepository.getRepositoryForSlot("1") }
     }
 
     @Test
