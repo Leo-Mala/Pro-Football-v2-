@@ -1,0 +1,66 @@
+package com.example.ui.viewmodel
+
+import com.example.data.GameRepository
+import com.example.ui.viewmodel.SaveManagerViewModel.SaveBackupData
+import com.google.gson.Gson
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.io.FileOutputStream
+
+internal suspend fun captureSaveBackup(repository: GameRepository): SaveBackupData? =
+    repository.withTransaction {
+        val save = repository.getGameSave() ?: return@withTransaction null
+        SaveBackupData(
+            save = save,
+            teams = repository.getAllTeams(),
+            players = repository.getAllPlayers(),
+            fixtures = repository.getAllFixtures(),
+            records = repository.getAllHistoricalRecords(),
+            transactions = repository.getAllTransactions(),
+            installments = repository.getAllInstallments(),
+            loans = repository.getAllLoans(),
+            legends = repository.getAllLegends(),
+            offers = repository.getAllOffers(),
+            orders = repository.getOrders(),
+            historicoEvolucao = repository.getAllHistorico()
+        )
+    }
+
+internal class SaveCheckpointStore(private val directory: File) {
+    suspend fun capture(slotId: String, repository: GameRepository): SaveBackupData? = writeMutex.withLock {
+        require((1..SaveManagerViewModel.MAX_SAVE_SLOTS).any { slotId == it.toString() }) {
+            "Slot de carreira inválido."
+        }
+        val backup = captureSaveBackup(repository) ?: return@withLock null
+        val json = Gson().toJson(backup)
+        BackupJsonValidator.parseForRestore(json)
+        check(directory.isDirectory || directory.mkdirs()) { "Falha ao criar a pasta de backups locais." }
+
+        writeCheckpointAtomically(File(directory, "slot-$slotId.json")) {
+            it.write(json.toByteArray(Charsets.UTF_8))
+        }
+
+        backup
+    }
+
+    private companion object {
+        val writeMutex = Mutex()
+    }
+}
+
+
+// A publicação ocorre somente depois que os bytes foram gravados e sincronizados.
+internal fun writeCheckpointAtomically(destination: File, write: (FileOutputStream) -> Unit) {
+    val temporary = File.createTempFile(destination.nameWithoutExtension + "-", ".tmp", destination.parentFile)
+    try {
+        FileOutputStream(temporary).use {
+            write(it)
+            it.fd.sync()
+        }
+        // O armazenamento interno do Android usa rename atômico dentro do mesmo diretório.
+        check(temporary.renameTo(destination)) { "Falha ao publicar a cópia de segurança." }
+    } finally {
+        if (temporary.exists()) temporary.delete()
+    }
+}

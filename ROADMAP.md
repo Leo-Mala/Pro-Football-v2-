@@ -1,5 +1,5 @@
 # Plano diretor
-1. Segurança de saves (P0): Conversão explícita, validação do JSON e testes de rollback e isolamento implementados. Prioridades restantes incluem snapshot preventivo por slot, interrupções, fontes das versões Room 1 a 14 e homologação em aparelho. Aceite envolve preservação verificável dos dados, fixtures históricas e testes do fluxo real.
+1. Segurança de saves (P0): Conversão explícita, validação do JSON, cópia transacional por slot e testes de rollback e isolamento implementados. Faltam recuperação da cópia em slot vazio, homologação em aparelho e fontes verificáveis das versões Room 1 a 14. Aceite envolve preservação verificável dos dados, fixtures históricas e testes do fluxo real.
 2. Finanças (P1): conciliação saldo/ledger, aritmética segura, receitas, salários, patrocínios, empréstimos, parcelas, repetição de operações e economia multitemporada. Aceite: invariantes contábeis e testes extremos.
 3. Integridade esportiva: calendário, identidade de partidas, classificação, desempates, acessos, rebaixamentos, competições nacionais/internacionais e transições idempotentes. Aceite: nenhuma partida indevida ou transição duplicada.
 4. Motor de simulação: RNG reproduzível, consistência entre modos, táticas, estatísticas e IA; medir distribuição de gols e vantagem de casa.

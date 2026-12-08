@@ -12,6 +12,7 @@ import android.util.Log
 import com.example.ui.state.DashboardUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -24,6 +25,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
+import java.io.File
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.State
 import com.example.data.repository.GameSaveRepository
@@ -64,6 +66,8 @@ class GameViewModel @Inject constructor(
         val force: Int,
         val potential: Int
     )
+    private val saveCheckpointStore = SaveCheckpointStore(File(application.filesDir, "career-backups"))
+
     // MULTI-SAVE & SESSION SUPPORT
     internal val _currentSaveId = MutableStateFlow<String?>(null)
     val currentSaveId = _currentSaveId.asStateFlow()
@@ -990,7 +994,7 @@ class GameViewModel @Inject constructor(
                     } finally {
                         _isSimulatingSeason.value = false
                         if (_autoSaveEnabled.value) {
-                            performSaveGameInternal(manual = false)
+                            performSaveGameInternal(_currentSaveId.value, manual = false)
                         }
                     }
                 }
@@ -1012,54 +1016,51 @@ class GameViewModel @Inject constructor(
         }
     }
 
-    fun backupCurrentDatabase() {
-        val saveId = _currentSaveId.value ?: return
-        val context = getApplication<Application>().applicationContext
-        val dbName = if (saveId == "1") "brasfut_retro_database" else "brasfut_retro_database_$saveId"
-        val dbFile = context.getDatabasePath(dbName)
-        if (dbFile.exists()) {
-            val backupFile = context.getDatabasePath("${dbName}_backup")
-            try {
-                dbFile.inputStream().use { input ->
-                    backupFile.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e("GameViewModel", "Erro ao fazer backup local do banco", e)
-            }
-        }
-    }
-
-    private suspend fun performSaveGameInternal(manual: Boolean, onComplete: (() -> Unit)? = null) {
+    private suspend fun performSaveGameInternal(
+        slotId: String?,
+        manual: Boolean,
+        onComplete: (() -> Unit)? = null
+    ) {
         try {
-            backupCurrentDatabase()
-            val save = repo.getGameSave()
+            val saveId = checkNotNull(slotId) { "Nenhum save ativo selecionado." }
+            val slotRepository = saveRepository.getRepositoryForSlot(saveId)
+            val checkpoint = try {
+                saveCheckpointStore.capture(saveId, slotRepository)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("GameViewModel", "Erro ao criar a cópia local do slot $saveId", error)
+                null
+            }
+
+            val save = checkpoint?.save ?: slotRepository.getGameSave()
             if (save != null) {
-                val team = repo.getTeam(save.playerTeamId)
+                val team = checkpoint?.teams?.firstOrNull { it.id == save.playerTeamId }
+                    ?: slotRepository.getTeam(save.playerTeamId)
                 updateSlotMetadata(
-                    saveId = _currentSaveId.value ?: "1",
+                    saveId = saveId,
                     coachName = save.coachName,
                     teamName = team?.name ?: "Sem Clube",
                     season = save.currentSeason,
                     week = save.currentWeek,
                     balance = save.bankBalance
                 )
-                withContext(Dispatchers.Main) {
-                    _saveStatus.value = if (manual) "Jogo salvo manualmente com sucesso!" else "Jogo salvo automaticamente..."
+                val message = when {
+                    checkpoint == null -> "Jogo salvo. Falha ao criar a cópia de segurança."
+                    manual -> "Jogo salvo manualmente com sucesso!"
+                    else -> "Jogo salvo automaticamente..."
                 }
+                withContext(Dispatchers.Main) { _saveStatus.value = message }
                 delay(3000)
                 withContext(Dispatchers.Main) {
-                    if (_saveStatus.value == (if (manual) "Jogo salvo manualmente com sucesso!" else "Jogo salvo automaticamente...")) {
-                        _saveStatus.value = null
-                    }
+                    if (_saveStatus.value == message) _saveStatus.value = null
                 }
             }
-            withContext(Dispatchers.Main) {
-                onComplete?.invoke()
-            }
-        } catch (e: Exception) {
-            Log.e("GameViewModel", "Erro ao salvar o jogo", e)
+            withContext(Dispatchers.Main) { onComplete?.invoke() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.e("GameViewModel", "Erro ao salvar o jogo", error)
             withContext(Dispatchers.Main) {
                 _saveStatus.value = "Erro ao salvar o jogo."
             }
@@ -1067,9 +1068,10 @@ class GameViewModel @Inject constructor(
     }
 
     fun saveGame(manual: Boolean, onComplete: (() -> Unit)? = null) {
+        val slotId = _currentSaveId.value
         viewModelScope.launch(Dispatchers.IO) {
             simulationMutex.withLock {
-                performSaveGameInternal(manual, onComplete)
+                performSaveGameInternal(slotId, manual, onComplete)
             }
         }
     }

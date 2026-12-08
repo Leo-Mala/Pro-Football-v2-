@@ -4,7 +4,7 @@ Base main 5ae21a65cfa39f8498ef12c4ef0e6f0c68e44717; PR #1. Revisão de árvore e
 | Gravidade | Evidência / problema | Ação |
 |---|---|---|
 | P0 | As declarações Room disponíveis começam na versão 15. As variantes da versão 17 têm colunas iguais e três conjuntos declarados de índices de jogadores e ordens (8e71708, 5887109 e f9e263a). | A migração para 18 reconcilia os índices. Validar atualização em aparelho e recuperar fontes das versões 1 a 14. |
-| P0 | `GameViewModel.backupCurrentDatabase` copia o arquivo principal com Room aberto e usa um nome divergente do configurado em `SlotDatabaseFactory` para os slots secundários. | Substituir a cópia por snapshot transacional por slot com publicação atômica. Verificar commits no WAL, falha de gravação e isolamento. |
+| P0 | A antiga cópia do SQLite aberto omitia o WAL e usava um nome diferente para slots secundários. O salvamento passou a gerar JSON validado a partir de uma transação por slot. | Expor a recuperação da cópia em um slot vazio e homologar interrupções em aparelho. |
 | P0 | A restauração em `SaveManagerViewModel` valida envelope, campos, IDs e referências antes de abrir o slot. O rollback foi exercitado em teste. A tela oferece conversão de arquivos históricos. | Homologar o fluxo de arquivo no aparelho e concluir o backup preventivo. |
 | P1 | usecase/FinanceUseCase.kt: piso de saldo -1 bilhão e aritmética semanal sem proteção uniforme | Conciliar saldo e lançamentos, testar overflow, idempotência e política de dívida |
 | P1 | usecase/SimulateWeekUseCase.kt: clubes fictícios Time A/B quando referência ausente; pênaltis usam Random global apesar de placar com seed | Rejeitar referências inválidas, usar RNG consistente |

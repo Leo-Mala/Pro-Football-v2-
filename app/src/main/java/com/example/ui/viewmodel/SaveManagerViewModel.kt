@@ -1,6 +1,5 @@
 package com.example.ui.viewmodel
 
-import com.example.data.SAVE_DATABASE_VERSION
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -18,6 +17,7 @@ import com.example.data.HistoricoEvolucao
 import com.example.data.TransferOrder
 import com.example.data.TransferInstallment
 import com.example.data.PlayerLoan
+import com.example.data.SAVE_DATABASE_VERSION
 import com.example.data.repository.GameSaveRepository
 import com.example.data.GamePreferencesRepository
 import com.example.data.model.SaveSlotMetadata
@@ -269,39 +269,8 @@ class SaveManagerViewModel @Inject constructor(
     suspend fun exportSaveToJson(slotId: String): Result<String> = withContext(dispatchers.io) {
         runCatching {
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
-            val backup = repo.withTransaction {
-                val save = repo.getGameSave() ?: throw IllegalStateException("Save não encontrado no slot $slotId")
-                val teams = repo.getAllTeams()
-                val players = repo.getAllPlayers()
-                val fixtures = repo.getAllFixtures()
-                val records = repo.getAllHistoricalRecords()
-                val transactions = repo.getAllTransactions()
-                val installments = repo.getAllInstallments()
-                val loans = repo.getAllLoans()
-                val legends = repo.getAllLegends()
-                val offers = repo.getAllOffers()
-                val orders = repo.getOrders()
-                val historico = repo.getAllHistorico()
-
-                SaveBackupData(
-                    backupVersion = 1,
-                    databaseVersion = SAVE_DATABASE_VERSION,
-                    appVersion = "1.0",
-                    createdAt = System.currentTimeMillis(),
-                    save = save,
-                    teams = teams,
-                    players = players,
-                    fixtures = fixtures,
-                    records = records,
-                    transactions = transactions,
-                    installments = installments,
-                    loans = loans,
-                    legends = legends,
-                    offers = offers,
-                    orders = orders,
-                    historicoEvolucao = historico
-                )
-            }
+            val backup = captureSaveBackup(repo)
+                ?: throw IllegalStateException("Save não encontrado no slot $slotId")
             Gson().toJson(backup)
         }.onFailure { e ->
             Log.e("SaveManagerViewModel", "Erro ao exportar save do slot $slotId", e)

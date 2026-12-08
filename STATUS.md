@@ -45,5 +45,13 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 - Os testes de atualização usam bancos temporários construídos a partir do schema atual e das diferenças de índices comprovadas no Git. A migração preserva a sequência, jogadores, ordens, transações, parcelas e empréstimos. A validação em aparelho e as fontes das versões antigas seguem pendentes.
 - Suíte local completa aprovada com 62 testes, zero falhas e zero testes omitidos. APK debug compilado com Gradle 8.10.2 e JDK 17.
 
+- CI 91 aprovado para 22bd07e, com testes, compilação e upload do APK debug. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47950590980
+
+## Fase 1 — cópia de segurança por slot
+- O salvamento manual e automático captura o mesmo formato JSON do exportador. Todas as tabelas são lidas em uma transação Room do slot escolhido. Isso inclui commits já visíveis no WAL.
+- A cópia JSON é validada, sincronizada e publicada por renomeação no diretório interno `files/career-backups`. Cada slot tem seu arquivo. Uma falha preserva a cópia anterior e aparece no status de salvamento. As antigas cópias binárias são preservadas.
+- A regressão usa um banco temporário em modo WAL, dois slots e uma interrupção de escrita simulada. A próxima validação manual deve usar uma carreira de teste em aparelho.
+- Os quatro testes locais selecionados de cópia e restauração passaram, incluindo a captura de dados confirmados no WAL e a preservação da cópia anterior após falha.
+
 ## Próxima tarefa
-Substituir a cópia do SQLite aberto em `GameViewModel.backupCurrentDatabase` por snapshot transacional por slot, com publicação atômica e regressões para WAL, falhas e isolamento. Preservar as cópias existentes. A Fase 1 permanece aberta para essa entrega, a recuperação de fontes das versões Room 1 a 14 e a homologação em aparelho.
+Expor a recuperação da cópia em um slot vazio pela tela de carreiras e validar a seleção de arquivos e a retomada interrompida em aparelho. Manter a recuperação de fontes Room 1 a 14 como pendência externa. A Fase 1 segue aberta.
