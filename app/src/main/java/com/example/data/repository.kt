@@ -21,6 +21,7 @@ class GameRepository(private val db: AppDatabase) {
     fun getFixturesForWeekFlow(season: Int, week: Int): Flow<List<Fixture>> = db.fixtureDao().getFixturesForWeekFlow(season, week)
 
     suspend fun getGameSave(): GameSave? = db.gameSaveDao().getGameSave()
+    suspend fun containsCareerData(): Boolean = db.gameSaveDao().containsCareerData()
     suspend fun saveGameSave(save: GameSave) = db.gameSaveDao().insertOrUpdate(save)
     suspend fun deleteSave() = db.gameSaveDao().deleteSave()
     

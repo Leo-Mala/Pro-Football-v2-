@@ -25,6 +25,7 @@ import com.example.util.DispatcherProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -308,8 +309,34 @@ class SaveManagerViewModel @Inject constructor(
         return true
     }
 
-    suspend fun importSaveFromJson(slotId: String, jsonStr: String): Result<Boolean> = withContext(dispatchers.io) {
+    private val checkpointStore = SaveCheckpointStore.forApplication(getApplication<Application>())
+
+    internal suspend fun listLocalCheckpointSlots(): List<String> = withContext(dispatchers.io) {
+        checkpointStore.availableSlots()
+    }
+
+    internal suspend fun restoreLocalCheckpoint(sourceSlot: String, destinationSlot: String): Result<Boolean> =
+        withContext(dispatchers.io) {
+            runCatching { checkpointStore.read(sourceSlot) }
+                .mapCatching { restoreBackupInEmptySlot(destinationSlot, it).getOrThrow() }
+                .onFailure { if (it is CancellationException) throw it }
+        }
+
+    internal suspend fun restoreBackupInEmptySlot(slotId: String, json: String): Result<Boolean> =
+        importBackup(slotId, json, requireEmpty = true)
+
+    suspend fun importSaveFromJson(slotId: String, jsonStr: String): Result<Boolean> =
+        importBackup(slotId, jsonStr, requireEmpty = false)
+
+    private suspend fun importBackup(
+        slotId: String,
+        jsonStr: String,
+        requireEmpty: Boolean
+    ): Result<Boolean> = withContext(dispatchers.io) {
         runCatching {
+            if (requireEmpty) {
+                require((1..MAX_SAVE_SLOTS).any { it.toString() == slotId }) { "Slot de carreira inválido." }
+            }
             if (jsonStr.isBlank()) {
                 throw IllegalArgumentException("O conteúdo do backup JSON está vazio.")
             }
@@ -325,18 +352,22 @@ class SaveManagerViewModel @Inject constructor(
 
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
             repo.withTransaction {
-                repo.deleteSave()
-                repo.deleteTeams()
-                repo.deletePlayers()
-                repo.deleteFixtures()
-                repo.deleteRecords()
-                repo.deleteTransactions()
-                repo.deleteInstallments()
-                repo.deleteLoans()
-                repo.deleteLegends()
-                repo.deleteOffers()
-                repo.deleteOrders()
-                repo.deleteAllHistorico()
+                if (requireEmpty) {
+                    check(!repo.containsCareerData()) { "O slot contém dados. Escolha um slot vazio." }
+                } else {
+                    repo.deleteSave()
+                    repo.deleteTeams()
+                    repo.deletePlayers()
+                    repo.deleteFixtures()
+                    repo.deleteRecords()
+                    repo.deleteTransactions()
+                    repo.deleteInstallments()
+                    repo.deleteLoans()
+                    repo.deleteLegends()
+                    repo.deleteOffers()
+                    repo.deleteOrders()
+                    repo.deleteAllHistorico()
+                }
 
                 repo.saveGameSave(backup.save!!)
                 repo.saveTeams(backup.teams ?: emptyList())
@@ -384,10 +415,18 @@ class SaveManagerViewModel @Inject constructor(
                 }
             }
 
+            if (requireEmpty) {
+                val save = requireNotNull(backup.save)
+                val team = requireNotNull(backup.teams).first { it.id == save.playerTeamId }
+                preferencesRepository.updateSlotMetadata(
+                    slotId, save.coachName, team.name, save.currentSeason, save.currentWeek, save.bankBalance
+                )
+            }
             loadSaveSlots()
             _toastMessage.emit("Save restaurado com sucesso!")
             true
         }.onFailure { e ->
+            if (e is CancellationException) throw e
             Log.e("SaveManagerViewModel", "Erro ao importar backup no slot $slotId", e)
             _toastMessage.emit("Erro ao restaurar backup: ${e.localizedMessage ?: "Falha desconhecida"}")
         }

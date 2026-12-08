@@ -11,6 +11,26 @@ interface GameSaveDao {
     @Query("SELECT * FROM game_save WHERE id = 1")
     suspend fun getGameSave(): GameSave?
 
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM game_save
+            UNION ALL SELECT 1 FROM teams
+            UNION ALL SELECT 1 FROM players
+            UNION ALL SELECT 1 FROM fixtures
+            UNION ALL SELECT 1 FROM historical_records
+            UNION ALL SELECT 1 FROM transaction_history
+            UNION ALL SELECT 1 FROM transfer_installments
+            UNION ALL SELECT 1 FROM player_loans
+            UNION ALL SELECT 1 FROM club_legends
+            UNION ALL SELECT 1 FROM coach_offers
+            UNION ALL SELECT 1 FROM transfer_orders
+            UNION ALL SELECT 1 FROM historico_evolucao
+        )
+        """
+    )
+    suspend fun containsCareerData(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(save: GameSave)
 

@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.content.Context
 import com.example.data.GameRepository
 import com.example.ui.viewmodel.SaveManagerViewModel.SaveBackupData
 import com.google.gson.Gson
@@ -29,23 +30,33 @@ internal suspend fun captureSaveBackup(repository: GameRepository): SaveBackupDa
 
 internal class SaveCheckpointStore(private val directory: File) {
     suspend fun capture(slotId: String, repository: GameRepository): SaveBackupData? = writeMutex.withLock {
-        require((1..SaveManagerViewModel.MAX_SAVE_SLOTS).any { slotId == it.toString() }) {
-            "Slot de carreira inválido."
-        }
+        val destination = fileForSlot(slotId)
         val backup = captureSaveBackup(repository) ?: return@withLock null
         val json = Gson().toJson(backup)
         BackupJsonValidator.parseForRestore(json)
         check(directory.isDirectory || directory.mkdirs()) { "Falha ao criar a pasta de backups locais." }
 
-        writeCheckpointAtomically(File(directory, "slot-$slotId.json")) {
+        writeCheckpointAtomically(destination) {
             it.write(json.toByteArray(Charsets.UTF_8))
         }
 
         backup
     }
 
-    private companion object {
-        val writeMutex = Mutex()
+    fun availableSlots(): List<String> = slotIds.filter { fileForSlot(it).isFile }
+
+    fun read(slotId: String): String = BackupJsonValidator.read(fileForSlot(slotId).inputStream())
+
+    private fun fileForSlot(slotId: String): File {
+        require(slotId in slotIds) { "Slot de carreira inválido." }
+        return File(directory, "slot-$slotId.json")
+    }
+
+    companion object {
+        private val writeMutex = Mutex()
+        private val slotIds = (1..SaveManagerViewModel.MAX_SAVE_SLOTS).map { it.toString() }
+
+        fun forApplication(context: Context) = SaveCheckpointStore(File(context.filesDir, "career-backups"))
     }
 }
 

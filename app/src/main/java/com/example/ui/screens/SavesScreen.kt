@@ -27,9 +27,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.GameViewModel
+import com.example.ui.viewmodel.SaveManagerViewModel
 
 @Composable
-fun SavesScreen(viewModel: GameViewModel, onBack: () -> Unit) {
+fun SavesScreen(viewModel: GameViewModel, onBack: () -> Unit, backupViewModel: SaveManagerViewModel? = null) {
     val saveSlots by viewModel.saveSlots.collectAsStateWithLifecycle()
 
     Column(
@@ -96,6 +97,9 @@ fun SavesScreen(viewModel: GameViewModel, onBack: () -> Unit) {
         )
 
         LegacyBackupConversionButton()
+        if (backupViewModel != null) {
+            BackupRecoveryButton(saveSlots.filterNot { it.exists }, backupViewModel, viewModel::loadSaveSlots)
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),

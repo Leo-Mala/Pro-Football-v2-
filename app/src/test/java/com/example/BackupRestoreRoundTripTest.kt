@@ -6,9 +6,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.*
 import com.example.data.repository.GameSaveRepository
 import com.example.ui.viewmodel.LegacyBackupConverter
+import com.example.ui.viewmodel.SaveCheckpointStore
 import com.example.ui.viewmodel.SaveManagerViewModel
 import com.example.util.DefaultDispatcherProvider
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -102,6 +104,62 @@ class BackupRestoreRoundTripTest {
         assertEquals(otherSlotSave, repositorySource.getGameSave())
         verify(exactly = 2) { saveRepository.getRepositoryForSlot("2") }
         verify(exactly = 0) { saveRepository.getRepositoryForSlot("1") }
+    }
+
+    @Test
+    fun recoveryUsesOnlyEmptySlotsAndPreservesLocalCheckpoint() = runBlocking {
+        val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val empty = Room.inMemoryDatabaseBuilder(application, AppDatabase::class.java).build()
+        try {
+            val saveRepository = mockk<GameSaveRepository>()
+            val emptyRepository = GameRepository(empty)
+            every { saveRepository.getRepositoryForSlot("1") } returns repositorySource
+            every { saveRepository.getRepositoryForSlot("2") } returns repositoryRestored
+            every { saveRepository.getRepositoryForSlot("3") } returns emptyRepository
+            val preferences = mockk<GamePreferencesRepository>()
+            coEvery { preferences.loadSaveSlots() } returns emptyList()
+            coEvery { preferences.updateSlotMetadata(any(), any(), any(), any(), any(), any()) } returns Unit
+            val viewModel = SaveManagerViewModel(application, saveRepository, preferences, DefaultDispatcherProvider())
+            val original = checkNotNull(javaClass.getResourceAsStream("/backups/8e71708.json"))
+                .bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val converted = LegacyBackupConverter.convert(original, 1234).toString()
+
+            assertEquals(true, viewModel.restoreBackupInEmptySlot("2", converted).getOrThrow())
+            val store = SaveCheckpointStore.forApplication(application)
+            assertNotNull(store.capture("2", repositoryRestored))
+            val localOriginal = store.read("2")
+            assertTrue("2" in viewModel.listLocalCheckpointSlots())
+
+            val marker = TransactionRecord(
+                id = 99, week = 1, season = 2026, type = "RECEITA", description = "Dado preexistente",
+                amount = 120, isIncome = true, timestamp = 123
+            )
+            repositorySource.saveTransaction(marker)
+            assertNull(repositorySource.getGameSave())
+            assertTrue(viewModel.restoreLocalCheckpoint("2", "1").isFailure)
+            assertEquals(listOf(marker), repositorySource.getAllTransactions())
+            assertNull(repositorySource.getGameSave())
+
+            val emptyDb = empty.openHelper.writableDatabase
+            emptyDb.execSQL(
+                "CREATE TRIGGER reject_loan BEFORE INSERT ON player_loans " +
+                    "BEGIN SELECT RAISE(ABORT, 'falha simulada'); END"
+            )
+            assertTrue(viewModel.restoreLocalCheckpoint("2", "3").isFailure)
+            assertFalse(emptyRepository.containsCareerData())
+            emptyDb.execSQL("DROP TRIGGER reject_loan")
+
+            assertEquals(true, viewModel.restoreLocalCheckpoint("2", "3").getOrThrow())
+            assertEquals(repositoryRestored.getGameSave(), emptyRepository.getGameSave())
+            assertEquals(repositoryRestored.getAllPlayers(), emptyRepository.getAllPlayers())
+            assertEquals(repositoryRestored.getAllLoans(), emptyRepository.getAllLoans())
+            assertTrue(viewModel.restoreBackupInEmptySlot("3", converted).isFailure)
+            assertEquals(localOriginal, store.read("2"))
+            coVerify(exactly = 0) { preferences.updateSlotMetadata("1", any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { preferences.updateSlotMetadata("3", any(), any(), any(), any(), any()) }
+        } finally {
+            empty.close()
+        }
     }
 
     @Test

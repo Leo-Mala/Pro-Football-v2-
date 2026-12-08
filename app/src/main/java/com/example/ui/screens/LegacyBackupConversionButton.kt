@@ -20,7 +20,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStreamReader
 
 @Composable
 internal fun LegacyBackupConversionButton() {
@@ -72,19 +71,7 @@ internal fun LegacyBackupConversionButton() {
                         val input = checkNotNull(resolver.openInputStream(source)) {
                             "Não foi possível abrir o backup original."
                         }
-                        val json = InputStreamReader(input, Charsets.UTF_8.newDecoder()).buffered().use { reader ->
-                            val buffer = CharArray(8192)
-                            buildString {
-                                while (true) {
-                                    val count = reader.read(buffer)
-                                    if (count == -1) break
-                                    require(length + count <= BackupJsonValidator.MAX_JSON_CHARS) {
-                                        "O backup excede o limite de 32 milhões de caracteres."
-                                    }
-                                    append(buffer, 0, count)
-                                }
-                            }
-                        }
+                        val json = BackupJsonValidator.read(input)
                         LegacyBackupConverter.convert(json, System.currentTimeMillis()).toString()
                     }
                     pending = source to converted

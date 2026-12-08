@@ -7,6 +7,8 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
+import java.io.InputStream
+import java.io.InputStreamReader
 import java.io.StringReader
 
 /** Validate the serialized envelope before Gson can supply defaults for missing fields. */
@@ -69,6 +71,19 @@ internal object BackupJsonValidator {
             value.asJsonObject
         }
     }
+
+    fun read(input: InputStream): String =
+        InputStreamReader(input, Charsets.UTF_8.newDecoder()).buffered().use { reader ->
+            val buffer = CharArray(8192)
+            buildString {
+                while (true) {
+                    val count = reader.read(buffer)
+                    if (count == -1) break
+                    require(length + count <= MAX_JSON_CHARS) { "O backup excede o limite de 32 milhões de caracteres." }
+                    append(buffer, 0, count)
+                }
+            }
+        }
 
     private val primitiveAdapter = Gson().getAdapter(JsonElement::class.java)
 

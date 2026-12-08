@@ -25,7 +25,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
-import java.io.File
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.State
 import com.example.data.repository.GameSaveRepository
@@ -66,7 +65,7 @@ class GameViewModel @Inject constructor(
         val force: Int,
         val potential: Int
     )
-    private val saveCheckpointStore = SaveCheckpointStore(File(application.filesDir, "career-backups"))
+    private val saveCheckpointStore = SaveCheckpointStore.forApplication(application)
 
     // MULTI-SAVE & SESSION SUPPORT
     internal val _currentSaveId = MutableStateFlow<String?>(null)

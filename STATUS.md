@@ -53,5 +53,12 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 - A regressão usa um banco temporário em modo WAL, dois slots e uma interrupção de escrita simulada. A próxima validação manual deve usar uma carreira de teste em aparelho.
 - Os quatro testes locais selecionados de cópia e restauração passaram, incluindo a captura de dados confirmados no WAL e a preservação da cópia anterior após falha.
 
-## Próxima tarefa
-Expor a recuperação da cópia em um slot vazio pela tela de carreiras e validar a seleção de arquivos e a retomada interrompida em aparelho. Manter a recuperação de fontes Room 1 a 14 como pendência externa. A Fase 1 segue aberta.
+- Suíte local completa aprovada com 64 testes e APK debug compilado. CI 92 aprovado para a07f55b, com testes, compilação e upload do APK. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47952410071
+
+## Fase 1 — recuperação em um slot vazio
+- A tela de carreiras permite escolher uma cópia local ou um JSON versionado e restaurá-lo em um slot vazio. O fluxo valida o arquivo antes de abrir o slot e consulta todas as tabelas do destino dentro da transação Room. Um destino com qualquer linha é protegido, inclusive quando os metadados indicam vazio ou a tabela principal está vazia.
+- A recuperação usa leitura UTF-8 com limite, mantém o arquivo de origem e registra os metadados do novo slot depois do commit. Os cenários automatizados usam bancos temporários.
+- Seis testes selecionados passaram, incluindo recuperação do JSON e da cópia local, proteção de dados auxiliares, rollback após uma falha de gravação e inicialização.
+
+## Próximo ponto de retomada
+Fase 1 em aberto. Homologar em aparelho com uma carreira descartável: gerar uma cópia, restaurá-la em outro slot e conferir a recusa de um destino ocupado. Exercitar a seleção de arquivo e uma interrupção durante a recuperação. Para os bancos Room 1 a 14, obter APK original ou cópia autorizada do banco para leitura e validar o schema antes de acrescentar migração. Avançar à Fase 2 somente após os critérios de aceite da Fase 1 estarem comprovados.
