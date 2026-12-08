@@ -49,15 +49,19 @@ internal fun BackupRecoveryButton(
         scope.launch {
             try {
                 restore().getOrThrow()
-                destination = null
-                onRestored()
-                Toast.makeText(context, "Carreira restaurada.", Toast.LENGTH_LONG).show()
+                withContext(Dispatchers.Main.immediate) {
+                    destination = null
+                    onRestored()
+                    Toast.makeText(context, "Carreira restaurada.", Toast.LENGTH_LONG).show()
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                Toast.makeText(
-                    context, error.localizedMessage ?: "Falha ao restaurar a carreira.", Toast.LENGTH_LONG
-                ).show()
+                withContext(Dispatchers.Main.immediate) {
+                    Toast.makeText(
+                        context, error.localizedMessage ?: "Falha ao restaurar a carreira.", Toast.LENGTH_LONG
+                    ).show()
+                }
             } finally {
                 busy = false
             }

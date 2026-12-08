@@ -68,5 +68,10 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 - Suíte local completa aprovada em modo offline com 65 testes, zero falhas e zero omitidos. O teste de estresse confirmou 38.000 partidas e terminou em 217,9 segundos nessa execução. APK debug compilado.
 - CI 94 aprovado para b236c70, com suíte completa, compilação e upload do APK debug. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48035571661
 
+## Fase 1 — regressão da recuperação pela interface
+- CI 95 aprovado no HEAD de partida bacd443. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48036985575
+- O teste Compose percorre a escolha do slot 3, recebe um URI pela integração do seletor, restaura em Room temporário e confere o saldo, o empréstimo e o arquivo original. Reproduziu uma falha do Toast fora da thread principal. A correção despacha o resultado visual na thread principal do Android. A execução direcionada passou.
+- O seletor do sistema e os eventos de hardware são simulados no teste. ADB sem aparelho conectado e diretórios de anexos sem novos artefatos históricos.
+
 ## Próximo ponto de retomada
 Fase 1 em aberto. Último commit de código validado b236c70. ADB executado sem aparelho conectado no ambiente atual. Homologar em aparelho com uma carreira descartável: gerar uma cópia, restaurá-la em outro slot e conferir a recusa de um destino ocupado. Exercitar a seleção de arquivo e uma interrupção durante a recuperação. Para os bancos Room 1 a 14, obter APK original ou cópia autorizada do banco para leitura e validar o schema antes de acrescentar migração. Avançar à Fase 2 somente após os critérios de aceite da Fase 1 estarem comprovados.
