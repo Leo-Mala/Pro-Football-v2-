@@ -20,3 +20,20 @@ Riscos a investigar, não bugs confirmados nesta revisão: limpeza de fixtures d
 - 550526c: backupVersion 1, databaseVersion 17, appVersion, createdAt e todas as coleções, incluindo legends, offers, orders, historicoEvolucao.
 - f9e263a: DTO nullable, exportador continua emitindo todas as coleções.
 Não inferir versão Room de JSON sem versão. Um arquivo moderno truncado pode parecer legado: exigir conversão explícita, preservar original, verificar campos históricos e não preencher dados desconhecidos silenciosamente. Investigar entidades históricas e defaults reais antes de converter. O fluxo de conversão explícita aceita os dois envelopes históricos comprovados. A restauração versionada valida chaves duplicadas, campos internos, IDs e referências a clubes. Há regressão com falha durante a importação e verificação do rollback em Room.
+
+## Auditoria de 08/12/2026 — HEAD 0b2e0b1
+
+Inventário com SHA-256 e verificações de formato para os 174 arquivos versionados. Revisão manual dos fluxos de maior risco, incluindo as oito áreas do plano diretor. O CI 102 aprovou o HEAD e o PR #1 está em rascunho. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48089897192
+
+| Prioridade | Achado | Próxima ação |
+|---|---|---|
+| P0 | Com 76.320 jogadores, só os 47 campos obrigatórios de cada jogador geram pelo menos 55.713.600 caracteres em JSON. O limite para publicar e recuperar a cópia é de 32 milhões. | Reproduzir com o catálogo completo em banco temporário. Validar cópia, restauração, memória e atomicidade. |
+| P0 | A criação de carreira reconstrói o catálogo e limpa as tabelas do slot. A transação não confirma a ausência de uma carreira existente. Os vídeos mostram Cruzeiro em 98 na seleção e 81 após a criação. | Reproduzir com bancos temporários e proteger slot ocupado e edições do catálogo. |
+| P0 | A preparação de catálogo usa o repositório do slot ativo em cada acesso, inclusive após suspensões. A checagem de geração só ocorre após o seed. | Simular troca de slot durante uma consulta e garantir que as escritas permaneçam no slot de origem. |
+| P0 | O validador de backups aceita capacidade de estádio abaixo de 1.000. A bilheteria usa um intervalo de 1.000 à capacidade do estádio e falha se o limite superior for menor. | Exercitar restauração e rodada em casa. Conferir o comportamento esperado para dados históricos comprovados. |
+| P1 | O fechamento semanal confirma finanças antes das demais etapas e antes de salvar a semana seguinte. Uma interrupção pode permitir repetição dos efeitos financeiros. | Injetar falha entre as etapas e testar retomada. |
+| P1 | Compras parceladas conferem o limite de elenco e de salários antes da transação. | Testar contratações concorrentes e validar limites sob a mesma transação. |
+| P1 | O JAR do Gradle Wrapper versionado falha ao abrir como ZIP, `gradlew` tem modo 100644 e o CI recria o wrapper antes dos testes. Dez WebP de ícones e o PNG de referência falham na decodificação local. | Recuperar binários de fonte comprovada e validar um checkout limpo. |
+| P2 | A preparação do catálogo, o reparo de elencos ao abrir o slot e a publicação separada dos dados da carreira são candidatos a explicar a latência observada nos vídeos. | Medir etapas separadamente em aparelho. |
+
+A auditoria de formato cobre o inventário inteiro. A revisão semântica aprofundada, a instrumentação, a auditoria de dependências e a homologação física seguem pendentes. A evidência Room continua insuficiente para os schemas completos de 1 a 14.

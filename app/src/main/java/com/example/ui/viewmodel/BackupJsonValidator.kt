@@ -10,6 +10,10 @@ import com.google.gson.stream.JsonToken
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.StringReader
+import java.io.FilterReader
+import java.io.Reader
+import com.example.data.GameSave
+import com.example.ui.viewmodel.SaveManagerViewModel.SaveBackupData
 
 /** Validate the serialized envelope before Gson can supply defaults for missing fields. */
 internal object BackupJsonValidator {
@@ -34,10 +38,21 @@ internal object BackupJsonValidator {
 
     fun parseForRestore(json: String): JsonObject {
         val root = parse(json)
+        validateHeader(root)
+        require(envelopeKeys.containsAll(root.keySet())) { "Campo desconhecido no envelope do backup." }
+        BackupRecordValidator.validate(root, collections)
+        return root
+    }
+
+    private fun validateHeader(root: JsonObject) {
+        for (key in listOf("backupVersion", "databaseVersion")) {
+            val value = root.get(key)
+            require(value != null && value.isJsonPrimitive && value.asJsonPrimitive.isNumber &&
+                value.asString.toIntOrNull() != null) { "Versão ausente ou inválida: $key" }
+        }
         val backupVersion = root.get("backupVersion").asInt
         val databaseVersion = root.get("databaseVersion").asInt
         require(backupVersion == 1 && databaseVersion in 1..SAVE_DATABASE_VERSION) { "Versão de backup incompatível." }
-        require(envelopeKeys.containsAll(root.keySet())) { "Campo desconhecido no envelope do backup." }
         root.get("appVersion")?.let {
             require(it.isJsonPrimitive && it.asJsonPrimitive.isString) { "Versão do aplicativo inválida." }
         }
@@ -46,8 +61,98 @@ internal object BackupJsonValidator {
                 "Data do backup inválida."
             }
         }
-        BackupRecordValidator.validate(root, collections)
-        return root
+    }
+
+    // A carreira inicial ultrapassa o teto legado. O leitor moderno retém apenas
+    // um registro JSON por vez, com um limite independente para o documento.
+    private const val MAX_CAREER_CHARS = 256_000_000
+
+    fun utf8(input: InputStream): Reader = InputStreamReader(input, Charsets.UTF_8.newDecoder())
+
+    fun validateCareer(input: Reader) {
+        readCareer(input) { _, _ -> }
+    }
+
+    fun decodeCareer(input: Reader): SaveBackupData {
+        val gson = Gson()
+        var save: GameSave? = null
+        val records = BackupRecordValidator.collections.keys.associateWith { mutableListOf<Any>() }
+        val header = readCareer(input) { key, record ->
+            if (key == "save") {
+                save = gson.fromJson(record, GameSave::class.java)
+            } else {
+                records.getValue(key).add(gson.fromJson(record, BackupRecordValidator.collections.getValue(key)))
+            }
+        }
+        // Os tipos são definidos pelo mesmo mapa usado para desserializar cada coleção.
+        @Suppress("UNCHECKED_CAST")
+        fun <T> list(key: String): List<T> = records.getValue(key) as List<T>
+        return SaveBackupData(
+            backupVersion = header.get("backupVersion").asInt,
+            databaseVersion = header.get("databaseVersion").asInt,
+            appVersion = header.get("appVersion")?.asString ?: "1.0",
+            createdAt = header.get("createdAt")?.asLong ?: System.currentTimeMillis(),
+            save = checkNotNull(save),
+            teams = list("teams"), players = list("players"), fixtures = list("fixtures"),
+            records = list("records"), transactions = list("transactions"),
+            installments = list("installments"), loans = list("loans"),
+            legends = list("legends"), offers = list("offers"), orders = list("orders"),
+            historicoEvolucao = list("historicoEvolucao")
+        )
+    }
+
+    private fun readCareer(input: Reader, onRecord: (String, JsonObject) -> Unit): JsonObject {
+        val bounded = object : FilterReader(input) {
+            private var count = 0
+
+            override fun read(buffer: CharArray, offset: Int, length: Int): Int {
+                val read = super.read(buffer, offset, length)
+                if (read > 0) count += read
+                require(count <= MAX_CAREER_CHARS) { "O backup excede o limite de 256 milhões de caracteres." }
+                return read
+            }
+        }
+        return JsonReader(bounded).use { reader ->
+            val validation = BackupRecordValidator.Validation()
+            val header = JsonObject()
+            val keys = mutableSetOf<String>()
+            reader.beginObject()
+            while (reader.hasNext()) {
+                val key = reader.nextName()
+                require(keys.add(key)) { "Campo duplicado: ${reader.path}" }
+                require(key in envelopeKeys) { "Campo desconhecido no envelope do backup." }
+                when (key) {
+                    "save" -> {
+                        val save = readObject(reader, 1)
+                        validation.save(save)
+                        onRecord(key, save)
+                    }
+                    in collections -> {
+                        require(reader.peek() == JsonToken.BEGIN_ARRAY) { "Coleção ausente ou inválida: $key" }
+                        reader.beginArray()
+                        var index = 0
+                        while (reader.hasNext()) {
+                            val record = readObject(reader, 2)
+                            validation.record(key, index++, record)
+                            onRecord(key, record)
+                        }
+                        reader.endArray()
+                    }
+                    else -> header.add(key, readValue(reader, 1))
+                }
+            }
+            reader.endObject()
+            require(reader.peek() == JsonToken.END_DOCUMENT) { "Conteúdo extra no backup." }
+            require("save" in keys && keys.containsAll(collections)) { "Save ou coleção ausente no backup." }
+            validateHeader(header)
+            validation.finish()
+            header
+        }
+    }
+
+    private fun readObject(reader: JsonReader, depth: Int): JsonObject {
+        require(reader.peek() == JsonToken.BEGIN_OBJECT) { "Registro inválido: ${reader.path}." }
+        return readValue(reader, depth).asJsonObject
     }
 
     fun validateCollections(root: JsonObject, keys: List<String>) {

@@ -32,12 +32,13 @@ internal class SaveCheckpointStore(private val directory: File) {
     suspend fun capture(slotId: String, repository: GameRepository): SaveBackupData? = writeMutex.withLock {
         val destination = fileForSlot(slotId)
         val backup = captureSaveBackup(repository) ?: return@withLock null
-        val json = Gson().toJson(backup)
-        BackupJsonValidator.parseForRestore(json)
         check(directory.isDirectory || directory.mkdirs()) { "Falha ao criar a pasta de backups locais." }
-
-        writeCheckpointAtomically(destination) {
-            it.write(json.toByteArray(Charsets.UTF_8))
+        writeCheckpointAtomically(destination, validate = { temporary ->
+            BackupJsonValidator.validateCareer(BackupJsonValidator.utf8(temporary.inputStream()))
+        }) { output ->
+            val writer = output.bufferedWriter(Charsets.UTF_8)
+            Gson().toJson(backup, SaveBackupData::class.java, writer)
+            writer.flush()
         }
 
         backup
@@ -45,7 +46,7 @@ internal class SaveCheckpointStore(private val directory: File) {
 
     fun availableSlots(): List<String> = slotIds.filter { fileForSlot(it).isFile }
 
-    fun read(slotId: String): String = BackupJsonValidator.read(fileForSlot(slotId).inputStream())
+    fun open(slotId: String) = fileForSlot(slotId).inputStream()
 
     private fun fileForSlot(slotId: String): File {
         require(slotId in slotIds) { "Slot de carreira inválido." }
@@ -62,13 +63,18 @@ internal class SaveCheckpointStore(private val directory: File) {
 
 
 // A publicação ocorre somente depois que os bytes foram gravados e sincronizados.
-internal fun writeCheckpointAtomically(destination: File, write: (FileOutputStream) -> Unit) {
+internal fun writeCheckpointAtomically(
+    destination: File,
+    validate: (File) -> Unit = {},
+    write: (FileOutputStream) -> Unit
+) {
     val temporary = File.createTempFile(destination.nameWithoutExtension + "-", ".tmp", destination.parentFile)
     try {
         FileOutputStream(temporary).use {
             write(it)
             it.fd.sync()
         }
+        validate(temporary)
         // O armazenamento interno do Android usa rename atômico dentro do mesmo diretório.
         check(temporary.renameTo(destination)) { "Falha ao publicar a cópia de segurança." }
     } finally {

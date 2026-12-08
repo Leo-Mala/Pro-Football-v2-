@@ -13,7 +13,6 @@ import com.example.data.Team
 import com.example.data.TransactionRecord
 import com.example.data.TransferInstallment
 import com.example.data.TransferOrder
-import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import java.lang.reflect.Modifier
 
@@ -32,7 +31,7 @@ internal object BackupRecordValidator {
         PlayerLoan::class.java to setOf("buyoutOptionPrice")
     )
 
-    private val collections = mapOf(
+    val collections = mapOf(
         "teams" to Team::class.java,
         "players" to Player::class.java,
         "fixtures" to Fixture::class.java,
@@ -53,66 +52,67 @@ internal object BackupRecordValidator {
         }
 
     fun validate(root: JsonObject, keys: List<String>) {
-        val save = root.getAsJsonObject("save")
-        validateFields(save, GameSave::class.java, "save")
-        require(save.id() == 1L) { "Identificador inválido em save." }
-
+        val validation = Validation()
+        validation.save(root.getAsJsonObject("save"))
         for (key in keys) {
-            val ids = mutableSetOf<Long>()
             root.getAsJsonArray(key).forEachIndexed { index, element ->
-                val record = element.asJsonObject
-                validateFields(record, collections.getValue(key), "$key[$index]")
-                require(record.id() > 0L && ids.add(record.id())) {
-                    "Identificador ausente ou duplicado em $key[$index]."
-                }
+                validation.record(key, index, element.asJsonObject)
             }
         }
-        val teams = root.getAsJsonArray("teams").map { it.asJsonObject.id() }.toSet()
-        require(save.get("playerTeamId").asLong in teams) { "Clube do save não consta no backup." }
-        require(!root.getAsJsonArray("players").isEmpty) { "Backup sem jogadores." }
-        require(save.get("currentWeek").asInt >= 1 && save.get("currentSeason").asInt >= 2000) {
-            "Semana ou temporada inválida."
-        }
-        for (element in root.getAsJsonArray("players")) {
-            val player = element.asJsonObject
-            val teamId = player.get("teamId").asLong
-            require(teamId == 0L || teamId in teams) { "Clube de jogador não consta no backup." }
-            require(player.get("force").asInt in 1..99 && player.get("contractDurationWeeks").asInt >= 0) {
-                "Força ou duração de contrato inválida."
-            }
-        }
-        for (element in root.getAsJsonArray("fixtures")) {
-            val fixture = element.asJsonObject
-            require(fixture.get("homeTeamId").asLong in teams && fixture.get("awayTeamId").asLong in teams) {
-                "Clube de partida não consta no backup."
-            }
-        }
-
-        validateFinanceClubs(root.getAsJsonArray("installments"), "buyerTeamId", "sellerTeamId", teams)
-        validateFinanceClubs(root.getAsJsonArray("loans"), "borrowerTeamId", "ownerTeamId", teams)
-
-        for (key in listOf("legends", "offers")) {
-            root.getAsJsonArray(key)?.forEach { element ->
-                require(element.asJsonObject.get("teamId").asLong in teams) {
-                    "Clube de $key não consta no backup."
-                }
-            }
-        }
+        validation.finish()
     }
 
-    private fun validateFinanceClubs(
-        records: JsonArray?,
-        destinationField: String,
-        sourceField: String,
-        teams: Set<Long>
-    ) {
-        records?.forEach { element ->
-            val record = element.asJsonObject
-            val source = record.get(sourceField).asLong
-            // The historical transfer paths could use a free agent as the source.
-            require(record.get(destinationField).asLong in teams && (source == 0L || source in teams)) {
-                "Clube de parcela ou empréstimo não consta no backup."
+    class Validation {
+        private val ids = collections.keys.associateWith { mutableSetOf<Long>() }
+        private val referencedTeams = mutableSetOf<Long>()
+
+        fun save(save: JsonObject) {
+            validateFields(save, GameSave::class.java, "save")
+            require(save.id() == 1L) { "Identificador inválido em save." }
+            require(save.get("currentWeek").asInt >= 1 && save.get("currentSeason").asInt >= 2000) {
+                "Semana ou temporada inválida."
             }
+            referencedTeams.add(save.get("playerTeamId").asLong)
+        }
+
+        fun record(key: String, index: Int, record: JsonObject) {
+            validateFields(record, collections.getValue(key), "$key[$index]")
+            require(record.id() > 0L && ids.getValue(key).add(record.id())) {
+                "Identificador ausente ou duplicado em $key[$index]."
+            }
+            when (key) {
+                "players" -> {
+                    reference(record, "teamId", allowZero = true)
+                    require(record.get("force").asInt in 1..99 && record.get("contractDurationWeeks").asInt >= 0) {
+                        "Força ou duração de contrato inválida."
+                    }
+                }
+                "fixtures" -> {
+                    reference(record, "homeTeamId")
+                    reference(record, "awayTeamId")
+                }
+                "installments" -> {
+                    reference(record, "buyerTeamId")
+                    reference(record, "sellerTeamId", allowZero = true)
+                }
+                "loans" -> {
+                    reference(record, "borrowerTeamId")
+                    reference(record, "ownerTeamId", allowZero = true)
+                }
+                "legends", "offers" -> reference(record, "teamId")
+            }
+        }
+
+        fun finish() {
+            require(ids.getValue("players").isNotEmpty()) { "Backup sem jogadores." }
+            require(ids.getValue("teams").containsAll(referencedTeams)) {
+                "Clube referenciado não consta no backup."
+            }
+        }
+
+        private fun reference(record: JsonObject, field: String, allowZero: Boolean = false) {
+            val id = record.get(field).asLong
+            if (id != 0L || !allowZero) referencedTeams.add(id)
         }
     }
 

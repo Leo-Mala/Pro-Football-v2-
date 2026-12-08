@@ -316,39 +316,30 @@ class SaveManagerViewModel @Inject constructor(
     }
 
     internal suspend fun restoreLocalCheckpoint(sourceSlot: String, destinationSlot: String): Result<Boolean> =
-        withContext(dispatchers.io) {
-            runCatching { checkpointStore.read(sourceSlot) }
-                .mapCatching { restoreBackupInEmptySlot(destinationSlot, it).getOrThrow() }
-                .onFailure { if (it is CancellationException) throw it }
-        }
+        restoreBackupInEmptySlot(destinationSlot) { checkpointStore.open(sourceSlot) }
 
     internal suspend fun restoreBackupInEmptySlot(slotId: String, json: String): Result<Boolean> =
-        importBackup(slotId, json, requireEmpty = true)
+        importBackup(slotId, requireEmpty = true) { java.io.StringReader(json) }
+
+    internal suspend fun restoreBackupInEmptySlot(
+        slotId: String,
+        open: () -> java.io.InputStream
+    ): Result<Boolean> = importBackup(slotId, requireEmpty = true) { BackupJsonValidator.utf8(open()) }
 
     suspend fun importSaveFromJson(slotId: String, jsonStr: String): Result<Boolean> =
-        importBackup(slotId, jsonStr, requireEmpty = false)
+        importBackup(slotId, requireEmpty = false) { java.io.StringReader(jsonStr) }
 
     private suspend fun importBackup(
         slotId: String,
-        jsonStr: String,
-        requireEmpty: Boolean
+        requireEmpty: Boolean,
+        open: () -> java.io.Reader
     ): Result<Boolean> = withContext(dispatchers.io) {
         runCatching {
             if (requireEmpty) {
                 require((1..MAX_SAVE_SLOTS).any { it.toString() == slotId }) { "Slot de carreira inválido." }
             }
-            if (jsonStr.isBlank()) {
-                throw IllegalArgumentException("O conteúdo do backup JSON está vazio.")
-            }
 
-            val gson = Gson()
-            val backup = gson.fromJson(BackupJsonValidator.parseForRestore(jsonStr), SaveBackupData::class.java)
-                ?: throw IllegalArgumentException("Falha ao desserializar a estrutura JSON do backup.")
-
-            if (!validateBackupIntegrity(backup)) {
-                _toastMessage.emit("Backup inválido ou incompatível.")
-                throw IllegalArgumentException("A estrutura do backup não passou na validação de integridade.")
-            }
+            val backup = BackupJsonValidator.decodeCareer(open())
 
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
             repo.withTransaction {
@@ -408,9 +399,8 @@ class SaveManagerViewModel @Inject constructor(
                 }
 
                 val restoredSave = repo.getGameSave()
-                val restoredTeams = repo.getAllTeams()
-                val restoredPlayers = repo.getAllPlayers()
-                if (restoredSave == null || restoredTeams.isEmpty() || restoredPlayers.isEmpty()) {
+                val restoredTeam = repo.getTeam(backup.save.playerTeamId)
+                if (restoredSave == null || restoredTeam == null || !repo.hasPlayers()) {
                     throw IllegalStateException("Integridade pós-restauração falhou.")
                 }
             }

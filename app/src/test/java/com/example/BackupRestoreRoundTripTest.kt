@@ -57,6 +57,44 @@ class BackupRestoreRoundTripTest {
     }
 
     @Test
+    fun checkpointAndRecoverySupportTheFullPlayerCatalog() = runBlocking {
+        val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val saveRepository = mockk<GameSaveRepository>()
+        every { saveRepository.getRepositoryForSlot("5") } returns repositoryRestored
+        val preferences = mockk<GamePreferencesRepository>()
+        coEvery { preferences.loadSaveSlots() } returns emptyList()
+        coEvery { preferences.updateSlotMetadata(any(), any(), any(), any(), any(), any()) } returns Unit
+        val viewModel = SaveManagerViewModel(application, saveRepository, preferences, DefaultDispatcherProvider())
+        val save = GameSave(coachName = "Treinadora", playerTeamId = 1, bankBalance = 987_654)
+        val teams = (1L..2544L).map { Team(id = it, name = "Clube $it", city = "Recife", state = "PE", division = 1) }
+        val player = Player(teamId = 1, name = "João", age = 23, position = "ATA", force = 99)
+        repositorySource.withTransaction {
+            repositorySource.saveGameSave(save)
+            repositorySource.saveTeams(teams)
+            for (team in teams) {
+                repositorySource.savePlayers(List(30) { index ->
+                    player.copy(id = (team.id - 1) * 30 + index + 1, teamId = team.id)
+                })
+            }
+        }
+
+        val folder = java.nio.file.Files.createTempDirectory("full-catalog-checkpoint").toFile()
+        try {
+            val store = SaveCheckpointStore(folder)
+            assertNotNull(store.capture("4", repositorySource))
+            assertTrue(folder.resolve("slot-4.json").length() > 32_000_000)
+            assertTrue(viewModel.restoreBackupInEmptySlot("5") { store.open("4") }.getOrThrow())
+            assertEquals(save, repositoryRestored.getGameSave())
+            assertEquals(teams, repositoryRestored.getAllTeams().sortedBy { it.id })
+            assertEquals(player.copy(id = 76_320, teamId = 2544), repositoryRestored.getPlayer(76_320))
+            assertEquals(76_320, repositoryRestored.getAllPlayers().size)
+            assertEquals(save, repositorySource.getGameSave())
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun historicalConversionCanBeImportedWithRollbackAndSlotIsolation() = runBlocking {
         val saveRepository = mockk<GameSaveRepository>()
         every { saveRepository.getRepositoryForSlot("2") } returns repositoryRestored
@@ -127,7 +165,7 @@ class BackupRestoreRoundTripTest {
             assertEquals(true, viewModel.restoreBackupInEmptySlot("2", converted).getOrThrow())
             val store = SaveCheckpointStore.forApplication(application)
             assertNotNull(store.capture("2", repositoryRestored))
-            val localOriginal = store.read("2")
+            val localOriginal = store.open("2").bufferedReader().use { it.readText() }
             assertTrue("2" in viewModel.listLocalCheckpointSlots())
 
             val marker = TransactionRecord(
@@ -154,7 +192,7 @@ class BackupRestoreRoundTripTest {
             assertEquals(repositoryRestored.getAllPlayers(), emptyRepository.getAllPlayers())
             assertEquals(repositoryRestored.getAllLoans(), emptyRepository.getAllLoans())
             assertTrue(viewModel.restoreBackupInEmptySlot("3", converted).isFailure)
-            assertEquals(localOriginal, store.read("2"))
+            assertEquals(localOriginal, store.open("2").bufferedReader().use { it.readText() })
             coVerify(exactly = 0) { preferences.updateSlotMetadata("1", any(), any(), any(), any(), any()) }
             coVerify(exactly = 1) { preferences.updateSlotMetadata("3", any(), any(), any(), any(), any()) }
         } finally {

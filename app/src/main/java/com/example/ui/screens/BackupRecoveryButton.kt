@@ -19,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.example.ui.viewmodel.BackupJsonValidator
 import com.example.ui.viewmodel.SaveManagerViewModel
 import com.example.ui.viewmodel.SaveSlot
 import kotlinx.coroutines.CancellationException
@@ -72,13 +71,11 @@ internal fun BackupRecoveryButton(
         val slot = destination
         if (uri != null && slot != null) {
             recover {
-                val json = withContext(Dispatchers.IO) {
-                    val input = checkNotNull(context.contentResolver.openInputStream(uri)) {
+                viewModel.restoreBackupInEmptySlot(slot) {
+                    checkNotNull(context.contentResolver.openInputStream(uri)) {
                         "Falha ao abrir o arquivo de backup."
                     }
-                    BackupJsonValidator.read(input)
                 }
-                viewModel.restoreBackupInEmptySlot(slot, json)
             }
         }
     }

@@ -90,3 +90,19 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 
 ## Próximo ponto de retomada
 Fase 1 em aberto. Último commit de código validado 13e1036. ADB executado sem aparelho conectado no ambiente atual. Homologar em aparelho com uma carreira descartável: gerar uma cópia, restaurá-la em outro slot e conferir a recusa de um destino ocupado. Exercitar a seleção de arquivo, a rotação com o seletor de destino da conversão aberto e uma interrupção durante a recuperação. Para os bancos Room 1 a 14, obter APK original ou cópia autorizada do banco para leitura e validar o schema antes de acrescentar migração. Avançar à Fase 2 somente após os critérios de aceite da Fase 1 estarem comprovados.
+
+## Auditoria de 08/12/2026 — Fase 1 em aberto
+
+- Branch `fix/save-migrations-finance` e PR #1 em rascunho confirmados no GitHub. Último commit publicado `0b2e0b1`, CI 102 aprovado. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48089897192
+- Inventário de 174 arquivos e achados técnicos atualizados em AUDITORIA.md. A prova local invocou o validador compilado com JSON sintético de 55.789.933 caracteres e confirmou a rejeição pelo limite de 32 milhões. O tamanho é um limite inferior para 76.320 jogadores porque a prova usa valores de um único caractere.
+- A criação de carreira reconstrói o catálogo e limpa o destino sem verificar uma carreira existente dentro da transação. O seed de seleção de slot usa um repositório cuja resolução depende do slot ativo. Ambos precisam de regressões com bancos temporários.
+- A nova execução local de `testDebugUnitTest` passou com 70 testes, zero falhas e zero omissões. O StartupSmokeTest levou 4,0 segundos e o teste de 100 temporadas levou 296,1 segundos.
+- `assembleDebug` concluiu com saídas locais reaproveitadas e o APK passou na verificação ZIP. O lint não concluiu porque `espresso-core:3.6.1` não estava no cache e a tentativa online falhou na resolução DNS. A auditoria detectou um JAR versionado inválido do Gradle Wrapper e 11 imagens com falha de decodificação.
+- Retomar pela reprodução da criação de cópia e restauração de uma carreira temporária com o catálogo completo, preservando atomicidade e cópia anterior. Depois, proteger a criação de carreira e o seed contra divergência de metadados e troca de slot. Homologação em aparelho e fontes verificáveis para Room 1 a 14 permanecem pendentes.
+
+## Fase 1 — backups do catálogo completo
+
+- A cópia local grava o JSON versionado num arquivo temporário, valida um registro por vez e só publica a cópia após sincronizar os bytes e validar todo o conteúdo. O leitor moderno usa UTF-8 estrito e limite de 256 milhões de caracteres. A conversão histórica ainda usa o leitor anterior.
+- A recuperação lê diretamente do documento ou da cópia local. Mantém a rejeição de duplicatas, a validação antes de abrir o destino e a transação do slot. A leitura mantém as entidades Kotlin necessárias para a restauração, com apenas um registro JSON em memória por vez.
+- A regressão prepara 2.544 clubes e 76.320 atletas em banco Room temporário e testa checkpoint e recuperação em outro banco. Os 71 testes da suíte passaram, sem falhas ou omissões, e o APK debug compilou. HEAD remoto de referência `0b2e0b1`, CI 102 aprovado.
+- Após validação desta entrega, proteger a criação de carreira em destino ocupado, preservar o catálogo editado e fixar o repositório de origem durante o seed. Depois, testar a restauração com capacidade de estádio incompatível e seguir a ordem de reparos da auditoria.
