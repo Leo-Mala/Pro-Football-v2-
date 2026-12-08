@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.*
 import com.example.usecase.*
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -13,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -20,7 +20,6 @@ class OneHundredSeasonMatchByMatchStressTest {
 
     private lateinit var db: AppDatabase
     private lateinit var repository: GameRepository
-    private lateinit var simulateWeekUseCase: SimulateWeekUseCase
     private lateinit var generateCalendarUseCase: GenerateCalendarUseCase
     private lateinit var databaseIntegrityUseCase: DatabaseIntegrityUseCase
     private lateinit var processTransfersUseCase: ProcessTransfersUseCase
@@ -35,7 +34,6 @@ class OneHundredSeasonMatchByMatchStressTest {
         ).allowMainThreadQueries().build()
 
         repository = GameRepository(db)
-        simulateWeekUseCase = SimulateWeekUseCase(repository)
         generateCalendarUseCase = GenerateCalendarUseCase(repository)
         databaseIntegrityUseCase = DatabaseIntegrityUseCase(repository)
         processTransfersUseCase = ProcessTransfersUseCase(repository)
@@ -132,7 +130,7 @@ class OneHundredSeasonMatchByMatchStressTest {
         )
         repository.saveGameSave(gameSave)
 
-        var totalTitles = 0
+        val matchSeeds = Random(100)
         var totalMatchesSimulated = 0
 
         // Step 2 & 3: Run 100 Seasons match-by-match
@@ -196,10 +194,10 @@ class OneHundredSeasonMatchByMatchStressTest {
                 val weekFixtures = repository.getFixturesForWeek(currentSeason, week)
                 val unplayed = weekFixtures.filter { !it.isPlayed }
 
-                for (f in unplayed) {
-                    // Match simulation logic via GameEngine
-                    val homeTeam = repository.getTeam(f.homeTeamId) ?: cruzeiro
-                    val awayTeam = repository.getTeam(f.awayTeamId) ?: teams[1]
+                val teamsById = repository.getAllTeams().associateBy { it.id }
+                val playedFixtures = unplayed.map { f ->
+                    val homeTeam = teamsById.getValue(f.homeTeamId)
+                    val awayTeam = teamsById.getValue(f.awayTeamId)
                     val homePlayers = repository.getPlayersByTeam(homeTeam.id)
                     val awayPlayers = repository.getPlayersByTeam(awayTeam.id)
 
@@ -207,17 +205,18 @@ class OneHundredSeasonMatchByMatchStressTest {
                         homeTeam = homeTeam,
                         awayTeam = awayTeam,
                         homePlayers = homePlayers,
-                        awayPlayers = awayPlayers
+                        awayPlayers = awayPlayers,
+                        randomSeed = matchSeeds.nextLong()
                     )
 
-                    val playedFixture = f.copy(
+                    f.copy(
                         isPlayed = true,
                         homeScore = homeScore,
                         awayScore = awayScore
                     )
-                    repository.updateFixture(playedFixture)
-                    totalMatchesSimulated++
                 }
+                repository.updateFixtures(playedFixtures)
+                totalMatchesSimulated += playedFixtures.size
 
                 // Process post-match recovery & finances
                 val userPlayers = repository.getPlayersByTeam(cruzeiro.id)
@@ -240,6 +239,7 @@ class OneHundredSeasonMatchByMatchStressTest {
 
             // End of season standings calculation based on actual match engine results
             val seasonFixtures = repository.getFixturesForSeason(currentSeason)
+            assertEquals("Devem existir 380 resultados gravados na temporada $currentSeason", 380, seasonFixtures.count { it.isPlayed })
             val standings = teams.map { team ->
                 val homeMatches = seasonFixtures.filter { it.homeTeamId == team.id && it.isPlayed }
                 val awayMatches = seasonFixtures.filter { it.awayTeamId == team.id && it.isPlayed }
@@ -254,7 +254,6 @@ class OneHundredSeasonMatchByMatchStressTest {
 
             if (championTeam.id == cruzeiro.id) {
                 gameSave = financeUseCase.awardCompetitionPrizeMoney(gameSave, "Campeonato Brasileiro (Série A)", 1)
-                totalTitles++
             }
 
             repository.saveRecord(

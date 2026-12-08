@@ -60,5 +60,11 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 - A recuperação usa leitura UTF-8 com limite, mantém o arquivo de origem e registra os metadados do novo slot depois do commit. Os cenários automatizados usam bancos temporários.
 - Seis testes selecionados passaram, incluindo recuperação do JSON e da cópia local, proteção de dados auxiliares, rollback após uma falha de gravação e inicialização.
 
+## Fase 1 — recuperação do CI 93
+- CI 93 falhou em b965bf7 na preparação do ambiente Robolectric. Sete classes abortaram em `MavenArtifactFetcher` com `IOException` HTTP. O teste de 100 temporadas apareceu como `classMethod FAILED`, antes das asserções. A suíte local do mesmo código concluiu com sucesso e gerou o APK debug. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/47954373186
+- O Gradle prepara os SDKs instrumentados 34 e 35 antes dos testes. O Robolectric resolve os SDKs no diretório de build, e os erros de teste mostram a exceção completa. O workflow existente foi mantido.
+- O teste de 100 temporadas usa uma sequência fixa de seeds para o motor das partidas, exige que os clubes existam e grava os resultados por rodada. Mantém as asserções existentes e confere 380 resultados persistidos em cada temporada.
+- A execução local direcionada aprovou o smoke test e as 100 temporadas, com 38.000 partidas simuladas e 100 registros históricos.
+
 ## Próximo ponto de retomada
 Fase 1 em aberto. Homologar em aparelho com uma carreira descartável: gerar uma cópia, restaurá-la em outro slot e conferir a recusa de um destino ocupado. Exercitar a seleção de arquivo e uma interrupção durante a recuperação. Para os bancos Room 1 a 14, obter APK original ou cópia autorizada do banco para leitura e validar o schema antes de acrescentar migração. Avançar à Fase 2 somente após os critérios de aceite da Fase 1 estarem comprovados.
