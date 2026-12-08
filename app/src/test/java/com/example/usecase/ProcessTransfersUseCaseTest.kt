@@ -8,6 +8,7 @@ import com.example.data.GameRepository
 import com.example.data.GameSave
 import com.example.data.Player
 import com.example.data.Team
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,6 +40,43 @@ class ProcessTransfersUseCaseTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun concurrentInstallmentPurchasesShareTheLastRosterSpot() = runTest {
+        val save = GameSave(playerTeamId = 1, bankBalance = 10_000_000L)
+        val player = Player(id = 101, teamId = 2, name = "Alvo", age = 24, position = "ATA", force = 70)
+        repository.saveGameSave(save)
+        repository.savePlayers((1L..34L).map { player.copy(id = it, teamId = 1) })
+        val candidates = listOf(player, player.copy(id = 102))
+        repository.savePlayers(candidates)
+
+        val results = candidates.map { candidate ->
+            async { useCase.buyPlayerAdvanced(save, candidate, offerPrice = 300_000, installments = 3) }
+        }.map { it.await() }
+
+        assertEquals(1, results.count { it is ProcessTransfersUseCase.TransferResult.Success })
+        assertEquals(1, results.count { it is ProcessTransfersUseCase.TransferResult.Error })
+        assertEquals(35, repository.getPlayerCountByTeam(1))
+        assertEquals(1, repository.getAllInstallments().size)
+        assertEquals(9_900_000L, repository.getGameSave()?.bankBalance)
+    }
+
+    @Test
+    fun saleWithOnePaymentCreditsFirstWeekWithoutCreatingInstallments() = runTest {
+        val save = GameSave(playerTeamId = 1, bankBalance = 1_000_000L)
+        val player = Player(id = 10, teamId = 1, name = "Atleta", age = 24, position = "ATA", force = 70)
+        repository.saveGameSave(save)
+        repository.saveTeams(listOf(Team(id = 2, name = "Destino", city = "Recife", state = "PE", division = 1)))
+        repository.savePlayers(listOf(player))
+
+        val result = useCase.executeInstallmentSale(save, 2, player, 300_000, installments = 1)
+
+        assertTrue(result is ProcessTransfersUseCase.TransferResult.Success)
+        assertEquals(1_300_000L, repository.getGameSave()?.bankBalance)
+        assertEquals(2L, repository.getPlayer(10)?.teamId)
+        assertEquals(300_000L, repository.getAllTransactions().single().amount)
+        assertTrue(repository.getAllInstallments().isEmpty())
     }
 
     @Test

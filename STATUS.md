@@ -124,3 +124,13 @@ Fase 1 em aberto. Último commit de código validado 13e1036. ADB executado sem 
 - Os validadores verificam capacidade, ingresso, valores, prazos e estados de parcelas e empréstimos antes de abrir o destino. Foram mantidos os casos documentados de taxa semanal zero e ausência de opção de compra.
 - Último commit publicado `803970b`, CI 104 aprovado. Após aprovação do CI desta entrega, tornar o fechamento semanal atômico e testar a retomada após falha.
 - Na primeira execução local, o limite de memória do ambiente encerrou um daemon depois da compilação do APK. A nova execução completa, com os daemons ociosos encerrados e limite menor no Gradle, passou com 75 testes, zero falhas e zero omissões. A regressão restaurou o estádio de 999 lugares e conferiu a receita da primeira rodada em casa.
+- Commit publicado `4ad599f`. CI 105 aprovado no mesmo commit, incluindo compilação e upload do APK e PR #1 em rascunho. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48174264229
+
+## Fechamento semanal e concorrência financeira
+
+- Implementação validada localmente. Finanças, contratos, evolução, torneios e avanço de data compartilham a transação Room. Uma segunda solicitação para a mesma semana já encerrada é descartada. As ofertas calculadas durante o fechamento aparecem apenas após o commit.
+- A soma semanal verifica overflow. O piso de dívida existente é mantido e o ajuste fica registrado no extrato para conciliar caixa e lançamentos. Compras e vendas parceladas conferem os limites no destino da transação. Venda em uma prestação registra o recebimento integral sem criar parcela futura.
+- As regressões injetam falha na gravação da nova semana, testam retomada, conciliação no piso, overflow, duas compras concorrentes e pagamento único.
+- Último commit publicado `4ad599f`, CI 105 aprovado. Próximas ações depois do CI: referências do Mundial, consultas e simulação de calendário, Gradle Wrapper e recursos, backup legado de grande volume e medição em aparelho físico.
+- Prioridade P0 descoberta na verificação do calendário real. O Mundial gera 48 partidas e referências a 19 participantes virtuais ausentes da tabela de clubes em 2026 e 2030. A validação atual recusa essas referências. Após aprovação do fechamento semanal, corrigir o reconhecimento dos participantes definidos pelo próprio gerador e repetir o backup com calendário real. O caso de tamanho anterior não continha partidas.
+- A suíte completa passou com 80 testes, zero falhas e zero omissões. O APK debug compilou. O piso de dívida, a tentativa repetida da mesma semana e a rejeição de uma segunda compra para a última vaga ficaram cobertos.

@@ -13,6 +13,7 @@ class FinanceUseCase(private val repository: GameRepository) {
     companion object {
         const val CANONICAL_SEASON_WEEKS = 40
         const val BANK_LOAN_WEEKLY_INTEREST_RATE = 0.002
+        private const val DEBT_LIMIT = -1_000_000_000L
 
         internal fun estimateHomeAttendance(save: GameSave): Int {
             val capacity = save.stadiumCapacity.coerceAtLeast(0)
@@ -75,11 +76,11 @@ class FinanceUseCase(private val repository: GameRepository) {
             0L
         }
 
-        val totalWeeklyIncome = socioRevenue + sponsorRevenue + ticketRevenue
+        val totalWeeklyIncome = Math.addExact(Math.addExact(socioRevenue, sponsorRevenue), ticketRevenue)
         
         // Folha salarial semanal dos jogadores
         val roster = if (userPlayers.isNotEmpty()) userPlayers else repository.getPlayersByTeam(currentSave.playerTeamId)
-        val playerSalaries = roster.sumOf { it.salary }.coerceAtLeast(30000L)
+        val playerSalaries = roster.fold(0L) { total, player -> Math.addExact(total, player.salary) }.coerceAtLeast(30000L)
 
         // Pagamento de juros de empréstimo (0.2% semanal do valor devido)
         val loanInterest = if (currentSave.loanAmount > 0L) (currentSave.loanAmount * BANK_LOAN_WEEKLY_INTEREST_RATE).toLong() else 0L
@@ -103,7 +104,7 @@ class FinanceUseCase(private val repository: GameRepository) {
             val newStatus = if (rem <= 0) "COMPLETED" else "ACTIVE"
 
             if (inst.buyerTeamId == currentSave.playerTeamId) {
-                totalInstallmentPaid += inst.installmentAmount
+                totalInstallmentPaid = Math.addExact(totalInstallmentPaid, inst.installmentAmount)
                 updated = inst.copy(
                     remainingInstallments = rem,
                     nextDueWeek = nextWeek,
@@ -112,7 +113,7 @@ class FinanceUseCase(private val repository: GameRepository) {
                 )
                 updatedInstallments.add(updated)
             } else if (inst.sellerTeamId == currentSave.playerTeamId) {
-                totalInstallmentReceived += inst.installmentAmount
+                totalInstallmentReceived = Math.addExact(totalInstallmentReceived, inst.installmentAmount)
                 updated = inst.copy(
                     remainingInstallments = rem,
                     nextDueWeek = nextWeek,
@@ -130,7 +131,7 @@ class FinanceUseCase(private val repository: GameRepository) {
 
         for (loan in activeLoans) {
             if (loan.borrowerTeamId == currentSave.playerTeamId) {
-                loanFeesPaid += loan.weeklyFee
+                loanFeesPaid = Math.addExact(loanFeesPaid, loan.weeklyFee)
             }
             val rem = loan.remainingWeeks - 1
             val newStatus = if (rem <= 0) "COMPLETED" else "ACTIVE"
@@ -177,9 +178,13 @@ class FinanceUseCase(private val repository: GameRepository) {
             }
         }
 
-        val totalExpenses = playerSalaries + loanInterest + maintenanceCost + academyCost + totalInstallmentPaid + loanFeesPaid
-        val netWeeklyBalance = totalWeeklyIncome + totalInstallmentReceived - totalExpenses
-        val newBankBalance = (currentSave.bankBalance + netWeeklyBalance).coerceAtLeast(-1000000000L)
+        val infrastructureCost = Math.addExact(maintenanceCost, academyCost)
+        val totalExpenses = listOf(playerSalaries, loanInterest, infrastructureCost, totalInstallmentPaid, loanFeesPaid)
+            .fold(0L, Math::addExact)
+        val totalIncome = Math.addExact(totalWeeklyIncome, totalInstallmentReceived)
+        val netWeeklyBalance = Math.subtractExact(totalIncome, totalExpenses)
+        val projectedBalance = Math.addExact(currentSave.bankBalance, netWeeklyBalance)
+        val newBankBalance = projectedBalance.coerceAtLeast(DEBT_LIMIT)
 
         val updatedSave = currentSave.copy(
             bankBalance = newBankBalance,
@@ -197,7 +202,7 @@ class FinanceUseCase(private val repository: GameRepository) {
             repository.updateLoan(loan)
         }
 
-        if (totalWeeklyIncome + totalInstallmentReceived > 0) {
+        if (totalIncome > 0) {
             repository.saveTransaction(
                 TransactionRecord(
                     week = currentSave.currentWeek,
@@ -206,7 +211,7 @@ class FinanceUseCase(private val repository: GameRepository) {
                     description = "Receita Semanal (Sócios: R$ %,d, Patrocínio: R$ %,d, Bilheteria: R$ %,d, Parcelas Rec: R$ %,d)".format(
                         socioRevenue, sponsorRevenue, ticketRevenue, totalInstallmentReceived
                     ),
-                    amount = totalWeeklyIncome + totalInstallmentReceived,
+                    amount = totalIncome,
                     isIncome = true
                 )
             )
@@ -219,10 +224,23 @@ class FinanceUseCase(private val repository: GameRepository) {
                     season = currentSave.currentSeason,
                     type = "DESPESA_SEMANAL",
                     description = "Despesas (Salários: R$ %,d, Juros: R$ %,d, Estádio/Base: R$ %,d, Parcelas Pagas: R$ %,d)".format(
-                        playerSalaries, loanInterest, maintenanceCost + academyCost, totalInstallmentPaid
+                        playerSalaries, loanInterest, infrastructureCost, totalInstallmentPaid
                     ),
                     amount = totalExpenses,
                     isIncome = false
+                )
+            )
+        }
+
+        if (newBankBalance != projectedBalance) {
+            repository.saveTransaction(
+                TransactionRecord(
+                    week = currentSave.currentWeek,
+                    season = currentSave.currentSeason,
+                    type = "AJUSTE_LIMITE_DIVIDA",
+                    description = "Ajuste para o limite de endividamento",
+                    amount = Math.subtractExact(newBankBalance, projectedBalance),
+                    isIncome = true
                 )
             )
         }

@@ -2,7 +2,6 @@ package com.example.ui.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
-import com.example.usecase.DatabaseIntegrityUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -222,26 +221,25 @@ suspend fun GameViewModel.simulateCpuMatchesForCurrentWeek() {
     simulateWeekUseCase.simulateCpuMatchesForWeek(save.currentSeason, save.currentWeek)
 }
 
-suspend fun GameViewModel.generateWeeklyIncomingOffers() {
-    val save = repo.getGameSave() ?: return
-    val userPlayers = repo.getPlayersByTeam(save.playerTeamId)
-    if (userPlayers.size <= 16) return
-    val otherTeams = repo.getAllTeams().filter { it.id != save.playerTeamId }
-    if (otherTeams.isEmpty()) return
+private suspend fun weeklyIncomingOffer(repository: GameRepository, save: GameSave): IncomingOffer? {
+    val userPlayers = repository.getPlayersByTeam(save.playerTeamId)
+    if (userPlayers.size <= 16) return null
+    val otherTeams = repository.getAllTeams().filter { it.id != save.playerTeamId }
+    if (otherTeams.isEmpty()) return null
 
     val seed = (save.currentSeason * 1000L + save.currentWeek * 10L + save.playerTeamId)
     val rand = kotlin.random.Random(seed)
 
     if (rand.nextDouble() < 0.4) {
-        val candidatePlayer = userPlayers.shuffled(rand).firstOrNull() ?: return
-        val buyerTeam = otherTeams.shuffled(rand).firstOrNull() ?: return
+        val candidatePlayer = userPlayers.shuffled(rand).firstOrNull() ?: return null
+        val buyerTeam = otherTeams.shuffled(rand).firstOrNull() ?: return null
         val baseVal = candidatePlayer.calculateMarketValue()
         val variation = 0.85 + (rand.nextDouble() * 0.3)
         val price = (baseVal * variation).toLong().coerceAtLeast(50_000L)
         val offerType = if (rand.nextDouble() < 0.25) "EMPRESTIMO" else "COMPRA"
         val loanWeeks = if (offerType == "EMPRESTIMO") 26 else 0
 
-        val newOffer = IncomingOffer(
+        return IncomingOffer(
             id = com.example.util.TransactionIdGenerator.generateUniqueId(),
             player = candidatePlayer,
             buyerTeamName = buyerTeam.name,
@@ -250,43 +248,22 @@ suspend fun GameViewModel.generateWeeklyIncomingOffers() {
             price = price,
             durationWeeks = loanWeeks
         )
-
-        _incomingOffers.update { current ->
-            val filtered = current.filterNot { it.player.id == candidatePlayer.id }
-            (filtered + newOffer).takeLast(5)
-        }
     }
+    return null
 }
 
 suspend fun GameViewModel.processWeekEndEconomicAndEvolution() {
-    val save = repo.getGameSave() ?: return
-    
-    val currentWeekFixtures = repo.getFixturesForWeek(save.currentSeason, save.currentWeek)
-    val userFixture = currentWeekFixtures.find { it.homeTeamId == save.playerTeamId || it.awayTeamId == save.playerTeamId }
-    val isHomeMatch = userFixture != null && userFixture.homeTeamId == save.playerTeamId
-
-    val userPlayers = repo.getPlayersByTeam(save.playerTeamId)
-    val updatedSave = financeUseCase.processWeeklyFinances(save, isHomeMatch, userPlayers)
-
-    // Process weekly contracts and loans
-    processTransfersUseCase.processWeeklyContractsAndLoans()
-
-    // Generate incoming transfer offers for user players
-    generateWeeklyIncomingOffers()
-
-    // Execute monthly evolution only every 4 weeks (weeks 4, 8, 12, 16, 20, 24, 28, 32, 36, 40)
-    if (save.currentWeek % 4 == 0) {
-        playerEvolutionUseCase.executeMonthlyEvolution(save, "S${save.currentSeason}_W${save.currentWeek}")
+    val repository = repo
+    val save = repository.getGameSave() ?: return
+    var offer: IncomingOffer? = null
+    val closed = com.example.usecase.CloseWeekUseCase(repository).close(save) { closedWeek ->
+        offer = weeklyIncomingOffer(repository, closedWeek)
     }
-
-    // Progress Super Mundial de Clubes knockouts / champion recording
-    SuperMundialSystem.processProgression(save.currentSeason, save.currentWeek, repo)
-
-    if (updatedSave.currentWeek >= 40) {
-        advanceToNextSeason(updatedSave)
-    } else {
-        val nextWeekSave = updatedSave.copy(currentWeek = updatedSave.currentWeek + 1)
-        repo.saveGameSave(nextWeekSave)
+    val incoming = offer
+    if (closed && incoming != null && repository === getActiveRepository()) {
+        _incomingOffers.update { current ->
+            (current.filterNot { it.player.id == incoming.player.id } + incoming).takeLast(5)
+        }
     }
 }
 
@@ -301,15 +278,6 @@ data class SeasonStandingRow(
     var ga: Int = 0
 ) {
     val gd: Int get() = gf - ga
-}
-
-suspend fun GameViewModel.advanceToNextSeason(save: GameSave) {
-    val transitionUseCase = com.example.usecase.SeasonTransitionUseCase(
-        repository = repo,
-        generateCalendarUseCase = generateCalendarUseCase,
-        databaseIntegrityUseCase = com.example.usecase.DatabaseIntegrityUseCase(repo)
-    )
-    transitionUseCase.advanceToNextSeason(save)
 }
 
 private fun calculateSeasonStandings(teams: List<Team>, fixtures: List<Fixture>, compType: String): List<Pair<Team, SeasonStandingRow>> {

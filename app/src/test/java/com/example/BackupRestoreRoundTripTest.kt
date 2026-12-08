@@ -95,6 +95,7 @@ class BackupRestoreRoundTripTest {
         val invalidBackups = listOf(
             converted.deepCopy().apply { getAsJsonObject("save").addProperty("stadiumCapacity", -1) },
             converted.deepCopy().apply { getAsJsonObject("save").addProperty("ticketPrice", -1.0) },
+            converted.deepCopy().apply { getAsJsonObject("save").addProperty("ticketPrice", Double.MAX_VALUE) },
             converted.deepCopy().apply { getAsJsonArray("installments")[0].asJsonObject.addProperty("installmentAmount", -30) },
             converted.deepCopy().apply { getAsJsonArray("installments")[0].asJsonObject.addProperty("remainingInstallments", 0) },
             converted.deepCopy().apply { getAsJsonArray("loans")[0].asJsonObject.addProperty("status", "INVALID") },

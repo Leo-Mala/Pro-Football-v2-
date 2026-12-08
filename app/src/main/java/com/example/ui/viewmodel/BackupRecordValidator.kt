@@ -75,7 +75,7 @@ internal object BackupRecordValidator {
             require(save.get("currentWeek").asInt >= 1 && save.get("currentSeason").asInt >= 2000) {
                 "Semana ou temporada inválida."
             }
-            require(save.get("stadiumCapacity").asInt > 0 && save.get("ticketPrice").asDouble >= 0.0) {
+            require(save.get("stadiumCapacity").asInt > 0 && save.get("ticketPrice").asDouble in 0.0..300.0) {
                 "Capacidade de estádio ou preço de ingresso inválido."
             }
             referencedTeams.add(save.get("playerTeamId").asLong)

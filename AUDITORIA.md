@@ -37,3 +37,8 @@ Inventário com SHA-256 e verificações de formato para os 174 arquivos version
 | P2 | A preparação do catálogo, o reparo de elencos ao abrir o slot e a publicação separada dos dados da carreira são candidatos a explicar a latência observada nos vídeos. | Medir etapas separadamente em aparelho. |
 
 A auditoria de formato cobre o inventário inteiro. A revisão semântica aprofundada, a instrumentação, a auditoria de dependências e a homologação física seguem pendentes. A evidência Room continua insuficiente para os schemas completos de 1 a 14.
+
+## Verificação complementar do calendário real
+
+- P0. A geração original do Mundial em 2026 e 2030 criou 48 partidas por temporada. Em cada temporada, 19 IDs de participantes virtuais foram gerados pelo código do Mundial e não constam dos 2.544 clubes persistidos no catálogo padrão. O validador de backups exige referências a clubes persistidos e recusa esse calendário legítimo. A regressão anterior de 76.320 jogadores exercitou o volume com um catálogo sintético sem partidas.
+- Preservar as identidades definidas pelo gerador do Mundial. Distinguir suas referências comprovadas de IDs ausentes arbitrários e cobrir geração do calendário, backup, restauração e simulação com o catálogo padrão.
