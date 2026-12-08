@@ -184,7 +184,7 @@ class BackupRestoreRoundTripTest {
         ))
         val decoded = gson.fromJson(json, SaveBackupData::class.java)
         assertEquals(1, decoded.backupVersion)
-        assertEquals(17, decoded.databaseVersion)
+        assertEquals(SAVE_DATABASE_VERSION, decoded.databaseVersion)
         repositoryRestored.withTransaction {
             repositoryRestored.saveGameSave(requireNotNull(decoded.save))
             repositoryRestored.saveTeams(requireNotNull(decoded.teams))

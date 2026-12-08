@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import com.example.data.SAVE_DATABASE_VERSION
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -248,7 +249,7 @@ class SaveManagerViewModel @Inject constructor(
 
     data class SaveBackupData(
         val backupVersion: Int = 1,
-        val databaseVersion: Int = 17,
+        val databaseVersion: Int = SAVE_DATABASE_VERSION,
         val appVersion: String = "1.0",
         val createdAt: Long = System.currentTimeMillis(),
         val save: GameSave? = null,
@@ -284,7 +285,7 @@ class SaveManagerViewModel @Inject constructor(
 
                 SaveBackupData(
                     backupVersion = 1,
-                    databaseVersion = 17,
+                    databaseVersion = SAVE_DATABASE_VERSION,
                     appVersion = "1.0",
                     createdAt = System.currentTimeMillis(),
                     save = save,
@@ -309,7 +310,7 @@ class SaveManagerViewModel @Inject constructor(
 
     fun validateBackupIntegrity(backup: SaveBackupData): Boolean {
         if (backup.backupVersion != 1) return false
-        if (backup.databaseVersion !in 1..17) return false
+        if (backup.databaseVersion !in 1..SAVE_DATABASE_VERSION) return false
         if (backup.save == null) return false
         if (backup.teams.isNullOrEmpty()) return false
         if (backup.players.isNullOrEmpty()) return false

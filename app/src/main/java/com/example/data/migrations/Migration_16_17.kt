@@ -54,15 +54,6 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_player_loans_borrowerTeamId` ON `player_loans` (`borrowerTeamId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_player_loans_status` ON `player_loans` (`status`)")
 
-        // A versão 16 declarava os índices individuais em 2b01d27.
-        db.execSQL("DROP INDEX IF EXISTS `index_players_teamId`")
-        db.execSQL("DROP INDEX IF EXISTS `index_players_position`")
-        db.execSQL("DROP INDEX IF EXISTS `index_players_isStarter`")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_players_teamId_position_force` ON `players` (`teamId`, `position`, `force`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_players_teamId_isStarter` ON `players` (`teamId`, `isStarter`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_players_originalTeamId` ON `players` (`originalTeamId`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfer_orders_playerId` ON `transfer_orders` (`playerId`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfer_orders_status` ON `transfer_orders` (`status`)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfer_orders_season_week` ON `transfer_orders` (`season`, `week`)")
+        alignPlayerAndTransferOrderIndices(db)
     }
 }

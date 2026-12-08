@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import com.example.data.SAVE_DATABASE_VERSION
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
@@ -22,7 +23,7 @@ internal object LegacyBackupConverter {
             root.add(key, JsonArray())
         }
         root.addProperty("backupVersion", 1)
-        root.addProperty("databaseVersion", 17)
+        root.addProperty("databaseVersion", SAVE_DATABASE_VERSION)
         root.addProperty("createdAt", convertedAt)
         return root
     }

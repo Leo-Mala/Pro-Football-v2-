@@ -1,7 +1,6 @@
 package com.example.data.local
 
 import android.content.Context
-import androidx.room.Room
 import com.example.data.AppDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
@@ -23,17 +22,7 @@ class SlotDatabaseFactory @Inject constructor(
 
         val dbName = if (slotId == "1") "brasfut_retro_database" else "game_save_slot_$slotId.db"
 
-        val db = Room.databaseBuilder(
-            context.applicationContext,
-            AppDatabase::class.java,
-            dbName
-        )
-            .addMigrations(
-                com.example.data.migrations.MIGRATION_14_15,
-                com.example.data.migrations.MIGRATION_15_16,
-                com.example.data.migrations.MIGRATION_16_17
-            )
-            .build()
+        val db = AppDatabase.buildDatabaseWithName(context, dbName)
 
         databaseCache[slotId] = db
         return db

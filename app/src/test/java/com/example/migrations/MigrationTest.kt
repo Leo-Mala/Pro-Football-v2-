@@ -10,6 +10,9 @@ import com.example.data.Atributos
 import com.example.data.GameRepository
 import com.example.data.GameSave
 import com.example.data.Player
+import com.example.data.PlayerLoan
+import com.example.data.SAVE_DATABASE_VERSION
+import com.example.data.TransferInstallment
 import com.example.data.Team
 import com.example.data.TransactionRecord
 import com.example.data.TransferOrder
@@ -46,7 +49,26 @@ class MigrationTest {
         verifyRoomMigration(15)
     }
 
-    private suspend fun verifyRoomMigration(sourceVersion: Int) {
+    @Test
+    fun roomOpensVersion17WithOriginalIndices() = runBlocking {
+        verifyRoomMigration(17, oldPlayerIndices = true, oldOrderIndices = true)
+    }
+
+    @Test
+    fun roomOpensVersion17WithOnlyUpdatedPlayerIndices() = runBlocking {
+        verifyRoomMigration(17, oldOrderIndices = true)
+    }
+
+    @Test
+    fun roomOpensVersion17WithBothUpdatedIndices() = runBlocking {
+        verifyRoomMigration(17)
+    }
+
+    private suspend fun verifyRoomMigration(
+        sourceVersion: Int,
+        oldPlayerIndices: Boolean = sourceVersion < 17,
+        oldOrderIndices: Boolean = sourceVersion < 17
+    ) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "migration-$sourceVersion-${UUID.randomUUID()}.db"
         fun open() = AppDatabase.buildDatabaseWithName(context, name)
@@ -70,6 +92,16 @@ class MigrationTest {
             playerName = "João", playerPosition = "ATA", playerForce = 72, offeredPrice = 250000,
             demandLevel = "medium", status = "pending", week = 1, season = 2026, timestamp = 123
         )
+        val installment = TransferInstallment(
+            id = 23, playerId = 81, buyerTeamId = 42, sellerTeamId = 43,
+            totalAmount = 900, downPayment = 300, installmentAmount = 300,
+            totalInstallments = 2, remainingInstallments = 1, nextDueWeek = 2, season = 2026
+        )
+        val loan = PlayerLoan(
+            id = 31, playerId = 81, ownerTeamId = 43, borrowerTeamId = 42,
+            startSeason = 2026, startWeek = 1, durationWeeks = 4, remainingWeeks = 3,
+            weeklyFee = 75, buyoutOptionPrice = 1500
+        )
         try {
             open().useDatabase { database ->
                 val repo = GameRepository(database)
@@ -80,16 +112,22 @@ class MigrationTest {
                 repo.saveOrder(order)
                 val db = database.openHelper.writableDatabase
 
-                // As entidades de 2b01d27 a 2f5655a têm as mesmas colunas nas tabelas
-                // compartilhadas. A versão 16 antecede as duas tabelas financeiras e
-                // declara outros índices em players e nenhum em transfer_orders.
-                db.execSQL("DROP TABLE `transfer_installments`")
-                db.execSQL("DROP TABLE `player_loans`")
-                db.execSQL("DROP INDEX `index_players_teamId_position_force`")
-                db.execSQL("DROP INDEX `index_players_teamId_isStarter`")
-                db.execSQL("DROP INDEX `index_transfer_orders_playerId`")
-                db.execSQL("DROP INDEX `index_transfer_orders_status`")
-                db.execSQL("DROP INDEX `index_transfer_orders_season_week`")
+                if (sourceVersion < 17) {
+                    db.execSQL("DROP TABLE `transfer_installments`")
+                    db.execSQL("DROP TABLE `player_loans`")
+                } else {
+                    repo.saveInstallments(listOf(installment))
+                    repo.saveLoans(listOf(loan))
+                }
+                if (oldPlayerIndices) {
+                    db.execSQL("DROP INDEX `index_players_teamId_position_force`")
+                    db.execSQL("DROP INDEX `index_players_teamId_isStarter`")
+                }
+                if (oldOrderIndices) {
+                    db.execSQL("DROP INDEX `index_transfer_orders_playerId`")
+                    db.execSQL("DROP INDEX `index_transfer_orders_status`")
+                    db.execSQL("DROP INDEX `index_transfer_orders_season_week`")
+                }
                 if (sourceVersion == 15) {
                     // 0a0b77a e 13701a5 declaravam Atributos embutido em players.
                     val createSql = db.query("SELECT sql FROM sqlite_master WHERE name = 'players'").use {
@@ -116,10 +154,12 @@ class MigrationTest {
                     db.execSQL("DROP TABLE `players`")
                     db.execSQL("ALTER TABLE `players_15` RENAME TO `players`")
                 }
-                db.execSQL("CREATE INDEX `index_players_teamId` ON `players` (`teamId`)")
-                db.execSQL("CREATE INDEX `index_players_position` ON `players` (`position`)")
-                db.execSQL("CREATE INDEX `index_players_isStarter` ON `players` (`isStarter`)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_players_originalTeamId` ON `players` (`originalTeamId`)")
+                if (oldPlayerIndices) {
+                    db.execSQL("CREATE INDEX `index_players_teamId` ON `players` (`teamId`)")
+                    db.execSQL("CREATE INDEX `index_players_position` ON `players` (`position`)")
+                    db.execSQL("CREATE INDEX `index_players_isStarter` ON `players` (`isStarter`)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS `index_players_originalTeamId` ON `players` (`originalTeamId`)")
+                }
                 db.execSQL("UPDATE sqlite_sequence SET seq = 999 WHERE name = 'players'")
                 db.execSQL("DROP TABLE `room_master_table`")
                 db.version = sourceVersion
@@ -127,7 +167,7 @@ class MigrationTest {
 
             open().useDatabase { database ->
                 val repo = GameRepository(database)
-                assertEquals(17, database.openHelper.writableDatabase.version)
+                assertEquals(SAVE_DATABASE_VERSION, database.openHelper.writableDatabase.version)
                 assertEquals(save, repo.getGameSave())
                 assertEquals(listOf(team), repo.getAllTeams())
                 assertEquals(listOf(player), repo.getAllPlayers())
@@ -137,8 +177,8 @@ class MigrationTest {
                 }
                 assertEquals(listOf(transaction), repo.getAllTransactions())
                 assertEquals(listOf(order), repo.getOrders())
-                assertTrue(repo.getAllInstallments().isEmpty())
-                assertTrue(repo.getAllLoans().isEmpty())
+                assertEquals(if (sourceVersion == 17) listOf(installment) else emptyList(), repo.getAllInstallments())
+                assertEquals(if (sourceVersion == 17) listOf(loan) else emptyList(), repo.getAllLoans())
             }
         } finally {
             context.deleteDatabase(name)
@@ -168,7 +208,7 @@ class MigrationTest {
                 val failure = assertThrows(IllegalStateException::class.java) {
                     database.openHelper.writableDatabase
                 }
-                assertTrue(failure.message.orEmpty().contains("from 13 to 17"))
+                assertTrue(failure.message.orEmpty().contains("from 13 to $SAVE_DATABASE_VERSION"))
             }
             factory.create(config).use { helper ->
                 assertEquals(13, helper.writableDatabase.version)

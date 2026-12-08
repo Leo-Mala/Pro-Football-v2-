@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import com.example.data.SAVE_DATABASE_VERSION
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
@@ -33,7 +34,7 @@ internal object BackupJsonValidator {
         val root = parse(json)
         val backupVersion = root.get("backupVersion").asInt
         val databaseVersion = root.get("databaseVersion").asInt
-        require(backupVersion == 1 && databaseVersion in 1..17) { "Versão de backup incompatível." }
+        require(backupVersion == 1 && databaseVersion in 1..SAVE_DATABASE_VERSION) { "Versão de backup incompatível." }
         require(envelopeKeys.containsAll(root.keySet())) { "Campo desconhecido no envelope do backup." }
         root.get("appVersion")?.let {
             require(it.isJsonPrimitive && it.asJsonPrimitive.isString) { "Versão do aplicativo inválida." }

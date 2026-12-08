@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import com.example.data.SAVE_DATABASE_VERSION
 import com.example.data.ClubLegend
 import com.example.data.HistoricoEvolucao
 import com.google.gson.Gson
@@ -70,7 +71,7 @@ class BackupJsonValidatorTest {
         invalidRestore { getAsJsonArray("players")[0].asJsonObject.getAsJsonObject("atributos").remove("passe") }
         invalidRestore { getAsJsonArray("loans")[0].asJsonObject.remove("status") }
         invalidRestore { add("unknownCollection", JsonArray()) }
-        invalidRestore { addProperty("databaseVersion", 18) }
+        invalidRestore { addProperty("databaseVersion", SAVE_DATABASE_VERSION + 1) }
     }
 
     @Test fun restoreRejectsDuplicateIdsAndInvalidClubReferences() {
@@ -84,6 +85,11 @@ class BackupJsonValidatorTest {
         val root = versionedBackup()
         root.getAsJsonArray("players")[0].asJsonObject.add("imageUrl", JsonNull.INSTANCE)
         assertEquals(root.toString(), BackupJsonValidator.parseForRestore(root.toString()).toString())
+    }
+
+    @Test fun restoreAcceptsPreviouslyExportedVersion17() {
+        val root = versionedBackup().apply { addProperty("databaseVersion", 17) }
+        assertEquals(17, BackupJsonValidator.parseForRestore(root.toString()).get("databaseVersion").asInt)
     }
 
     private fun invalidRestore(change: JsonObject.() -> Unit) {
