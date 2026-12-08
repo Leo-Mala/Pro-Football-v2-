@@ -48,6 +48,13 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun deleteTeam(id: Long) = db.teamDao().deleteTeam(id)
     suspend fun deleteTeams() = db.teamDao().deleteTeams()
 
+    fun countPlayersFlow(): Flow<Int> = db.playerDao().countPlayersFlow()
+    suspend fun hasPlayers(): Boolean = db.playerDao().hasPlayers()
+    fun getEditorPlayersFlow(teamId: Long?, position: String?, limit: Int): Flow<List<Player>> =
+        if (teamId == null) db.playerDao().getEditorPlayersFlow(position, limit)
+        else db.playerDao().getEditorPlayersByTeamFlow(teamId, position, limit)
+    suspend fun advancePlayerContracts() = db.playerDao().advancePlayerContracts()
+
     suspend fun getAllPlayers(): List<Player> = db.playerDao().getAllPlayers()
     suspend fun getPlayersByTeam(teamId: Long): List<Player> = db.playerDao().getPlayersByTeam(teamId)
     suspend fun getPlayerCountByTeam(teamId: Long): Int = db.playerDao().getPlayerCountByTeam(teamId)
@@ -86,6 +93,7 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun deletePlayers() = db.playerDao().deletePlayers()
 
     suspend fun getFixturesForWeek(season: Int, week: Int): List<Fixture> = db.fixtureDao().getFixturesForWeek(season, week)
+    suspend fun hasFixturesForSeason(season: Int): Boolean = db.fixtureDao().hasFixturesForSeason(season)
     suspend fun getFixturesForSeason(season: Int): List<Fixture> = db.fixtureDao().getFixturesForSeason(season)
     fun getFixturesForSeasonFlow(season: Int): Flow<List<Fixture>> = db.fixtureDao().getFixturesForSeasonFlow(season)
     suspend fun getAllFixtures(): List<Fixture> = db.fixtureDao().getAllFixtures()

@@ -286,7 +286,6 @@ fun GameApp(
                                     menuScreenState = "SAVES"
                                 },
                                 onOpenEditor = {
-                                    viewModel.ensureSaveActiveForEditor()
                                     menuScreenState = "EDITOR"
                                 }
                             )

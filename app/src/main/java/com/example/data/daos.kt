@@ -68,6 +68,40 @@ interface TeamDao {
 
 @Dao
 interface PlayerDao {
+    @Query("SELECT COUNT(*) FROM players")
+    fun countPlayersFlow(): Flow<Int>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM players)")
+    suspend fun hasPlayers(): Boolean
+
+    @Query("""
+        SELECT * FROM players
+        WHERE (:position IS NULL OR position = :position COLLATE NOCASE)
+        ORDER BY force DESC, name ASC
+        LIMIT :limit
+    """)
+    fun getEditorPlayersFlow(position: String?, limit: Int): Flow<List<Player>>
+
+    @Query("""
+        SELECT * FROM players
+        WHERE teamId = :teamId
+          AND (:position IS NULL OR position = :position COLLATE NOCASE)
+        ORDER BY force DESC, name ASC
+        LIMIT :limit
+    """)
+    fun getEditorPlayersByTeamFlow(teamId: Long, position: String?, limit: Int): Flow<List<Player>>
+
+    @Query("""
+        UPDATE players
+        SET teamId = CASE WHEN contractDurationWeeks = 1 AND isOnLoan = 0 THEN 0 ELSE teamId END,
+            originalTeamId = CASE WHEN contractDurationWeeks = 1 AND isOnLoan = 0 THEN 0 ELSE originalTeamId END,
+            isStarter = CASE WHEN contractDurationWeeks = 1 THEN 0 ELSE isStarter END,
+            salary = CASE WHEN contractDurationWeeks = 1 THEN 0 ELSE salary END,
+            contractDurationWeeks = contractDurationWeeks - 1
+        WHERE contractDurationWeeks > 0
+    """)
+    suspend fun advancePlayerContracts()
+
     @Query("SELECT * FROM players ORDER BY force DESC, name ASC")
     fun getAllPlayersFlow(): Flow<List<Player>>
 
@@ -127,6 +161,9 @@ interface FixtureDao {
 
     @Query("SELECT * FROM fixtures ORDER BY season DESC, week ASC, id ASC")
     suspend fun getAllFixtures(): List<Fixture>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM fixtures WHERE season = :season)")
+    suspend fun hasFixturesForSeason(season: Int): Boolean
 
     @Query("SELECT * FROM fixtures WHERE season = :season ORDER BY week ASC, id ASC")
     fun getFixturesForSeasonFlow(season: Int): Flow<List<Fixture>>

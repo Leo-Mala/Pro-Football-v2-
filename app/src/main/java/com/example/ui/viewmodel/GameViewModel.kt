@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.random.Random
@@ -931,8 +932,7 @@ class GameViewModel @Inject constructor(
                             }
                             
                             // Auto-generate season fixtures if missing
-                            val seasonFixtures = repo.getFixturesForSeason(save.currentSeason)
-                            if (seasonFixtures.isEmpty()) {
+                            if (!repo.hasFixturesForSeason(save.currentSeason)) {
                                 val allTeams = repo.getAllTeams()
                                 if (allTeams.isNotEmpty()) {
                                     val newFixtures = generateFixturesForSeason(save.currentSeason, allTeams, save.playerTeamId)
@@ -963,14 +963,14 @@ class GameViewModel @Inject constructor(
                                     val logItem = "Temp. ${save.currentSeason} | Sem. $currentWeekNum | $compName: $resText"
                                     _simulationLogs.value = (listOf(logItem) + _simulationLogs.value).take(25)
                                     
-                                    delay(1200)
+                                    yield()
                                 }
                             } else {
                                 _simulationCompetitionName.value = "Sem Jogo / Descanso"
                                 _simulationMatchInfo.value = "Seu clube esteve de folga."
                                 val logItem = "Temp. ${save.currentSeason} | Sem. $currentWeekNum | Descanso"
                                 _simulationLogs.value = (listOf(logItem) + _simulationLogs.value).take(25)
-                                delay(600)
+                                yield()
                             }
                             
                             if (!_isSimulatingSeason.value) break
@@ -982,7 +982,7 @@ class GameViewModel @Inject constructor(
                             if (updatedSave.currentWeek == 1 && currentWeekNum >= 38) {
                                 val nextLog = "🏆 Temporada ${save.currentSeason} finalizada com sucesso! Iniciando Temporada ${updatedSave.currentSeason}..."
                                 _simulationLogs.value = (listOf(nextLog) + _simulationLogs.value).take(25)
-                                delay(1500)
+                                yield()
                             }
                         }
                     } catch (e: Exception) {

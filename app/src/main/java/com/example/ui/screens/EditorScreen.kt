@@ -50,7 +50,7 @@ fun TeamAndPlayerEditorScreen(
     }
 
     val allTeams by viewModel.allTeams.collectAsStateWithLifecycle()
-    val allPlayers by viewModel.allPlayers.collectAsStateWithLifecycle()
+    val playerCount by remember(viewModel) { viewModel.editorPlayerCount() }.collectAsStateWithLifecycle(0)
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Times, 1: Jogadores
 
@@ -84,14 +84,6 @@ fun TeamAndPlayerEditorScreen(
         }
     }
 
-    LaunchedEffect(editingTeam) {
-        editingTeam?.let { team ->
-            if (team.id != 0L) {
-                viewModel.ensureRosterForTeam(team.id)
-            }
-        }
-    }
-
     val teamMap = remember(allTeams) {
         allTeams.associateBy { it.id }
     }
@@ -115,28 +107,18 @@ fun TeamAndPlayerEditorScreen(
         seq.toList()
     }
 
-    val filteredPlayers = remember(allPlayers, selectedTab, playerSearchQuery, selectedPlayerTeamFilter, selectedPositionFilter) {
-        if (selectedTab != 1) {
-            emptyList()
-        } else {
-            var seq = allPlayers.asSequence()
-            if (selectedPlayerTeamFilter != null) {
-                seq = seq.filter { it.teamId == selectedPlayerTeamFilter }
-            }
-            if (selectedPositionFilter != "Todas") {
-                seq = seq.filter { it.position.equals(selectedPositionFilter, ignoreCase = true) }
-            }
-            if (playerSearchQuery.isNotBlank()) {
-                val q = playerSearchQuery.trim()
-                seq = seq.filter { it.name.contains(q, ignoreCase = true) }
-            }
-            if (selectedPlayerTeamFilter == null && playerSearchQuery.isBlank()) {
-                seq = seq.take(100)
-            } else {
-                seq = seq.take(300)
-            }
-            seq.toList()
+    val filteredPlayers = if (selectedTab == 1) {
+        val playerFlow = remember(viewModel, selectedPlayerTeamFilter, selectedPositionFilter, playerSearchQuery) {
+            viewModel.editorPlayers(
+                selectedPlayerTeamFilter,
+                selectedPositionFilter.takeUnless { it == "Todas" },
+                playerSearchQuery
+            )
         }
+        val players by playerFlow.collectAsStateWithLifecycle(emptyList())
+        players
+    } else {
+        emptyList()
     }
 
     Scaffold(
@@ -199,7 +181,7 @@ fun TeamAndPlayerEditorScreen(
                         onClick = { selectedTab = 0 }
                     )
                     TabButton(
-                        text = "⚽ JOGADORES (${if (selectedPlayerTeamFilter != null) filteredPlayers.size else allPlayers.size})",
+                        text = "⚽ JOGADORES (${if (selectedPlayerTeamFilter != null) filteredPlayers.size else playerCount})",
                         isSelected = selectedTab == 1,
                         modifier = Modifier.weight(1f),
                         onClick = { selectedTab = 1 }
