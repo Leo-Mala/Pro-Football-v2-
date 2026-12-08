@@ -9,6 +9,7 @@ import com.example.ui.viewmodel.LegacyBackupConverter
 import com.example.ui.viewmodel.SaveCheckpointStore
 import com.example.ui.viewmodel.SaveManagerViewModel
 import com.example.util.DefaultDispatcherProvider
+import com.example.usecase.FinanceUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -54,6 +55,55 @@ class BackupRestoreRoundTripTest {
     fun tearDown() {
         dbSource.close()
         dbRestored.close()
+    }
+
+    @Test
+    fun restoredSmallStadiumCanProcessItsFirstHomeWeek() = runBlocking {
+        val saveRepository = mockk<GameSaveRepository>()
+        every { saveRepository.getRepositoryForSlot("2") } returns repositoryRestored
+        val preferences = mockk<GamePreferencesRepository>()
+        coEvery { preferences.loadSaveSlots() } returns emptyList()
+        coEvery { preferences.updateSlotMetadata(any(), any(), any(), any(), any(), any()) } returns Unit
+        val viewModel = SaveManagerViewModel(
+            ApplicationProvider.getApplicationContext(), saveRepository, preferences, DefaultDispatcherProvider()
+        )
+        val original = checkNotNull(javaClass.getResourceAsStream("/backups/8e71708.json"))
+            .bufferedReader().use { it.readText() }
+        val converted = LegacyBackupConverter.convert(original, 1234).apply {
+            getAsJsonObject("save").addProperty("stadiumCapacity", 999)
+        }
+        assertTrue(viewModel.restoreBackupInEmptySlot("2", converted.toString()).getOrThrow())
+        val save = requireNotNull(repositoryRestored.getGameSave())
+        assertEquals(999, save.stadiumCapacity)
+        FinanceUseCase(repositoryRestored).processWeeklyFinances(save, isHomeMatch = true)
+
+        val revenue = repositoryRestored.getAllTransactions().single { it.type == "RECEITA_SEMANAL" }
+        assertEquals(135_000L + 750_000L + 999L * 25L, revenue.amount)
+    }
+
+    @Test
+    fun recoveryRejectsInvalidStadiumAndFinancialRecordsBeforeOpeningTheSlot() = runBlocking {
+        val saveRepository = mockk<GameSaveRepository>()
+        val preferences = mockk<GamePreferencesRepository>()
+        coEvery { preferences.loadSaveSlots() } returns emptyList()
+        val viewModel = SaveManagerViewModel(
+            ApplicationProvider.getApplicationContext(), saveRepository, preferences, DefaultDispatcherProvider()
+        )
+        val original = checkNotNull(javaClass.getResourceAsStream("/backups/8e71708.json"))
+            .bufferedReader().use { it.readText() }
+        val converted = LegacyBackupConverter.convert(original, 1234)
+        val invalidBackups = listOf(
+            converted.deepCopy().apply { getAsJsonObject("save").addProperty("stadiumCapacity", -1) },
+            converted.deepCopy().apply { getAsJsonObject("save").addProperty("ticketPrice", -1.0) },
+            converted.deepCopy().apply { getAsJsonArray("installments")[0].asJsonObject.addProperty("installmentAmount", -30) },
+            converted.deepCopy().apply { getAsJsonArray("installments")[0].asJsonObject.addProperty("remainingInstallments", 0) },
+            converted.deepCopy().apply { getAsJsonArray("loans")[0].asJsonObject.addProperty("status", "INVALID") },
+            converted.deepCopy().apply { getAsJsonArray("loans")[0].asJsonObject.addProperty("remainingWeeks", 5) }
+        )
+        for (backup in invalidBackups) {
+            assertTrue(viewModel.restoreBackupInEmptySlot("2", backup.toString()).isFailure)
+        }
+        verify(exactly = 0) { saveRepository.getRepositoryForSlot(any()) }
     }
 
     @Test

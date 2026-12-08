@@ -353,12 +353,7 @@ class ProcessTransfersUseCase(private val repository: GameRepository) {
     fun calculateWeeklyWageCap(save: GameSave): Long {
         val socioRevenue = save.socioTorcedoresCount * 45.0
         val sponsorRevenue = 300000.0 + (save.coachReputation * 15000.0)
-        val baseAttendanceRate = 0.4 + (save.coachReputation / 200.0)
-        val priceFactor = (1.5 - ((save.ticketPrice - 30.0) * 0.012)).coerceIn(0.35, 1.5)
-        val maxCap = maxOf(1000, save.stadiumCapacity)
-        val minCap = minOf(1000, maxCap)
-        val estimatedAttendance = (save.stadiumCapacity * baseAttendanceRate * priceFactor).toInt().coerceIn(minCap, maxCap)
-        val estimatedWeeklyTicketRevenue = (estimatedAttendance * save.ticketPrice)
+        val estimatedWeeklyTicketRevenue = FinanceUseCase.estimateHomeAttendance(save) * save.ticketPrice
 
         val averageWeeklyRevenue = sponsorRevenue + socioRevenue + estimatedWeeklyTicketRevenue
         val wageCap = (averageWeeklyRevenue * 0.65).toLong()

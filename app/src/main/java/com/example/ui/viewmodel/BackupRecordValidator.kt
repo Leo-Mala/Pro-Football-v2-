@@ -62,6 +62,9 @@ internal object BackupRecordValidator {
         validation.finish()
     }
 
+    private val installmentStatuses = setOf("ACTIVE", "COMPLETED", "DEFAULTED")
+    private val loanStatuses = setOf("ACTIVE", "COMPLETED", "BOUGHT_OUT")
+
     class Validation {
         private val ids = collections.keys.associateWith { mutableSetOf<Long>() }
         private val referencedTeams = mutableSetOf<Long>()
@@ -71,6 +74,9 @@ internal object BackupRecordValidator {
             require(save.id() == 1L) { "Identificador inválido em save." }
             require(save.get("currentWeek").asInt >= 1 && save.get("currentSeason").asInt >= 2000) {
                 "Semana ou temporada inválida."
+            }
+            require(save.get("stadiumCapacity").asInt > 0 && save.get("ticketPrice").asDouble >= 0.0) {
+                "Capacidade de estádio ou preço de ingresso inválido."
             }
             referencedTeams.add(save.get("playerTeamId").asLong)
         }
@@ -94,10 +100,12 @@ internal object BackupRecordValidator {
                 "installments" -> {
                     reference(record, "buyerTeamId")
                     reference(record, "sellerTeamId", allowZero = true)
+                    validateInstallment(record, "$key[$index]")
                 }
                 "loans" -> {
                     reference(record, "borrowerTeamId")
                     reference(record, "ownerTeamId", allowZero = true)
+                    validateLoan(record, "$key[$index]")
                 }
                 "legends", "offers" -> reference(record, "teamId")
             }
@@ -113,6 +121,40 @@ internal object BackupRecordValidator {
         private fun reference(record: JsonObject, field: String, allowZero: Boolean = false) {
             val id = record.get(field).asLong
             if (id != 0L || !allowZero) referencedTeams.add(id)
+        }
+    }
+
+    private fun validateInstallment(record: JsonObject, path: String) {
+        val total = record.get("totalAmount").asLong
+        val downPayment = record.get("downPayment").asLong
+        val amount = record.get("installmentAmount").asLong
+        val count = record.get("totalInstallments").asInt
+        val remaining = record.get("remainingInstallments").asInt
+        val status = record.get("status").asString
+        require(total > 0 && downPayment in 0..total && amount in 1..total) {
+            "Valor de transferência ou parcela inválido em $path."
+        }
+        require(count > 0 && remaining in 0..count &&
+            record.get("season").asInt >= 2000 && record.get("nextDueWeek").asInt >= 1
+        ) { "Prazo de parcelamento inválido em $path." }
+        require(status in installmentStatuses && (status != "ACTIVE" || remaining > 0)) {
+            "Estado de parcelamento inválido em $path."
+        }
+    }
+
+    private fun validateLoan(record: JsonObject, path: String) {
+        val duration = record.get("durationWeeks").asInt
+        val remaining = record.get("remainingWeeks").asInt
+        val status = record.get("status").asString
+        val buyout = record.get("buyoutOptionPrice")?.takeUnless { it.isJsonNull }?.asLong
+        require(record.get("weeklyFee").asLong >= 0 && (buyout == null || buyout >= 0)) {
+            "Valor de empréstimo inválido em $path."
+        }
+        require(duration > 0 && remaining in 0..duration &&
+            record.get("startSeason").asInt >= 2000 && record.get("startWeek").asInt >= 1
+        ) { "Prazo de empréstimo inválido em $path." }
+        require(status in loanStatuses && (status != "ACTIVE" || remaining > 0)) {
+            "Estado de empréstimo inválido em $path."
         }
     }
 

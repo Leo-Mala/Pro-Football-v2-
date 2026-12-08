@@ -113,5 +113,14 @@ Fase 1 em aberto. Último commit de código validado 13e1036. ADB executado sem 
 
 - Implementação validada localmente. A nova carreira verifica progresso real dentro da transação Room, mantém clubes e atletas do catálogo preparado no destino e cria apenas os elencos ausentes. A seleção de país deixa de executar exclusões e a preparação mantém o repositório do slot capturado.
 - A regressão usa Room temporário para verificar Cruzeiro e atleta editados em 99, clube personalizado, recusa de inicialização repetida e proteção de lançamentos auxiliares quando a tabela principal está vazia.
-- Último commit publicado `0b7fa78`, CI 103 aprovado. Retomar pela conclusão de `testDebugUnitTest assembleDebug`, revisão e publicação da proteção dos slots. Após aprovação do CI dessa entrega, tratar os limites de estádio e campos financeiros de backups.
+- Último commit publicado `803970b`. CI 104 aprovado para esse commit, incluindo compilação e upload do APK, PR #1 em rascunho. Após a aprovação do CI, tratar os limites de estádio e campos financeiros de backups, com regressão da primeira partida em casa após restaurar. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48170730243
 - O APK debug da alteração local compilou. O schema Room 18 exportado coincide byte a byte com o versionado. O catálogo padrão tem 2.544 IDs de clubes distintos. A suíte completa passou com 73 testes, zero falhas e zero omissões.
+- Verificação complementar durante o CI 104: a geração padrão dos 2.544 clubes e seus 76.320 atletas, seguida de serialização Gson dos jogadores, produziu 104.993.238 caracteres no array, antes das demais tabelas. A medição em JVM confirma a ordem de grandeza em relação ao teto antigo.
+- O lint offline passou na entrega dos slots.
+
+## Fase 1 — validação de estádio e registros financeiros
+
+- Implementação validada localmente. A recuperação aceita estádios de capacidade positiva abaixo de 1.000 lugares e preserva o valor restaurado. O cálculo de bilheteria e a estimativa do teto salarial respeitam a lotação real.
+- Os validadores verificam capacidade, ingresso, valores, prazos e estados de parcelas e empréstimos antes de abrir o destino. Foram mantidos os casos documentados de taxa semanal zero e ausência de opção de compra.
+- Último commit publicado `803970b`, CI 104 aprovado. Após aprovação do CI desta entrega, tornar o fechamento semanal atômico e testar a retomada após falha.
+- Na primeira execução local, o limite de memória do ambiente encerrou um daemon depois da compilação do APK. A nova execução completa, com os daemons ociosos encerrados e limite menor no Gradle, passou com 75 testes, zero falhas e zero omissões. A regressão restaurou o estádio de 999 lugares e conferiu a receita da primeira rodada em casa.

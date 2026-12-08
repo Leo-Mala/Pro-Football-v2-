@@ -14,6 +14,14 @@ class FinanceUseCase(private val repository: GameRepository) {
         const val CANONICAL_SEASON_WEEKS = 40
         const val BANK_LOAN_WEEKLY_INTEREST_RATE = 0.002
 
+        internal fun estimateHomeAttendance(save: GameSave): Int {
+            val capacity = save.stadiumCapacity.coerceAtLeast(0)
+            val baseAttendanceRate = 0.4 + (save.coachReputation / 200.0)
+            val priceFactor = (1.5 - ((save.ticketPrice - 30.0) * 0.012)).coerceIn(0.35, 1.5)
+            return (capacity * baseAttendanceRate * priceFactor).toInt()
+                .coerceIn(minOf(1000, capacity), capacity)
+        }
+
         fun calcNextDueDate(currentSeason: Int, currentWeek: Int, deltaWeeks: Int = 1): Pair<Int, Int> {
             var w = currentWeek + deltaWeeks
             var s = currentSeason
@@ -61,13 +69,10 @@ class FinanceUseCase(private val repository: GameRepository) {
             sponsorRevenue = (300000.0 + (currentSave.coachReputation * 15000.0)).toLong()
         }
         
-        var ticketRevenue = 0L
-        if (isHomeMatch) {
-            val baseAttendanceRate = 0.4 + (currentSave.coachReputation / 200.0)
-            val priceFactor = (1.5 - ((currentSave.ticketPrice - 30.0) * 0.012)).coerceIn(0.35, 1.5)
-            val estimatedAttendance = (currentSave.stadiumCapacity * baseAttendanceRate * priceFactor).toInt()
-                .coerceIn(1000, currentSave.stadiumCapacity)
-            ticketRevenue = (estimatedAttendance * currentSave.ticketPrice).toLong()
+        val ticketRevenue = if (isHomeMatch) {
+            (estimateHomeAttendance(currentSave) * currentSave.ticketPrice).toLong()
+        } else {
+            0L
         }
 
         val totalWeeklyIncome = socioRevenue + sponsorRevenue + ticketRevenue
