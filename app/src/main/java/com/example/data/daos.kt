@@ -31,6 +31,24 @@ interface GameSaveDao {
     )
     suspend fun containsCareerData(): Boolean
 
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM game_save
+            UNION ALL SELECT 1 FROM fixtures
+            UNION ALL SELECT 1 FROM historical_records
+            UNION ALL SELECT 1 FROM transaction_history
+            UNION ALL SELECT 1 FROM transfer_installments
+            UNION ALL SELECT 1 FROM player_loans
+            UNION ALL SELECT 1 FROM club_legends
+            UNION ALL SELECT 1 FROM coach_offers
+            UNION ALL SELECT 1 FROM transfer_orders
+            UNION ALL SELECT 1 FROM historico_evolucao
+        )
+        """
+    )
+    suspend fun containsCareerProgress(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(save: GameSave)
 
@@ -68,6 +86,12 @@ interface TeamDao {
 
 @Dao
 interface PlayerDao {
+    @Query("SELECT DISTINCT teamId FROM players")
+    suspend fun getTeamsWithPlayers(): List<Long>
+
+    @Query("SELECT id FROM players")
+    suspend fun getPlayerIds(): List<Long>
+
     @Query("SELECT COUNT(*) FROM players")
     fun countPlayersFlow(): Flow<Int>
 

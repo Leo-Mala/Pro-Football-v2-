@@ -106,3 +106,12 @@ Fase 1 em aberto. Último commit de código validado 13e1036. ADB executado sem 
 - A recuperação lê diretamente do documento ou da cópia local. Mantém a rejeição de duplicatas, a validação antes de abrir o destino e a transação do slot. A leitura mantém as entidades Kotlin necessárias para a restauração, com apenas um registro JSON em memória por vez.
 - A regressão prepara 2.544 clubes e 76.320 atletas em banco Room temporário e testa checkpoint e recuperação em outro banco. Os 71 testes da suíte passaram, sem falhas ou omissões, e o APK debug compilou. HEAD remoto de referência `0b2e0b1`, CI 102 aprovado.
 - Após validação desta entrega, proteger a criação de carreira em destino ocupado, preservar o catálogo editado e fixar o repositório de origem durante o seed. Depois, testar a restauração com capacidade de estádio incompatível e seguir a ordem de reparos da auditoria.
+- Commit publicado `0b7fa78`. CI 103 aprovado no mesmo commit, incluindo compilação e upload do APK e PR #1 confirmado em rascunho. A regressão de catálogo completo concluiu em 36,9 s no Robolectric. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48168012808
+- `lintDebug` passou no commit de backups com o proxy HTTPS e o repositório de certificados do ambiente. Nenhuma configuração do repositório foi modificada para executar essa verificação.
+
+## Fase 1 — criação de carreira a partir do catálogo editado
+
+- Implementação validada localmente. A nova carreira verifica progresso real dentro da transação Room, mantém clubes e atletas do catálogo preparado no destino e cria apenas os elencos ausentes. A seleção de país deixa de executar exclusões e a preparação mantém o repositório do slot capturado.
+- A regressão usa Room temporário para verificar Cruzeiro e atleta editados em 99, clube personalizado, recusa de inicialização repetida e proteção de lançamentos auxiliares quando a tabela principal está vazia.
+- Último commit publicado `0b7fa78`, CI 103 aprovado. Retomar pela conclusão de `testDebugUnitTest assembleDebug`, revisão e publicação da proteção dos slots. Após aprovação do CI dessa entrega, tratar os limites de estádio e campos financeiros de backups.
+- O APK debug da alteração local compilou. O schema Room 18 exportado coincide byte a byte com o versionado. O catálogo padrão tem 2.544 IDs de clubes distintos. A suíte completa passou com 73 testes, zero falhas e zero omissões.

@@ -3,6 +3,8 @@ package com.example.ui.viewmodel
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
+import com.example.data.GameSave
+import com.example.data.TransactionRecord
 import com.example.data.GameRepository
 import com.example.data.Player
 import com.example.data.Team
@@ -11,6 +13,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +38,54 @@ class EditorAndCalendarRegressionTest {
     @After
     fun closeDatabase() {
         database.close()
+    }
+
+    @Test
+    fun newCareerKeepsEditedClubAndPlayersAndRejectsAnotherStart() = runBlocking {
+        val cruzeiroId = com.example.data.GlobalFootballSystem.getGlobalId("Brasil", "Cruzeiro")
+        repository.prepareCareerSelection()
+        val club = requireNotNull(repository.getTeam(cruzeiroId)).copy(rating = 99)
+        val editedPlayer = player(9, 99).copy(teamId = cruzeiroId, potential = 99)
+        val customClub = club.copy(id = 42_000, name = "Clube personalizado")
+        repository.updateTeam(club)
+        repository.saveTeams(listOf(customClub))
+        repository.savePlayers(listOf(editedPlayer))
+        val save = GameSave(coachName = "Técnica", playerTeamId = cruzeiroId)
+
+        repository.initializeCareer(cruzeiroId) { selected, _ ->
+            assertEquals(club.copy(isPlayerControlled = true), selected)
+            saveGameSave(save)
+        }
+        assertEquals(listOf(editedPlayer), repository.getPlayersByTeam(cruzeiroId))
+        assertEquals(customClub, repository.getTeam(customClub.id))
+        assertTrue(repository.getPlayersByTeam(customClub.id).isNotEmpty())
+
+        val repeatedStart = runCatching {
+            repository.initializeCareer(cruzeiroId) { _, _ ->
+                error("Uma carreira ocupada não deve executar a inicialização.")
+            }
+        }
+        assertTrue(repeatedStart.exceptionOrNull()?.message.orEmpty().contains("slot contém"))
+        assertEquals(save, repository.getGameSave())
+        assertEquals(editedPlayer, repository.getPlayer(editedPlayer.id))
+    }
+
+    @Test
+    fun newCareerRejectsAuxiliaryProgressEvenWithoutGameSave() = runBlocking {
+        val marker = TransactionRecord(
+            id = 10, week = 1, season = 2026, type = "RECEITA", description = "Progresso existente",
+            amount = 80, isIncome = true
+        )
+        repository.saveTransaction(marker)
+        repository.prepareCareerSelection()
+        var started = false
+        val result = runCatching {
+            repository.initializeCareer(1) { _, _ -> started = true }
+        }
+        assertTrue(result.isFailure)
+        assertFalse(started)
+        assertTrue(repository.getAllTeams().isEmpty())
+        assertEquals(listOf(marker), repository.getAllTransactions())
     }
 
     @Test

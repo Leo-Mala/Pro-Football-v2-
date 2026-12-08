@@ -1258,53 +1258,6 @@ class GameViewModel @Inject constructor(
         }
     }
 
-    internal suspend fun seedAllDefaultTeams() {
-        val existingTeams = repo.getAllTeams()
-        val existingGlobalIds = existingTeams.map { it.id }.toSet()
-        val newTeamsToSeed = mutableListOf<Team>()
-        val newPlayersToSeed = mutableListOf<Player>()
-        val activeCountry = _selectedCountry.value
-
-        for (countryKey in GlobalFootballSystem.keys) {
-            val templates = DefaultData.getTeamsForCountry(countryKey)
-            for (t in templates) {
-                val globalId = GlobalFootballSystem.getGlobalId(countryKey, t.name)
-                if (!existingGlobalIds.contains(globalId)) {
-                    val team = Team(
-                        id = globalId,
-                        name = t.name,
-                        city = t.city,
-                        state = t.state,
-                        country = countryKey,
-                        division = t.division,
-                        rating = t.rating,
-                        stadiumName = t.stadium,
-                        logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
-                        isPlayerControlled = false
-                    )
-                    newTeamsToSeed.add(team)
-                }
-            }
-        }
-        if (newTeamsToSeed.isNotEmpty()) {
-            repo.saveTeams(newTeamsToSeed)
-        }
-
-        // Ensure rosters exist for teams in active country
-        val allPlayers = repo.getAllPlayers()
-        val activeTeams = repo.getAllTeams().filter { it.country == activeCountry }
-        for (team in activeTeams) {
-            val hasPlayers = allPlayers.any { it.teamId == team.id }
-            if (!hasPlayers) {
-                val roster = DefaultData.generateRosterForTeam(team.id, team.rating, team.name, activeCountry)
-                newPlayersToSeed.addAll(roster)
-            }
-        }
-        if (newPlayersToSeed.isNotEmpty()) {
-            repo.savePlayers(newPlayersToSeed)
-        }
-    }
-
     fun selectSaveSlot(saveId: String) {
         val gen = sessionGeneration.incrementAndGet()
         val repository = saveRepository.getRepositoryForSlot(saveId)
@@ -1312,41 +1265,36 @@ class GameViewModel @Inject constructor(
         _activeSaveSession.value = session
         _currentSaveId.value = saveId
         _selectedTeamId.value = null
+        _selectedCountry.value = "Brasil"
 
         viewModelScope.launch(Dispatchers.IO) {
             if (session.generation != sessionGeneration.get()) return@launch
             val targetRepo = session.repository
 
-            seedAllDefaultTeams()
+            targetRepo.prepareCareerSelection()
             if (session.generation != sessionGeneration.get()) return@launch
 
-            val teams = targetRepo.getAllTeams()
-            val save = targetRepo.getGameSave()
-            if (save != null) {
-                val targetTeam = targetRepo.getTeam(save.playerTeamId)
-                if (targetTeam != null) {
-                    val resolvedCountry = DefaultData.getCountryForTeam(targetTeam.name)
-                    withContext(Dispatchers.Main) {
-                        _selectedCountry.value = resolvedCountry
-                    }
-                }
-            } else {
+            val save = targetRepo.getGameSave() ?: return@launch
+            val targetTeam = targetRepo.getTeam(save.playerTeamId)
+            if (targetTeam != null) {
                 withContext(Dispatchers.Main) {
-                    _selectedCountry.value = "Brasil"
+                    if (session.generation == sessionGeneration.get()) _selectedCountry.value = targetTeam.country
                 }
             }
 
-            // Always run robust roster repair synchronously to avoid race condition
-            repairRostersIfNecessarySync(session)
-
-            if (session.generation != sessionGeneration.get()) return@launch
-
-            // Auto-heal missing season fixtures
-            if (save != null) {
-                val seasonFixtures = targetRepo.getFixturesForSeason(save.currentSeason)
-                if (seasonFixtures.isEmpty() && teams.isNotEmpty()) {
-                    val newFixtures = generateFixturesForSeason(save.currentSeason, teams, save.playerTeamId)
-                    targetRepo.saveFixtures(newFixtures)
+            if (session.generation == sessionGeneration.get()) {
+                repairRostersIfNecessarySync(session)
+                if (session.generation != sessionGeneration.get()) return@launch
+                targetRepo.withTransaction {
+                    if (!targetRepo.hasFixturesForSeason(save.currentSeason)) {
+                        val teams = targetRepo.getAllTeams()
+                        if (teams.isNotEmpty()) {
+                            val country = targetTeam?.country ?: "Brasil"
+                            val newFixtures = GenerateCalendarUseCase(targetRepo)
+                                .generateSeasonFixtures(save.currentSeason, teams, save.playerTeamId, country)
+                            targetRepo.saveFixtures(newFixtures)
+                        }
+                    }
                 }
             }
         }
@@ -1446,14 +1394,7 @@ class GameViewModel @Inject constructor(
 
     fun selectCountry(country: String) {
         _selectedCountry.value = country
-        viewModelScope.launch(Dispatchers.IO) {
-            repo.deleteSave()
-            repo.deleteFixtures()
-            repo.deleteOffers()
-            _selectedTeamId.value = null
-
-            seedAllDefaultTeams()
-        }
+        _selectedTeamId.value = null
     }
 
     enum class MatchState {
@@ -1488,102 +1429,51 @@ class GameViewModel @Inject constructor(
         return youthAcademyUseCase.generateInitialProspects(country)
     }
 
-    private suspend fun performStartNewGameInternal(coachName: String, teamId: Long) {
-        val activeCountry = _selectedCountry.value ?: "BRASIL"
+    private suspend fun performStartNewGameInternal(
+        repository: GameRepository,
+        coachName: String,
+        teamId: Long
+    ) = repository.initializeCareer(teamId) { team, teams ->
         val season = 2026
-
-        // 1. Preparação dos dados de times em memória do zero
-        val newTeamsToSeed = mutableListOf<Team>()
-        for (countryKey in GlobalFootballSystem.keys) {
-            val templates = DefaultData.getTeamsForCountry(countryKey)
-            for (t in templates) {
-                val globalId = GlobalFootballSystem.getGlobalId(countryKey, t.name)
-                newTeamsToSeed.add(
-                    Team(
-                        id = globalId,
-                        name = t.name,
-                        city = t.city,
-                        state = t.state,
-                        country = countryKey,
-                        division = t.division,
-                        rating = t.rating,
-                        stadiumName = t.stadium,
-                        logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
-                        isPlayerControlled = (globalId == teamId)
-                    )
-                )
-            }
-        }
-        val dbTeams = newTeamsToSeed
-
-        // 2. Geração limpa de jogadores para todos os times
-        val allPlayersToSave = mutableListOf<Player>()
-        for (t in dbTeams) {
-            val roster = DefaultData.generateRosterForTeam(t.id, t.rating, t.name, t.country)
-            allPlayersToSave.addAll(roster)
-        }
-
-        // 3. Cálculo do calendário em memória ANTES da transação do banco
-        val allGeneratedFixtures = generateCalendarUseCase.generateSeasonFixtures(season, dbTeams, teamId, activeCountry)
-
-        // 4. Preparação dos metadados do GameSave em memória
-        val playerSelectedTeam = dbTeams.find { it.id == teamId }
-        val initialAcademyProspects = generateInitialProspects(activeCountry)
-        val initialSocioTorcedores = (playerSelectedTeam?.rating ?: 50) * 400
-
-        val initBal = getInitialBalanceForTeam(playerSelectedTeam?.rating ?: 50, playerSelectedTeam?.division ?: 1)
-        val initSponsWeekly = getAnnualSponsorForTeam(playerSelectedTeam?.name ?: "", playerSelectedTeam?.rating ?: 50, playerSelectedTeam?.division ?: 1) / 10
-
+        val fixtures = GenerateCalendarUseCase(repository).generateSeasonFixtures(season, teams, teamId, team.country)
         val save = GameSave(
             coachName = coachName,
             coachReputation = 30,
             currentWeek = 1,
             currentSeason = season,
             playerTeamId = teamId,
-            bankBalance = initBal,
-            stadiumCapacity = DefaultData.getStadiumCapacityForTeam(playerSelectedTeam?.name ?: "", playerSelectedTeam?.rating ?: 50),
+            bankBalance = getInitialBalanceForTeam(team.rating, team.division),
+            stadiumCapacity = DefaultData.getStadiumCapacityForTeam(team.name, team.rating),
             ticketPrice = 20.0,
-            sponsorWeekly = initSponsWeekly,
-            academyProspects = initialAcademyProspects,
-            socioTorcedoresCount = initialSocioTorcedores
+            sponsorWeekly = getAnnualSponsorForTeam(team.name, team.rating, team.division) / 10,
+            academyProspects = generateInitialProspects(team.country),
+            socioTorcedoresCount = team.rating * 400
         )
-
-        // 5. Transação no banco limpando TODAS as tabelas sem exceção
-        repo.withTransaction {
-            repo.deleteSave()
-            repo.deleteTeams()
-            repo.deletePlayers()
-            repo.deleteFixtures()
-            repo.deleteTransactions()
-            repo.deleteOrders()
-            repo.deleteLegends()
-            repo.deleteRecords()
-            repo.deleteOffers()
-            repo.deleteAllHistorico()
-            repo.deleteInstallments()
-            repo.deleteLoans()
-
-            repo.saveTeams(dbTeams)
-            repo.savePlayers(allPlayersToSave)
-            repo.saveFixtures(allGeneratedFixtures)
-            repo.saveGameSave(save)
-        }
-
-        _selectedTeamId.value = teamId
+        saveFixtures(fixtures)
+        saveGameSave(save)
     }
 
-
     fun startNewGame(selectedTeamId: Long, coachName: String = "Técnico") {
+        val session = _currentSaveId.value?.let(::getOrCreateSession) ?: return
+        if (!_isStartingNewGame.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch(Dispatchers.IO) {
-            _isStartingNewGame.value = true
             try {
                 simulationMutex.withLock {
-                    performStartNewGameInternal(coachName, selectedTeamId)
+                    if (_currentSaveId.value != session.slotId || sessionGeneration.get() != session.generation) {
+                        return@withLock
+                    }
+                    performStartNewGameInternal(session.repository, coachName, selectedTeamId)
+                    if (_currentSaveId.value == session.slotId && sessionGeneration.get() == session.generation) {
+                        _selectedTeamId.value = selectedTeamId
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e("GameViewModel", "Erro ao iniciar nova carreira no slot ${session.slotId}", e)
+                _toastMessage.emit(e.localizedMessage ?: "Erro ao iniciar nova carreira.")
             } finally {
-                _isStartingNewGame.value = false // Garante que a tela de carregamento SEMPRE feche
+                _isStartingNewGame.value = false
             }
         }
     }

@@ -22,6 +22,7 @@ class GameRepository(private val db: AppDatabase) {
 
     suspend fun getGameSave(): GameSave? = db.gameSaveDao().getGameSave()
     suspend fun containsCareerData(): Boolean = db.gameSaveDao().containsCareerData()
+    internal suspend fun containsCareerProgress(): Boolean = db.gameSaveDao().containsCareerProgress()
     suspend fun saveGameSave(save: GameSave) = db.gameSaveDao().insertOrUpdate(save)
     suspend fun deleteSave() = db.gameSaveDao().deleteSave()
     
@@ -50,6 +51,8 @@ class GameRepository(private val db: AppDatabase) {
 
     fun countPlayersFlow(): Flow<Int> = db.playerDao().countPlayersFlow()
     suspend fun hasPlayers(): Boolean = db.playerDao().hasPlayers()
+    internal suspend fun getTeamsWithPlayers(): List<Long> = db.playerDao().getTeamsWithPlayers()
+    internal suspend fun getPlayerIds(): List<Long> = db.playerDao().getPlayerIds()
     fun getEditorPlayersFlow(teamId: Long?, position: String?, limit: Int): Flow<List<Player>> =
         if (teamId == null) db.playerDao().getEditorPlayersFlow(position, limit)
         else db.playerDao().getEditorPlayersByTeamFlow(teamId, position, limit)

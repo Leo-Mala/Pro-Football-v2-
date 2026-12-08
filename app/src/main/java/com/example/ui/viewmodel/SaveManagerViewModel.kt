@@ -4,7 +4,6 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.DefaultData
 import com.example.data.Fixture
 import com.example.data.GameSave
 import com.example.data.HistoricalRecord
@@ -126,54 +125,7 @@ class SaveManagerViewModel @Inject constructor(
                     bankBalance = 5_000_000L
                 )
 
-                repo.withTransaction {
-                    repo.deleteSave()
-                    repo.deleteTeams()
-                    repo.deletePlayers()
-                    repo.deleteFixtures()
-                    repo.deleteTransactions()
-                    repo.deleteOrders()
-                    repo.deleteLegends()
-                    repo.deleteRecords()
-                    repo.deleteOffers()
-                    repo.deleteAllHistorico()
-                    repo.deleteInstallments()
-                    repo.deleteLoans()
-
-                    repo.saveGameSave(newSave)
-
-                    val initialTeams = mutableListOf<Team>()
-                    val initialPlayers = mutableListOf<Player>()
-
-                    for (countryKey in com.example.data.GlobalFootballSystem.keys) {
-                        val countryTeams = DefaultData.getTeamsForCountry(countryKey)
-                        for (t in countryTeams) {
-                            val globalId = com.example.data.GlobalFootballSystem.getGlobalId(countryKey, t.name)
-                            val isUserTeam = (globalId == selectedTeam.id)
-                            val teamObj = Team(
-                                id = globalId,
-                                name = t.name,
-                                city = t.city,
-                                state = t.state,
-                                country = countryKey,
-                                division = t.division,
-                                rating = t.rating,
-                                stadiumName = t.stadium,
-                                logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
-                                isPlayerControlled = isUserTeam
-                            )
-                            initialTeams.add(teamObj)
-                            val roster = DefaultData.generateRosterForTeam(globalId, t.rating, t.name, countryKey)
-                            initialPlayers.addAll(roster)
-                        }
-                    }
-
-                    repo.saveTeams(initialTeams)
-                    repo.savePlayers(initialPlayers)
-                }
-
-                val teams = repo.getAllTeams()
-                if (teams.isNotEmpty()) {
+                repo.initializeCareer(selectedTeam.id) { _, teams ->
                     val calendarUseCase = com.example.usecase.GenerateCalendarUseCase(repo)
                     val initialFixtures = mutableListOf<Fixture>()
                     val groupedTeams = teams.groupBy { Pair(it.country, it.division) }
@@ -191,7 +143,8 @@ class SaveManagerViewModel @Inject constructor(
                     }
                     val worldCupFixtures = com.example.data.SuperMundialSystem.generateGroupStageFixtures(2026, teams, selectedTeam.id)
                     initialFixtures.addAll(worldCupFixtures)
-                    repo.saveFixtures(initialFixtures)
+                    saveFixtures(initialFixtures)
+                    saveGameSave(newSave)
                 }
 
                 _currentSaveId.value = slotId
