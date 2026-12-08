@@ -75,5 +75,10 @@ CI 86 do HEAD de partida 7a1e585 aprovado antes da edição, com testes unitári
 - CI 96 de fb6701b falhou apenas na espera de ociosidade do Compose antes do corpo da regressão. O teste passou isolado, mas reproduziu a falha na suíte completa. A configuração explícita de aplicação, gráficos nativos e looper pausado resolveu o conflito na suíte local. Os 66 testes passaram, sem falhas ou omissões, e o APK debug compilou. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48039941720
 - CI 97 aprovado em a23c045, com testes, compilação e upload do APK debug. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48042066258
 
+## Fase 1 — conversão após recriação da tela
+- HEAD inicial e563b97 com CI 98 aprovado. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48043235133
+- A conversão pendente fica em um ViewModel enquanto o seletor de destino está aberto. A confirmação tem estado restaurável, e o JSON permanece fora do estado salvo do Android. Se o processo perder o conteúdo pendente, o app solicita nova conversão antes de abrir o destino para escrita.
+- Dois testes Compose direcionados passaram. A nova regressão recria a composição enquanto a seleção do destino está pendente, entrega o URI, confere o saldo da saída e verifica os bytes do original. O teste simula o seletor. ADB sem aparelho conectado e diretórios de anexos vazios.
+
 ## Próximo ponto de retomada
 Fase 1 em aberto. Último commit de código validado a23c045. ADB executado sem aparelho conectado no ambiente atual. Homologar em aparelho com uma carreira descartável: gerar uma cópia, restaurá-la em outro slot e conferir a recusa de um destino ocupado. Exercitar a seleção de arquivo e uma interrupção durante a recuperação. Para os bancos Room 1 a 14, obter APK original ou cópia autorizada do banco para leitura e validar o schema antes de acrescentar migração. Avançar à Fase 2 somente após os critérios de aceite da Fase 1 estarem comprovados.

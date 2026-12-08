@@ -13,6 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
 import com.example.ui.viewmodel.BackupJsonValidator
 import com.example.ui.viewmodel.LegacyBackupConverter
@@ -21,24 +24,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal class LegacyBackupConversionState : ViewModel() {
+    var pending by mutableStateOf<Pair<Uri, String>?>(null)
+}
+
 @Composable
 internal fun LegacyBackupConversionButton() {
+    val conversionState = viewModel<LegacyBackupConversionState>()
     val context = LocalContext.current
     val resolver = context.contentResolver
     val scope = rememberCoroutineScope()
-    var pending by remember { mutableStateOf<Pair<Uri, String>?>(null) }
-    var showConfirmation by remember { mutableStateOf(false) }
+    var showConfirmation by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
-    fun report(message: String) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    suspend fun report(message: String) = withContext(Dispatchers.Main.immediate) {
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    }
 
     val createCopy = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { destination ->
-        val conversion = pending
-        pending = null
+        val conversion = conversionState.pending
         if (destination == null || conversion == null) {
+            conversionState.pending = null
             busy = false
+            if (destination != null) {
+                scope.launch { report("Converta o backup novamente para gerar a cópia.") }
+            }
         } else {
             scope.launch {
                 try {
@@ -55,6 +67,7 @@ internal fun LegacyBackupConversionButton() {
                 } catch (error: Exception) {
                     report(error.localizedMessage ?: "Falha ao gravar a cópia convertida.")
                 } finally {
+                    conversionState.pending = null
                     busy = false
                 }
             }
@@ -74,12 +87,12 @@ internal fun LegacyBackupConversionButton() {
                         val json = BackupJsonValidator.read(input)
                         LegacyBackupConverter.convert(json, System.currentTimeMillis()).toString()
                     }
-                    pending = source to converted
+                    conversionState.pending = source to converted
                     showConfirmation = true
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    pending = null
+                    conversionState.pending = null
                     busy = false
                     report(error.localizedMessage ?: "Falha ao converter o backup.")
                 }
@@ -87,10 +100,10 @@ internal fun LegacyBackupConversionButton() {
         }
     }
 
-    if (showConfirmation) {
+    if (showConfirmation && conversionState.pending != null) {
         fun cancel() {
             showConfirmation = false
-            pending = null
+            conversionState.pending = null
             busy = false
         }
         AlertDialog(
@@ -109,9 +122,9 @@ internal fun LegacyBackupConversionButton() {
         )
     }
 
-    TextButton(enabled = !busy, onClick = {
-        chooseSource.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+    TextButton(enabled = !busy && conversionState.pending == null, onClick = {
         busy = true
+        chooseSource.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
     }) {
         Text("Converter backup antigo em uma cópia")
     }
