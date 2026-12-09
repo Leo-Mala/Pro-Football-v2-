@@ -42,3 +42,9 @@ A auditoria de formato cobre o inventário inteiro. A revisão semântica aprofu
 
 - P0. A geração original do Mundial em 2026 e 2030 criou 48 partidas por temporada. Em cada temporada, 19 IDs de participantes virtuais foram gerados pelo código do Mundial e não constam dos 2.544 clubes persistidos no catálogo padrão. O validador de backups exige referências a clubes persistidos e recusa esse calendário legítimo. A regressão anterior de 76.320 jogadores exercitou o volume com um catálogo sintético sem partidas.
 - Preservar as identidades definidas pelo gerador do Mundial. Distinguir suas referências comprovadas de IDs ausentes arbitrários e cobrir geração do calendário, backup, restauração e simulação com o catálogo padrão.
+
+## Reparos verificados em 09/12/2026
+
+- O backup e a recuperação passaram em Room com 76.320 atletas do catálogo padrão e o calendário de estreia. As 48 partidas de grupos do Mundial mantiveram as referências geradas. A simulação da CPU rejeita referências desconhecidas e os pênaltis são reproduzíveis. CI 107 aprovado. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48280585719
+- A conversão dos envelopes históricos comprovados processa o JSON em fluxo e usa um arquivo temporário até a escolha do destino. A regressão converteu 76.320 registros e preservou um saldo acima do limite de precisão inteira de um Double. CI 108 aprovado. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48282797895
+- Wrapper oficial 8.10.2 validado por SHA-256. Os vetores do projeto substituíram os WebP inválidos, e o teste visual regenerou o PNG. O checkout limpo compilou o APK e aprovou 82 testes.

@@ -150,3 +150,10 @@ Fase 1 em aberto. Último commit de código validado 13e1036. ADB executado sem 
 - Validada localmente. A conversão usa o leitor em fluxo dos backups e grava uma cópia temporária antes de abrir o seletor de destino. A regressão exercita 76.320 registros em um envelope legado comprovado.
 - Último commit publicado `6876b4d`, CI 107 aprovado. Após aprovação do CI da conversão, recuperar o Wrapper e os recursos.
 - Suíte completa com 82 testes aprovados, zero falhas e zero omissões. APK debug compilado.
+- Commit publicado `ba764b7`. CI 108 aprovado, incluindo compilação e upload do APK. A regressão de conversão em fluxo passou em 11,3 s na JVM. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48282797895
+
+## Wrapper e recursos de build
+
+- O Wrapper oficial do Gradle 8.10.2 e a distribuição foram conferidos por SHA-256. Os ícones corrompidos foram substituídos por recursos XML derivados dos vetores do próprio projeto. O Roborazzi regenerou o PNG de referência, que passou na verificação de integridade.
+- Último commit publicado `ba764b7`, CI 108 aprovado. O Wrapper compilou o APK e executou os 82 testes com zero falhas e zero omissões num checkout temporário criado a partir da árvore Git, com configuração de build de teste. Depois da publicação e do CI, retomar pela homologação em aparelho e pelas fontes verificáveis para Room 1 a 14.
+- Verificação complementar do APK do checkout limpo: ícones XML presentes nos dois conjuntos de recursos e certificado SHA-256 idêntico ao do APK debug compartilhado antes dos reparos. O ADB não encontrou aparelho conectado.
