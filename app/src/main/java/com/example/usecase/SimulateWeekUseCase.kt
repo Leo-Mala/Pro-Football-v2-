@@ -2,7 +2,7 @@ package com.example.usecase
 
 import com.example.data.GameRepository
 import com.example.data.Fixture
-import com.example.data.GameSave
+import com.example.data.SuperMundialSystem
 import kotlin.math.max
 import kotlin.random.Random
 
@@ -49,16 +49,26 @@ class SimulateWeekUseCase(private val repository: GameRepository) {
     /**
      * Executa a simulação em lote de todas as partidas da CPU para a semana corrente.
      */
-    suspend fun simulateCpuMatchesForWeek(season: Int, week: Int): List<Fixture> {
+    suspend fun simulateCpuMatchesForWeek(season: Int, week: Int): List<Fixture> = repository.withTransaction {
         val unplayedFixtures = repository.getFixturesForWeek(season, week).filter { !it.isPlayed }
-        val allTeams = repository.getAllTeams()
-        val teamMap = allTeams.associateBy { it.id }
+        if (unplayedFixtures.isEmpty()) return@withTransaction emptyList()
+        val teamIds = buildSet {
+            for (fixture in unplayedFixtures) {
+                add(fixture.homeTeamId)
+                add(fixture.awayTeamId)
+            }
+        }
+        val teamMap = repository.getTeamsByIds(teamIds).associateBy { it.id }
 
         val updatedFixtures = mutableListOf<Fixture>()
 
         for (fixture in unplayedFixtures) {
-            val homeTeam = teamMap[fixture.homeTeamId] ?: com.example.data.Team(id = fixture.homeTeamId, name = "Time A", city = "Cidade", state = "BR", division = 1, rating = 50)
-            val awayTeam = teamMap[fixture.awayTeamId] ?: com.example.data.Team(id = fixture.awayTeamId, name = "Time B", city = "Cidade", state = "BR", division = 1, rating = 50)
+            val homeTeam = teamMap[fixture.homeTeamId]
+                ?: SuperMundialSystem.virtualParticipantForFixture(season, fixture.competitionType, fixture.homeTeamId)
+                ?: error("Clube mandante ausente na partida ${fixture.id}.")
+            val awayTeam = teamMap[fixture.awayTeamId]
+                ?: SuperMundialSystem.virtualParticipantForFixture(season, fixture.competitionType, fixture.awayTeamId)
+                ?: error("Clube visitante ausente na partida ${fixture.id}.")
 
             val isRivalry = (homeTeam.rivalTeamId == awayTeam.id)
             val seed = (season * 1000L + week * 100L + fixture.id)
@@ -72,9 +82,12 @@ class SimulateWeekUseCase(private val repository: GameRepository) {
             var homePen: Int? = null
             var awayPen: Int? = null
             if (homeScore == awayScore && (fixture.competitionType == "CUP" || fixture.competitionType == "CONTINENTAL_T1" || fixture.competitionType == "CONTINENTAL_T2" || fixture.competitionType == "WORLD_CUP")) {
-                val hP = Random.nextInt(3, 6)
-                var aP = Random.nextInt(3, 6)
-                if (hP == aP) aP += 1
+                val penalties = Random(seed xor 0x50454E414C544945L)
+                var hP = penalties.nextInt(3, 6)
+                var aP = penalties.nextInt(3, 6)
+                if (hP == aP) {
+                    if (penalties.nextBoolean()) hP++ else aP++
+                }
                 homePen = hP
                 awayPen = aP
             }
@@ -93,6 +106,6 @@ class SimulateWeekUseCase(private val repository: GameRepository) {
             repository.updateFixtures(updatedFixtures)
         }
 
-        return updatedFixtures
+        updatedFixtures
     }
 }

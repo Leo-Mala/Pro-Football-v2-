@@ -38,6 +38,8 @@ class GameRepository(private val db: AppDatabase) {
 
     suspend fun getAllTeams(): List<Team> = db.teamDao().getAllTeams()
     suspend fun getTeam(id: Long): Team? = db.teamDao().getTeam(id)
+    internal suspend fun getTeamsByIds(ids: Set<Long>): List<Team> =
+        ids.chunked(500).flatMap { db.teamDao().getTeamsByIds(it) }
     suspend fun saveTeams(teams: List<Team>) = db.withTransaction {
         if (teams.size > 100) {
             teams.chunked(100).forEach { db.teamDao().insertTeams(it) }

@@ -5,7 +5,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.AppDatabase
 import com.example.data.Fixture
+import com.example.data.GameEngine
 import com.example.data.GameRepository
+import com.example.data.GlobalFootballSystem
+import com.example.data.SuperMundialSystem
 import com.example.data.Team
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -39,6 +42,38 @@ class SimulateWeekUseCaseTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun mundialAcceptsOnlyKnownVirtualParticipantsAndReplaysPenalties() = runTest {
+        val season = 2026
+        val week = 37
+        val awayId = GlobalFootballSystem.getGlobalId("Mundial", "Bayern München")
+        val away = requireNotNull(SuperMundialSystem.virtualParticipantForFixture(season, "WORLD_CUP", awayId))
+        val home = Team(id = 1, name = "Mandante", city = "Recife", state = "PE", division = 1, rating = away.rating)
+        assertEquals("Bayern München", GlobalFootballSystem.getVirtualTeam(awayId).name)
+        repository.saveTeams(listOf(home))
+        val id = (1L..100L).first { fixtureId ->
+            val seed = season * 1000L + week * 100L + fixtureId
+            val result = GameEngine.simulateMatchInstant(home, away, randomSeed = seed)
+            result.first == result.second
+        }
+        val fixture = Fixture(
+            id = id, season = season, week = week, homeTeamId = home.id, awayTeamId = awayId,
+            competitionType = "WORLD_CUP"
+        )
+        repository.saveFixtures(listOf(fixture))
+        val first = useCase.simulateCpuMatchesForWeek(season, week).single()
+        assertNotNull(first.homePenalties)
+        assertNotNull(first.awayPenalties)
+        assertTrue(first.homePenalties != first.awayPenalties)
+        repository.updateFixture(fixture)
+        assertEquals(first, useCase.simulateCpuMatchesForWeek(season, week).single())
+
+        val invalidLeagueFixture = fixture.copy(competitionType = "SERIE_A")
+        repository.updateFixture(invalidLeagueFixture)
+        assertTrue(runCatching { useCase.simulateCpuMatchesForWeek(season, week) }.isFailure)
+        assertEquals(listOf(invalidLeagueFixture), repository.getFixturesForWeek(season, week))
     }
 
     @Test

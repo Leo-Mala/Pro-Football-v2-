@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
-import com.example.usecase.SimulateWeekUseCase
 import com.example.usecase.ProcessTransfersUseCase
 import com.example.usecase.GenerateCalendarUseCase
 import com.example.usecase.DatabaseIntegrityUseCase
@@ -353,7 +352,6 @@ class GameViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     // Domain UseCases Composition
-    val simulateWeekUseCase: SimulateWeekUseCase get() = SimulateWeekUseCase(repo)
     val processTransfersUseCase: ProcessTransfersUseCase get() = ProcessTransfersUseCase(repo)
     val generateCalendarUseCase: GenerateCalendarUseCase get() = GenerateCalendarUseCase(repo)
     val financeUseCase: com.example.usecase.FinanceUseCase get() = com.example.usecase.FinanceUseCase(repo)

@@ -134,3 +134,12 @@ Fase 1 em aberto. Último commit de código validado 13e1036. ADB executado sem 
 - Último commit publicado `4ad599f`, CI 105 aprovado. Próximas ações depois do CI: referências do Mundial, consultas e simulação de calendário, Gradle Wrapper e recursos, backup legado de grande volume e medição em aparelho físico.
 - Prioridade P0 descoberta na verificação do calendário real. O Mundial gera 48 partidas e referências a 19 participantes virtuais ausentes da tabela de clubes em 2026 e 2030. A validação atual recusa essas referências. Após aprovação do fechamento semanal, corrigir o reconhecimento dos participantes definidos pelo próprio gerador e repetir o backup com calendário real. O caso de tamanho anterior não continha partidas.
 - A suíte completa passou com 80 testes, zero falhas e zero omissões. O APK debug compilou. O piso de dívida, a tentativa repetida da mesma semana e a rejeição de uma segunda compra para a última vaga ficaram cobertos.
+- Commit publicado `a3ebabd`. CI 106 aprovado, incluindo compilação e upload do APK e PR #1 em rascunho. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48176711304
+- Preparação de build feita fora do checkout. Validei os SHA-256 do Gradle Wrapper e da distribuição Gradle 8.10.2 contra os valores oficiais. O script gerado executou `--version` num projeto temporário. Os ícones que decodificam após reversão ainda têm artefatos visuais. A fonte proposta para a recuperação é a arte vetorial do próprio projeto.
+
+## Fase 1 — backup com calendário real
+
+- Implementação validada localmente. O calendário, o leitor de backups e a simulação compartilham as definições dos participantes virtuais nomeados do Mundial. Referências ausentes continuam inválidas fora das competições e temporadas previstas pelo gerador.
+- A rodada da CPU consulta apenas os clubes envolvidos em partidas pendentes. Referência desconhecida interrompe o lote sem gravar placares fictícios. Os pênaltis usam seed da partida. A verificação e o reparo de elencos agrupam jogadores por clube numa única leitura.
+- A regressão de 76.320 atletas passou a gerar o catálogo padrão e o calendário de estreia, com 48 partidas de grupos do Mundial. Os 81 testes passaram, sem falhas ou omissões, e o APK debug compilou.
+- Último commit publicado `a3ebabd`, CI 106 aprovado. Após a aprovação do CI, corrigir a conversão histórica de grande volume, recuperar o Gradle Wrapper e os recursos e homologar em aparelho.

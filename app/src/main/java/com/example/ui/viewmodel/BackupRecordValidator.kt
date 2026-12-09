@@ -9,6 +9,7 @@ import com.example.data.HistoricalRecord
 import com.example.data.HistoricoEvolucao
 import com.example.data.Player
 import com.example.data.PlayerLoan
+import com.example.data.SuperMundialSystem
 import com.example.data.Team
 import com.example.data.TransactionRecord
 import com.example.data.TransferInstallment
@@ -94,8 +95,14 @@ internal object BackupRecordValidator {
                     }
                 }
                 "fixtures" -> {
-                    reference(record, "homeTeamId")
-                    reference(record, "awayTeamId")
+                    val season = record.get("season").asInt
+                    val competition = record.get("competitionType").asString
+                    for (field in listOf("homeTeamId", "awayTeamId")) {
+                        val id = record.get(field).asLong
+                        if (SuperMundialSystem.virtualParticipantForFixture(season, competition, id) == null) {
+                            referencedTeams.add(id)
+                        }
+                    }
                 }
                 "installments" -> {
                     reference(record, "buyerTeamId")

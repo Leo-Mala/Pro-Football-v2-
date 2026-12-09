@@ -28,6 +28,38 @@ object SuperMundialSystem {
         "Inter Miami"
     )
 
+    private val groupCompetitions = ('A'..'H').map { "WORLD_CUP_GP_$it" }.toSet()
+
+    private val namedVirtualParticipants by lazy {
+        defaultSuperMundialClubs.map { name ->
+            Team(
+                id = GlobalFootballSystem.getGlobalId("Mundial", name),
+                name = name,
+                city = "Mundial",
+                state = "FIFA",
+                country = "Mundial",
+                division = 1,
+                rating = when (name) {
+                    in listOf("Real Madrid", "Manchester City", "Bayern München") -> 88
+                    in listOf("Paris Saint-Germain", "Inter de Milão", "Chelsea") -> 85
+                    in listOf("Palmeiras", "Flamengo", "River Plate", "Al Hilal", "Cruzeiro") -> 82
+                    else -> 77
+                },
+                stadiumName = "Estádio Mundial",
+                logoUrl = DefaultData.getLogoForTeam(name, "Mundial")
+            )
+        }.associateBy { it.id }
+    }
+
+    internal fun namedVirtualParticipant(id: Long): Team? = namedVirtualParticipants[id]
+
+    internal fun virtualParticipantForFixture(season: Int, competitionType: String, id: Long): Team? {
+        if (!isSuperMundialSeason(season) || (competitionType != "WORLD_CUP" && competitionType !in groupCompetitions)) {
+            return null
+        }
+        return namedVirtualParticipant(id)
+    }
+
     fun generateGroupStageFixtures(season: Int, allTeams: List<Team>, userTeamId: Long): List<Fixture> {
         if (!isSuperMundialSeason(season)) return emptyList()
 
@@ -43,24 +75,7 @@ object SuperMundialSystem {
             } else {
                 val globalId = GlobalFootballSystem.getGlobalId("Mundial", clubName)
                 if (selectedTeams.none { it.id == globalId }) {
-                    selectedTeams.add(
-                        Team(
-                            id = globalId,
-                            name = clubName,
-                            city = "Mundial",
-                            state = "FIFA",
-                            country = "Mundial",
-                            division = 1,
-                            rating = when {
-                                clubName in listOf("Real Madrid", "Manchester City", "Bayern München") -> 88
-                                clubName in listOf("Paris Saint-Germain", "Inter de Milão", "Chelsea") -> 85
-                                clubName in listOf("Palmeiras", "Flamengo", "River Plate", "Al Hilal", "Cruzeiro") -> 82
-                                else -> 77
-                            },
-                            stadiumName = "Estádio Mundial",
-                            logoUrl = DefaultData.getLogoForTeam(clubName, "Mundial")
-                        )
-                    )
+                    selectedTeams.add(checkNotNull(namedVirtualParticipant(globalId)))
                 }
             }
         }

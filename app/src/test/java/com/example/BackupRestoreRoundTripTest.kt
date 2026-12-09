@@ -10,6 +10,7 @@ import com.example.ui.viewmodel.SaveCheckpointStore
 import com.example.ui.viewmodel.SaveManagerViewModel
 import com.example.util.DefaultDispatcherProvider
 import com.example.usecase.FinanceUseCase
+import com.example.usecase.GenerateCalendarUseCase
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -116,18 +117,31 @@ class BackupRestoreRoundTripTest {
         coEvery { preferences.loadSaveSlots() } returns emptyList()
         coEvery { preferences.updateSlotMetadata(any(), any(), any(), any(), any(), any()) } returns Unit
         val viewModel = SaveManagerViewModel(application, saveRepository, preferences, DefaultDispatcherProvider())
-        val save = GameSave(coachName = "Treinadora", playerTeamId = 1, bankBalance = 987_654)
-        val teams = (1L..2544L).map { Team(id = it, name = "Clube $it", city = "Recife", state = "PE", division = 1) }
-        val player = Player(teamId = 1, name = "João", age = 23, position = "ATA", force = 99)
+        val teams = GlobalFootballSystem.keys.flatMap { country ->
+            DefaultData.getTeamsForCountry(country).map { template ->
+                val id = GlobalFootballSystem.getGlobalId(country, template.name)
+                checkNotNull(GlobalFootballSystem.getTeamByGlobalId(id))
+            }
+        }
+        val userTeam = teams.first { it.name == "Cruzeiro" && it.country == "Brasil" }
+        val save = GameSave(coachName = "Treinadora", playerTeamId = userTeam.id, bankBalance = 987_654)
+        val fixtures = GenerateCalendarUseCase(repositorySource)
+            .generateSeasonFixtures(save.currentSeason, teams, userTeam.id, userTeam.country)
+        val persistedTeams = teams.map { it.id }.toSet()
+        assertEquals(48, fixtures.count { it.competitionType.startsWith("WORLD_CUP_GP_") })
+        assertTrue(fixtures.any { it.homeTeamId !in persistedTeams || it.awayTeamId !in persistedTeams })
         repositorySource.withTransaction {
             repositorySource.saveGameSave(save)
             repositorySource.saveTeams(teams)
             for (team in teams) {
-                repositorySource.savePlayers(List(30) { index ->
-                    player.copy(id = (team.id - 1) * 30 + index + 1, teamId = team.id)
-                })
+                repositorySource.savePlayers(
+                    DefaultData.generateRosterForTeam(team.id, team.rating, team.name, team.country)
+                )
             }
+            repositorySource.saveFixtures(fixtures)
         }
+        val player = repositorySource.getPlayersByTeam(userTeam.id).first()
+        val sourceFixtures = repositorySource.getAllFixtures().sortedBy { it.id }
 
         val folder = java.nio.file.Files.createTempDirectory("full-catalog-checkpoint").toFile()
         try {
@@ -136,8 +150,9 @@ class BackupRestoreRoundTripTest {
             assertTrue(folder.resolve("slot-4.json").length() > 32_000_000)
             assertTrue(viewModel.restoreBackupInEmptySlot("5") { store.open("4") }.getOrThrow())
             assertEquals(save, repositoryRestored.getGameSave())
-            assertEquals(teams, repositoryRestored.getAllTeams().sortedBy { it.id })
-            assertEquals(player.copy(id = 76_320, teamId = 2544), repositoryRestored.getPlayer(76_320))
+            assertEquals(teams.sortedBy { it.id }, repositoryRestored.getAllTeams().sortedBy { it.id })
+            assertEquals(player, repositoryRestored.getPlayer(player.id))
+            assertEquals(sourceFixtures, repositoryRestored.getAllFixtures().sortedBy { it.id })
             assertEquals(76_320, repositoryRestored.getAllPlayers().size)
             assertEquals(save, repositorySource.getGameSave())
         } finally {

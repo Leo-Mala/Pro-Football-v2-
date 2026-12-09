@@ -70,6 +70,9 @@ interface TeamDao {
     @Query("SELECT * FROM teams WHERE id = :id")
     suspend fun getTeam(id: Long): Team?
 
+    @Query("SELECT * FROM teams WHERE id IN (:ids)")
+    suspend fun getTeamsByIds(ids: List<Long>): List<Team>
+
     @Transaction
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTeams(teams: List<Team>)

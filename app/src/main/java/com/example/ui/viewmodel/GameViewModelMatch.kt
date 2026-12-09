@@ -217,8 +217,9 @@ suspend fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: L
 }
 
 suspend fun GameViewModel.simulateCpuMatchesForCurrentWeek() {
-    val save = repo.getGameSave() ?: return
-    simulateWeekUseCase.simulateCpuMatchesForWeek(save.currentSeason, save.currentWeek)
+    val repository = repo
+    val save = repository.getGameSave() ?: return
+    com.example.usecase.SimulateWeekUseCase(repository).simulateCpuMatchesForWeek(save.currentSeason, save.currentWeek)
 }
 
 private suspend fun weeklyIncomingOffer(repository: GameRepository, save: GameSave): IncomingOffer? {

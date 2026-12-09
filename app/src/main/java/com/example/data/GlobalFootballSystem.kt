@@ -134,7 +134,7 @@ object GlobalFootballSystem {
     }
 
     fun getVirtualTeam(id: Long): Team {
-        return getTeamByGlobalId(id) ?: Team(
+        return getTeamByGlobalId(id) ?: SuperMundialSystem.namedVirtualParticipant(id) ?: Team(
             id = id,
             name = "Clube Virtual $id",
             city = "Global",

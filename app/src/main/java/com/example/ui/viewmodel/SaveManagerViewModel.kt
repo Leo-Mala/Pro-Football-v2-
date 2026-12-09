@@ -8,6 +8,7 @@ import com.example.data.Fixture
 import com.example.data.GameSave
 import com.example.data.HistoricalRecord
 import com.example.data.Player
+import com.example.data.SuperMundialSystem
 import com.example.data.Team
 import com.example.data.TransactionRecord
 import com.example.data.ClubLegend
@@ -252,9 +253,10 @@ class SaveManagerViewModel @Inject constructor(
 
         val fixtureList = backup.fixtures ?: emptyList()
         for (fixture in fixtureList) {
-            if (!teamIds.contains(fixture.homeTeamId) || !teamIds.contains(fixture.awayTeamId)) {
-                return false
-            }
+            if (listOf(fixture.homeTeamId, fixture.awayTeamId).any {
+                    it !in teamIds && SuperMundialSystem.virtualParticipantForFixture(fixture.season, fixture.competitionType, it) == null
+                }
+            ) return false
         }
 
         if (backup.save.currentSeason < 2000 || backup.save.currentWeek < 1) return false
