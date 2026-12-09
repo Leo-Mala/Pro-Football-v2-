@@ -7,11 +7,13 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
+import com.google.gson.stream.JsonWriter
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.StringReader
 import java.io.FilterReader
 import java.io.Reader
+import java.io.Writer
 import com.example.data.GameSave
 import com.example.ui.viewmodel.SaveManagerViewModel.SaveBackupData
 
@@ -21,6 +23,9 @@ internal object BackupJsonValidator {
         "teams", "players", "fixtures", "records", "transactions", "installments",
         "loans", "legends", "offers", "orders", "historicoEvolucao"
     )
+
+    private val legacyKeys = setOf("save", "teams", "players", "fixtures", "records", "transactions")
+    private val legacyKeysWithFinances = legacyKeys + setOf("installments", "loans")
 
     private val envelopeKeys = collections.toSet() +
         setOf("save", "backupVersion", "databaseVersion", "appVersion", "createdAt")
@@ -83,7 +88,7 @@ internal object BackupJsonValidator {
             } else {
                 records.getValue(key).add(gson.fromJson(record, BackupRecordValidator.collections.getValue(key)))
             }
-        }
+        }.metadata
         // Os tipos são definidos pelo mesmo mapa usado para desserializar cada coleção.
         @Suppress("UNCHECKED_CAST")
         fun <T> list(key: String): List<T> = records.getValue(key) as List<T>
@@ -101,7 +106,27 @@ internal object BackupJsonValidator {
         )
     }
 
-    private fun readCareer(input: Reader, onRecord: (String, JsonObject) -> Unit): JsonObject {
+    fun convertLegacy(input: Reader, output: Writer, convertedAt: Long) {
+        val writer = JsonWriter(output)
+        writer.beginObject()
+        val keys = readCareer(input, writer) { _, _ -> }.keys
+        for (key in collections - keys) {
+            writer.name(key).beginArray().endArray()
+        }
+        writer.name("backupVersion").value(1)
+        writer.name("databaseVersion").value(SAVE_DATABASE_VERSION)
+        writer.name("createdAt").value(convertedAt)
+        writer.endObject()
+        writer.flush()
+    }
+
+    private data class ParsedEnvelope(val metadata: JsonObject, val keys: Set<String>)
+
+    private fun readCareer(
+        input: Reader,
+        legacyOutput: JsonWriter? = null,
+        onRecord: (String, JsonObject) -> Unit
+    ): ParsedEnvelope {
         val bounded = object : FilterReader(input) {
             private var count = 0
 
@@ -120,33 +145,45 @@ internal object BackupJsonValidator {
             while (reader.hasNext()) {
                 val key = reader.nextName()
                 require(keys.add(key)) { "Campo duplicado: ${reader.path}" }
-                require(key in envelopeKeys) { "Campo desconhecido no envelope do backup." }
+                val allowedKeys = if (legacyOutput == null) envelopeKeys else legacyKeysWithFinances
+                require(key in allowedKeys) { "Campo desconhecido no envelope do backup." }
+                legacyOutput?.name(key)
                 when (key) {
                     "save" -> {
                         val save = readObject(reader, 1)
                         validation.save(save)
                         onRecord(key, save)
+                        if (legacyOutput != null) primitiveAdapter.write(legacyOutput, save)
                     }
                     in collections -> {
                         require(reader.peek() == JsonToken.BEGIN_ARRAY) { "Coleção ausente ou inválida: $key" }
                         reader.beginArray()
+                        legacyOutput?.beginArray()
                         var index = 0
                         while (reader.hasNext()) {
                             val record = readObject(reader, 2)
                             validation.record(key, index++, record)
                             onRecord(key, record)
+                            if (legacyOutput != null) primitiveAdapter.write(legacyOutput, record)
                         }
                         reader.endArray()
+                        legacyOutput?.endArray()
                     }
                     else -> header.add(key, readValue(reader, 1))
                 }
             }
             reader.endObject()
             require(reader.peek() == JsonToken.END_DOCUMENT) { "Conteúdo extra no backup." }
-            require("save" in keys && keys.containsAll(collections)) { "Save ou coleção ausente no backup." }
-            validateHeader(header)
+            if (legacyOutput == null) {
+                require("save" in keys && keys.containsAll(collections)) { "Save ou coleção ausente no backup." }
+                validateHeader(header)
+            } else {
+                require(keys == legacyKeys || keys == legacyKeysWithFinances) {
+                    "O JSON não corresponde a um dos formatos legados documentados."
+                }
+            }
             validation.finish()
-            header
+            ParsedEnvelope(header, keys)
         }
     }
 
@@ -176,19 +213,6 @@ internal object BackupJsonValidator {
             value.asJsonObject
         }
     }
-
-    fun read(input: InputStream): String =
-        InputStreamReader(input, Charsets.UTF_8.newDecoder()).buffered().use { reader ->
-            val buffer = CharArray(8192)
-            buildString {
-                while (true) {
-                    val count = reader.read(buffer)
-                    if (count == -1) break
-                    require(length + count <= MAX_JSON_CHARS) { "O backup excede o limite de 32 milhões de caracteres." }
-                    append(buffer, 0, count)
-                }
-            }
-        }
 
     private val primitiveAdapter = Gson().getAdapter(JsonElement::class.java)
 

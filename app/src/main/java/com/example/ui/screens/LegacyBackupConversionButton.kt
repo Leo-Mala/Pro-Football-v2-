@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,9 +24,21 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 internal class LegacyBackupConversionState : ViewModel() {
-    var pending by mutableStateOf<Pair<Uri, String>?>(null)
+    var pending by mutableStateOf<Pair<Uri, File>?>(null)
+        private set
+
+    fun updatePending(conversion: Pair<Uri, File>?) {
+        val previous = pending
+        pending = conversion
+        previous?.second?.delete()
+    }
+
+    override fun onCleared() {
+        updatePending(null)
+    }
 }
 
 @Composable
@@ -46,7 +59,7 @@ internal fun LegacyBackupConversionButton() {
     ) { destination ->
         val conversion = conversionState.pending
         if (destination == null || conversion == null) {
-            conversionState.pending = null
+            conversionState.updatePending(null)
             busy = false
             if (destination != null) {
                 scope.launch { report("Converta o backup novamente para gerar a cópia.") }
@@ -54,12 +67,21 @@ internal fun LegacyBackupConversionButton() {
         } else {
             scope.launch {
                 try {
-                    require(destination != conversion.first) { "Escolha um arquivo de destino diferente do original." }
+                    val source = conversion.first
+                    val sameDocument = destination == source || (
+                        source.authority == destination.authority &&
+                            DocumentsContract.isDocumentUri(context, source) &&
+                            DocumentsContract.isDocumentUri(context, destination) &&
+                            DocumentsContract.getDocumentId(source) == DocumentsContract.getDocumentId(destination)
+                        )
+                    require(!sameDocument) { "Escolha um arquivo de destino diferente do original." }
                     withContext(Dispatchers.IO) {
                         val output = checkNotNull(resolver.openOutputStream(destination, "wt")) {
                             "Não foi possível abrir o arquivo de destino."
                         }
-                        output.bufferedWriter(Charsets.UTF_8).use { it.write(conversion.second) }
+                        output.use { destinationStream ->
+                            conversion.second.inputStream().use { it.copyTo(destinationStream) }
+                        }
                     }
                     report("Cópia convertida. O arquivo original foi preservado.")
                 } catch (error: CancellationException) {
@@ -67,7 +89,7 @@ internal fun LegacyBackupConversionButton() {
                 } catch (error: Exception) {
                     report(error.localizedMessage ?: "Falha ao gravar a cópia convertida.")
                 } finally {
-                    conversionState.pending = null
+                    conversionState.updatePending(null)
                     busy = false
                 }
             }
@@ -79,22 +101,30 @@ internal fun LegacyBackupConversionButton() {
             busy = false
         } else {
             scope.launch {
+                var staged: File? = null
                 try {
-                    val converted = withContext(Dispatchers.IO) {
-                        val input = checkNotNull(resolver.openInputStream(source)) {
-                            "Não foi possível abrir o backup original."
+                    val output = withContext(Dispatchers.IO) {
+                        val temporary = File.createTempFile("legacy-backup-", ".json", context.cacheDir)
+                        staged = temporary
+                        temporary.bufferedWriter(Charsets.UTF_8).use { writer ->
+                            val input = checkNotNull(resolver.openInputStream(source)) {
+                                "Não foi possível abrir o backup original."
+                            }
+                            LegacyBackupConverter.convert(BackupJsonValidator.utf8(input), writer, System.currentTimeMillis())
                         }
-                        val json = BackupJsonValidator.read(input)
-                        LegacyBackupConverter.convert(json, System.currentTimeMillis()).toString()
+                        temporary
                     }
-                    conversionState.pending = source to converted
+                    conversionState.updatePending(source to output)
+                    staged = null
                     showConfirmation = true
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    conversionState.pending = null
+                    conversionState.updatePending(null)
                     busy = false
                     report(error.localizedMessage ?: "Falha ao converter o backup.")
+                } finally {
+                    staged?.delete()
                 }
             }
         }
@@ -103,7 +133,7 @@ internal fun LegacyBackupConversionButton() {
     if (showConfirmation && conversionState.pending != null) {
         fun cancel() {
             showConfirmation = false
-            conversionState.pending = null
+            conversionState.updatePending(null)
             busy = false
         }
         AlertDialog(

@@ -2,17 +2,58 @@ package com.example.ui.viewmodel
 
 import com.google.gson.Gson
 import com.google.gson.JsonArray
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.google.gson.stream.JsonWriter
 
 class LegacyBackupConverterTest {
     private fun fixture(revision: String): String =
         checkNotNull(javaClass.getResourceAsStream("/backups/$revision.json"))
             .bufferedReader(Charsets.UTF_8).use { it.readText() }
+
+    @Test fun streamsALegacyBackupBeyondTheOldSizeLimit() {
+        val fixture = BackupJsonValidator.parseObject(fixture("d3c42f2"))
+        val template = fixture.getAsJsonArray("players")[0].asJsonObject
+        val adapter = Gson().getAdapter(JsonElement::class.java)
+        val directory = java.nio.file.Files.createTempDirectory("legacy-backup-volume").toFile()
+        try {
+            val original = directory.resolve("legacy.json")
+            val converted = directory.resolve("converted.json")
+            JsonWriter(original.bufferedWriter()).use { writer ->
+                writer.beginObject()
+                for ((key, value) in fixture.entrySet()) {
+                    writer.name(key)
+                    if (key == "players") {
+                        writer.beginArray()
+                        for (id in 1..76_320) {
+                            val record = template.deepCopy().apply { addProperty("id", id) }
+                            adapter.write(writer, record)
+                        }
+                        writer.endArray()
+                    } else {
+                        adapter.write(writer, value)
+                    }
+                }
+                writer.endObject()
+            }
+            assertTrue(original.length() > BackupJsonValidator.MAX_JSON_CHARS)
+            converted.bufferedWriter().use { writer ->
+                LegacyBackupConverter.convert(original.bufferedReader(), writer, 1234)
+            }
+            val decoded = BackupJsonValidator.decodeCareer(converted.bufferedReader())
+            assertEquals(76_320, decoded.players!!.size)
+            assertEquals(76_320L, decoded.players!!.last().id)
+            assertEquals(9007199254740993L, decoded.save!!.bankBalance)
+            assertTrue(decoded.loans!!.isEmpty())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 
     @Test fun bothHistoricalExportsPreserveEverySerializedCollection() {
         for (revision in listOf("d3c42f2", "8e71708")) {

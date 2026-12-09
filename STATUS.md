@@ -143,3 +143,10 @@ Fase 1 em aberto. Último commit de código validado 13e1036. ADB executado sem 
 - A rodada da CPU consulta apenas os clubes envolvidos em partidas pendentes. Referência desconhecida interrompe o lote sem gravar placares fictícios. Os pênaltis usam seed da partida. A verificação e o reparo de elencos agrupam jogadores por clube numa única leitura.
 - A regressão de 76.320 atletas passou a gerar o catálogo padrão e o calendário de estreia, com 48 partidas de grupos do Mundial. Os 81 testes passaram, sem falhas ou omissões, e o APK debug compilou.
 - Último commit publicado `a3ebabd`, CI 106 aprovado. Após a aprovação do CI, corrigir a conversão histórica de grande volume, recuperar o Gradle Wrapper e os recursos e homologar em aparelho.
+- Commit do calendário publicado em `6876b4d`. CI 107 aprovado, incluindo compilação e upload do APK. O teste em Room confirmou o ciclo de backup e recuperação do catálogo padrão e do calendário de estreia em 54,2 s. https://github.com/Leo-Mala/Pro-Football-v2-/actions/runs/48280585719
+
+## Fase 1 — conversão histórica de grande volume
+
+- Validada localmente. A conversão usa o leitor em fluxo dos backups e grava uma cópia temporária antes de abrir o seletor de destino. A regressão exercita 76.320 registros em um envelope legado comprovado.
+- Último commit publicado `6876b4d`, CI 107 aprovado. Após aprovação do CI da conversão, recuperar o Wrapper e os recursos.
+- Suíte completa com 82 testes aprovados, zero falhas e zero omissões. APK debug compilado.
