@@ -76,8 +76,8 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
     val saveState by viewModel.gameSave.collectAsStateWithLifecycle()
     val selectedCountry by viewModel.selectedCountry.collectAsStateWithLifecycle()
 
-    val liveHomeFormation by viewModel.liveHomeFormation.collectAsStateWithLifecycle()
-    val liveHomeStyle by viewModel.liveHomeStyle.collectAsStateWithLifecycle()
+    val liveHomeFormation by (if (viewModel.isUserPlayingAtHome()) viewModel.liveHomeFormation else viewModel.liveAwayFormation).collectAsStateWithLifecycle()
+    val liveHomeStyle by (if (viewModel.isUserPlayingAtHome()) viewModel.liveHomeStyle else viewModel.liveAwayStyle).collectAsStateWithLifecycle()
     val liveMatchSpeed by viewModel.liveMatchSpeed.collectAsStateWithLifecycle()
     val liveTacticalFeedback by viewModel.liveTacticalFeedback.collectAsStateWithLifecycle()
 
@@ -418,7 +418,7 @@ fun LiveMatchScreen(viewModel: GameViewModel) {
                 val save = saveState
                 val hTeamLocal = hTeam
                 val aTeamLocal = aTeam
-                val isHome = hTeamLocal?.isPlayerControlled == true
+                val isHome = hTeamLocal?.id == save?.playerTeamId
                 val coachRep = save?.coachReputation ?: 30
                 val ticketPrice = if (isHome) (save?.ticketPrice ?: 25.0) else 25.0
                 val baseAttendanceRate = 0.4 + (coachRep / 200.0)

@@ -31,6 +31,7 @@ import com.example.ui.components.pulseGlow
 import com.example.ui.screens.TeamBadge
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.*
+import com.example.usecase.isPlayableIn
 
 @Composable
 fun DashboardTab(
@@ -189,6 +190,7 @@ fun DashboardTab(
             }
         } else if (nextFixture != null) {
             val fix = nextFixture!!
+            val canPlayNow = fix.isPlayableIn(s)
             val isHome = fix.homeTeamId == s.playerTeamId
             val opponentId = if (isHome) fix.awayTeamId else fix.homeTeamId
             val dbOpponent = allTeams.find { it.id == opponentId }
@@ -352,13 +354,13 @@ fun DashboardTab(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     Button(
-                        onClick = { viewModel.startLiveMatch(fix) },
+                        onClick = { if (canPlayNow) viewModel.startLiveMatch(fix) else viewModel.advanceCalendar(s) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
                             .pulseGlow()
                             .bounceClick()
-                            .testTag("play_match_button"),
+                            .testTag(if (canPlayNow) "play_match_button" else "advance_calendar_button"),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
@@ -373,7 +375,7 @@ fun DashboardTab(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "INICIAR PARTIDA",
+                            text = if (canPlayNow) "INICIAR PARTIDA" else "AVANÇAR CALENDÁRIO",
                             color = MaterialTheme.colorScheme.onPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold
@@ -398,7 +400,7 @@ fun DashboardTab(
                     Text("Seu clube está de folga nesta rodada do calendário.", color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f), fontSize = 13.sp, textAlign = TextAlign.Center)
                     Spacer(modifier = Modifier.height(20.dp))
                     Button(
-                        onClick = { viewModel.skipLiveMatch() },
+                        onClick = { viewModel.advanceCalendar(s) },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                         shape = CircleShape

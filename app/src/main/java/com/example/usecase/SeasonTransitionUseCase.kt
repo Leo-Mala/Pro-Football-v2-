@@ -148,6 +148,9 @@ class SeasonTransitionUseCase(
             }
         }
 
+        newFixtures.addAll(com.example.data.SuperMundialSystem.generateGroupStageFixtures(
+            nextSeason, updatedTeamsList, save.playerTeamId
+        ))
         repository.saveFixtures(newFixtures)
 
         // 6. Atualizar GameSave com nova temporada e semana 1

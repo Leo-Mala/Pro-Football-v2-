@@ -212,6 +212,13 @@ interface FixtureDao {
     @Query("SELECT * FROM fixtures WHERE season = :season ORDER BY week ASC, id ASC")
     suspend fun getFixturesForSeason(season: Int): List<Fixture>
 
+    @Query("""
+        SELECT * FROM fixtures WHERE season = :season AND week >= :week AND isPlayed = 0
+        AND (homeTeamId = :teamId OR awayTeamId = :teamId)
+        ORDER BY week ASC, id ASC LIMIT 1
+    """)
+    fun getNextFixtureFlow(season: Int, week: Int, teamId: Long): Flow<Fixture?>
+
     @Query("SELECT * FROM fixtures WHERE season = :season AND week = :week")
     fun getFixturesForWeekFlow(season: Int, week: Int): Flow<List<Fixture>>
 

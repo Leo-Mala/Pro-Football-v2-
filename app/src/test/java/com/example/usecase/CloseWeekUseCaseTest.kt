@@ -3,10 +3,13 @@ package com.example.usecase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
+import com.example.data.Fixture
 import com.example.data.GameRepository
 import com.example.data.GameSave
 import com.example.data.Player
+import com.example.data.Team
 import com.example.data.TransferInstallment
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,6 +79,66 @@ class CloseWeekUseCaseTest {
         assertEquals(setOf("RECEITA_SEMANAL", "DESPESA_SEMANAL"), ledger.map { it.type }.toSet())
         assertEquals(2, ledger.size)
         assertEquals(closedSave.bankBalance - save.bankBalance, ledger.sumOf { if (it.isIncome) it.amount else -it.amount })
+    }
+
+    @Test
+    fun advanceBlocksUnplayedUserFixturesAndDoesNotRepeatAfterReturning() = runBlocking {
+        val save = GameSave(playerTeamId = 1, currentSeason = 2029, bankBalance = 1_000_000)
+        val teams = (1L..4L).map { Team(id = it, name = "Clube $it", city = "Cidade", state = "MG", division = 1) }
+        repository.saveTeams(teams)
+        repository.saveGameSave(save)
+        val away = Fixture(id = 1, season = 2029, week = 1, homeTeamId = 2, awayTeamId = 1,
+            competitionType = "SERIE_A", isPlayed = true, homeScore = 0, awayScore = 2)
+        val home = Fixture(id = 2, season = 2029, week = 1, homeTeamId = 1, awayTeamId = 3,
+            competitionType = "CONTINENTAL_T1")
+        val cpu = Fixture(id = 3, season = 2029, week = 1, homeTeamId = 3, awayTeamId = 4,
+            competitionType = "SERIE_A")
+        val future = home.copy(id = 4, season = 2030)
+        repository.saveFixtures(listOf(away, home, cpu, future))
+
+        val closeWeek = CloseWeekUseCase(repository)
+        assertFalse(future.isPlayableIn(save))
+        assertTrue(home.isPlayableIn(save))
+        assertEquals(home, repository.getNextFixtureFlow(2029, 1, 1).first())
+        assertFalse(closeWeek.advance(save))
+        assertEquals(save, repository.getGameSave())
+        assertFalse(repository.getFixturesForWeek(2029, 1).first { it.id == cpu.id }.isPlayed)
+        assertTrue(repository.getAllTransactions().isEmpty())
+
+        repository.updateFixture(home.copy(isPlayed = true, homeScore = 2, awayScore = 0))
+        assertTrue(closeWeek.advance(save))
+        val weekTwo = requireNotNull(repository.getGameSave())
+        assertEquals(2, weekTwo.currentWeek)
+        assertTrue(repository.getFixturesForWeek(2029, 1).all { it.isPlayed })
+        assertEquals(future, repository.getFixturesForWeek(2030, 1).single())
+        assertEquals(null, repository.getNextFixtureFlow(2029, 2, 1).first())
+        val ledger = repository.getAllTransactions()
+        assertFalse(closeWeek.advance(save))
+        assertEquals(weekTwo, repository.getGameSave())
+        assertEquals(ledger, repository.getAllTransactions())
+    }
+
+    @Test
+    fun closing2029SchedulesThe2030WorldCup() = runBlocking {
+        val save = GameSave(playerTeamId = 1, currentSeason = 2029, currentWeek = 40)
+        repository.saveTeams(listOf(
+            Team(id = 1, name = "Clube A", city = "A", state = "MG", division = 1),
+            Team(id = 2, name = "Clube B", city = "B", state = "MG", division = 1)
+        ))
+        repository.saveGameSave(save)
+
+        assertTrue(CloseWeekUseCase(repository).advance(save))
+
+        val nextSeason = requireNotNull(repository.getGameSave())
+        assertEquals(2030, nextSeason.currentSeason)
+        assertEquals(1, nextSeason.currentWeek)
+        val fixtures = repository.getFixturesForSeason(2030)
+        val worldCup = fixtures.filter { it.competitionType.startsWith("WORLD_CUP_GP_") }
+        assertEquals(48, worldCup.size)
+        assertEquals(setOf(34, 35, 36), worldCup.map { it.week }.toSet())
+        assertTrue(fixtures.any { it.competitionType == "SERIE_A" })
+        assertFalse(CloseWeekUseCase(repository).advance(save))
+        assertEquals(fixtures, repository.getFixturesForSeason(2030))
     }
 
     @Test

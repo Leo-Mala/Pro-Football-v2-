@@ -18,6 +18,8 @@ class GameRepository(private val db: AppDatabase) {
 
     fun getPlayersForTeamFlow(teamId: Long): Flow<List<Player>> = db.playerDao().getPlayersByTeamFlow(teamId)
     fun getLegendsForTeamFlow(teamId: Long): Flow<List<ClubLegend>> = db.clubLegendDao().getLegendsForTeamFlow(teamId)
+    internal fun getNextFixtureFlow(season: Int, week: Int, teamId: Long): Flow<Fixture?> =
+        db.fixtureDao().getNextFixtureFlow(season, week, teamId)
     fun getFixturesForWeekFlow(season: Int, week: Int): Flow<List<Fixture>> = db.fixtureDao().getFixturesForWeekFlow(season, week)
 
     suspend fun getGameSave(): GameSave? = db.gameSaveDao().getGameSave()
