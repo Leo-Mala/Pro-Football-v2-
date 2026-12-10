@@ -398,7 +398,7 @@ fun CoachTab(viewModel: GameViewModel) {
                     AlertDialog(
                         onDismissRequest = { showRestartConfirm = false },
                         title = { Text("Recomeçar temporada?", fontWeight = FontWeight.Bold) },
-                        text = { Text("Isso reiniciará as semanas para a Semana 1, gerará novas tabelas de jogos e restaurará a energia de todos os atletas, mas mantendo seu clube, finanças e técnico. Deseja prosseguir?") },
+                        text = { Text("Antes da primeira partida e do primeiro fechamento semanal, o jogo pode gerar um novo calendário e restaurar a condição dos atletas. Uma cópia de segurança será criada. Finanças, contratos e histórico serão preservados. Deseja prosseguir?") },
                         confirmButton = {
                             TextButton(
                                 onClick = {

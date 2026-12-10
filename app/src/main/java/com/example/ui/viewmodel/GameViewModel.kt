@@ -28,7 +28,6 @@ import kotlin.random.Random
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.State
 import com.example.data.repository.GameSaveRepository
-import com.example.data.model.SaveSlotMetadata
 import com.example.util.DispatcherProvider
 
 data class IncomingOffer(
@@ -75,6 +74,7 @@ class GameViewModel @Inject constructor(
     private val _activeSaveSession = MutableStateFlow<SaveSession?>(null)
     val activeSaveSession = _activeSaveSession.asStateFlow()
 
+    @Synchronized
     fun getOrCreateSession(saveId: String): SaveSession {
         val current = _activeSaveSession.value
         if (current != null && current.slotId == saveId) {
@@ -95,14 +95,11 @@ class GameViewModel @Inject constructor(
 
     val saveSlots = MutableStateFlow<List<SaveSlot>>(emptyList())
 
-    // Active repository flow
-    internal val activeRepositoryFlow: Flow<GameRepository?> = _currentSaveId.map { saveId ->
-        if (saveId == null) {
-            null
-        } else {
-            getOrCreateSession(saveId).repository
-        }
+    private val activeSessionFlow = _currentSaveId.map { saveId ->
+        saveId?.let(::getOrCreateSession)
     }.shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
+    internal val activeRepositoryFlow: Flow<GameRepository?> = activeSessionFlow.map { it?.repository }
 
     fun getActiveRepository(): GameRepository? {
         val saveId = _currentSaveId.value ?: return null
@@ -382,7 +379,6 @@ class GameViewModel @Inject constructor(
     var liveMatchAwayPlayers: List<Player> = emptyList()
     internal var currentMatchEvents: List<GameEngine.MatchEventDetail> = emptyList()
     internal var liveMatchJob: kotlinx.coroutines.Job? = null
-    internal var hasSelfHealedThisSave = false
     private val simulationMutex = Mutex()
     val isStartingNewGame = MutableStateFlow(false)
     val _isStartingNewGame = isStartingNewGame
@@ -1124,63 +1120,29 @@ class GameViewModel @Inject constructor(
             preferencesRepo.autoLineupEnabled.collect { _autoLineupEnabled.value = it }
         }
 
-        // 1. Automatically set selected team and country from save once loaded
-        viewModelScope.launch {
-            gameSave.collect { save ->
-                if (save != null) {
-                    if (_selectedTeamId.value == null) {
-                        _selectedTeamId.value = save.playerTeamId
-                    }
-                    // Load team and set selected country to match the loaded save's team
-                    withContext(Dispatchers.IO) {
-                        try {
-                            val currentRepository = getActiveRepository() ?: return@withContext
-                            val team = currentRepository.getTeam(save.playerTeamId)
-                            if (team != null) {
-                                val resolvedCountry = DefaultData.getCountryForTeam(team.name)
-                                withContext(Dispatchers.Main) {
-                                    if (_selectedCountry.value != resolvedCountry) {
-                                        _selectedCountry.value = resolvedCountry
-                                    }
-                                }
+        viewModelScope.launch(dispatchers.io) {
+            activeSessionFlow.collectLatest { session ->
+                if (session == null) return@collectLatest
+                try {
+                    session.repository.gameSaveFlow.filterNotNull().collect { save ->
+                        val team = session.repository.getTeam(save.playerTeamId)
+                        withContext(dispatchers.main) {
+                            if (_activeSaveSession.value === session && _currentSaveId.value == session.slotId) {
+                                if (_selectedTeamId.value == null) _selectedTeamId.value = save.playerTeamId
+                                if (team != null) _selectedCountry.value = team.country
                             }
-                            
-                            // Integridade do Banco: delega verificação e reparo de elencos ao UseCase
-                            if (!hasSelfHealedThisSave) {
-                                hasSelfHealedThisSave = true
-                                val integrityUseCase = DatabaseIntegrityUseCase(currentRepository)
-                                integrityUseCase.repairDatabase()
-                            }
-                        } catch (e: Exception) {
-                            Log.e("GameViewModel", "Erro ao verificar ou reparar integridade no carregamento", e)
                         }
+                        preferencesRepo.updateSlotMetadata(
+                            session.slotId, save.coachName, team?.name ?: "Sem Clube",
+                            save.currentSeason, save.currentWeek, save.bankBalance
+                        )
                     }
-                } else {
-                    hasSelfHealedThisSave = false
-                }
-            }
-        }
-
-        // 2. Collect gameSave to update SharedPreferences metadata automatically
-        viewModelScope.launch {
-            gameSave.collect { save ->
-                val saveId = _currentSaveId.value
-                if (saveId != null && save != null) {
-                    val currentRepository = getActiveRepository()
-                    if (currentRepository != null) {
-                        try {
-                            val team = currentRepository.getTeam(save.playerTeamId)
-                            updateSlotMetadata(
-                                saveId = saveId,
-                                coachName = save.coachName,
-                                teamName = team?.name ?: "Sem Clube",
-                                season = save.currentSeason,
-                                week = save.currentWeek,
-                                balance = save.bankBalance
-                            )
-                        } catch (e: Exception) {
-                            Log.e("GameViewModel", "Erro ao atualizar metadados do slot", e)
-                        }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.e("GameViewModel", "Erro ao observar a carreira do slot ${session.slotId}", failure)
+                    if (_currentSaveId.value == session.slotId) {
+                        _toastMessage.emit("Não foi possível ler a carreira. Os dados do slot foram preservados.")
                     }
                 }
             }
@@ -1221,17 +1183,9 @@ class GameViewModel @Inject constructor(
 
     fun loadSaveSlots() {
         viewModelScope.launch(Dispatchers.IO) {
-            saveSlots.value = preferencesRepo.loadSaveSlots().map { metadata ->
-                SaveSlot(
-                    id = metadata.id,
-                    exists = metadata.exists,
-                    coachName = metadata.coachName,
-                    teamName = metadata.teamName,
-                    season = metadata.season,
-                    week = metadata.week,
-                    balance = metadata.balance
-                )
-            }
+            saveSlots.value = listCareerSlots(
+                getApplication<Application>(), saveRepository, preferencesRepo.loadSaveSlots()
+            )
         }
     }
 
@@ -1266,33 +1220,42 @@ class GameViewModel @Inject constructor(
         _selectedCountry.value = "Brasil"
 
         viewModelScope.launch(Dispatchers.IO) {
-            if (session.generation != sessionGeneration.get()) return@launch
-            val targetRepo = session.repository
+            try {
+                if (_currentSaveId.value != session.slotId || session.generation != sessionGeneration.get()) return@launch
+                val targetRepo = session.repository
 
-            targetRepo.prepareCareerSelection()
-            if (session.generation != sessionGeneration.get()) return@launch
+                targetRepo.prepareCareerSelection()
+                if (_currentSaveId.value != session.slotId || session.generation != sessionGeneration.get()) return@launch
 
-            val save = targetRepo.getGameSave() ?: return@launch
-            val targetTeam = targetRepo.getTeam(save.playerTeamId)
-            if (targetTeam != null) {
-                withContext(Dispatchers.Main) {
-                    if (session.generation == sessionGeneration.get()) _selectedCountry.value = targetTeam.country
+                val save = targetRepo.getGameSave() ?: return@launch
+                val targetTeam = targetRepo.getTeam(save.playerTeamId)
+                if (targetTeam != null) {
+                    withContext(Dispatchers.Main) {
+                        if (_currentSaveId.value == session.slotId && session.generation == sessionGeneration.get()) _selectedCountry.value = targetTeam.country
+                    }
                 }
-            }
 
-            if (session.generation == sessionGeneration.get()) {
-                repairRostersIfNecessarySync(session)
-                if (session.generation != sessionGeneration.get()) return@launch
-                targetRepo.withTransaction {
-                    if (!targetRepo.hasFixturesForSeason(save.currentSeason)) {
-                        val teams = targetRepo.getAllTeams()
-                        if (teams.isNotEmpty()) {
-                            val country = targetTeam?.country ?: "Brasil"
-                            val newFixtures = GenerateCalendarUseCase(targetRepo)
-                                .generateSeasonFixtures(save.currentSeason, teams, save.playerTeamId, country)
-                            targetRepo.saveFixtures(newFixtures)
+                if (_currentSaveId.value == session.slotId && session.generation == sessionGeneration.get()) {
+                    repairRostersIfNecessarySync(session)
+                    if (_currentSaveId.value != session.slotId || session.generation != sessionGeneration.get()) return@launch
+                    targetRepo.withTransaction {
+                        if (!targetRepo.hasFixturesForSeason(save.currentSeason)) {
+                            val teams = targetRepo.getAllTeams()
+                            if (teams.isNotEmpty()) {
+                                val country = targetTeam?.country ?: "Brasil"
+                                val newFixtures = GenerateCalendarUseCase(targetRepo)
+                                    .generateSeasonFixtures(save.currentSeason, teams, save.playerTeamId, country)
+                                targetRepo.saveFixtures(newFixtures)
+                            }
                         }
                     }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.e("GameViewModel", "Erro ao abrir a carreira do slot $saveId", failure)
+                if (_activeSaveSession.value === session && _currentSaveId.value == saveId) {
+                    _toastMessage.emit("Não foi possível abrir a carreira. Os dados do slot foram preservados.")
                 }
             }
         }
@@ -1357,36 +1320,33 @@ class GameViewModel @Inject constructor(
     }
 
     fun restartCurrentSeason() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val save = repo.getGameSave() ?: return@launch
-            
-            // 1. Reset week to 1
-            val updatedSave = save.copy(currentWeek = 1, isGameOver = false)
-            repo.saveGameSave(updatedSave)
-            
-            // 2. Clear and regenerate all fixtures for the current season
-            repo.deleteFixtures()
-            
-            val currentTeams = repo.getAllTeams()
-            val allGeneratedFixtures = generateFixturesForSeason(save.currentSeason, currentTeams, save.playerTeamId)
-            repo.saveFixtures(allGeneratedFixtures)
-            
-            // 3. Reset player stats
-            val allPlayers = repo.allPlayersFlow.first()
-            val resetPlayers = allPlayers.map { p ->
-                p.copy(
-                    energy = 100,
-                    moral = 75,
-                    injuryWeeksRemaining = 0,
-                    suspensionWeeksRemaining = 0,
-                    yellowCardsAccumulated = 0,
-                    careerGoals = 0
-                )
+        val slotId = _currentSaveId.value ?: return
+        val session = getOrCreateSession(slotId)
+        viewModelScope.launch(dispatchers.io) {
+            simulationMutex.withLock {
+                try {
+                    if (_activeSaveSession.value !== session || _currentSaveId.value != slotId) return@withLock
+                    val repository = session.repository
+                    val save = checkNotNull(repository.getGameSave()) { "Carreira indisponível." }
+                    val restart = com.example.usecase.RestartSeasonUseCase(repository)
+                    restart.checkCanRestart(save)
+                    val checkpoint = checkNotNull(saveCheckpointStore.capture(slotId, repository)) {
+                        "Não foi possível criar a cópia de segurança."
+                    }
+                    if (_activeSaveSession.value !== session || _currentSaveId.value != slotId) return@withLock
+                    restart.restart(checkpoint.save ?: error("Cópia de segurança sem carreira."))
+                    if (_activeSaveSession.value === session && _currentSaveId.value == slotId) {
+                        _toastMessage.emit("Calendário reiniciado. Cópia anterior disponível na recuperação.")
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.e("GameViewModel", "Erro ao reiniciar a temporada", failure)
+                    if (_activeSaveSession.value === session && _currentSaveId.value == slotId) {
+                        _toastMessage.emit(failure.message ?: "Não foi possível recomeçar a temporada.")
+                    }
+                }
             }
-            repo.updatePlayers(resetPlayers)
-            
-            // 4. Delete coach offers
-            repo.deleteOffers()
         }
     }
 

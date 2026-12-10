@@ -95,6 +95,14 @@ interface PlayerDao {
     @Query("SELECT id FROM players")
     suspend fun getPlayerIds(): List<Long>
 
+    @Query("""
+        UPDATE players SET energy = 100, moral = 75, injuryWeeksRemaining = 0,
+            suspensionWeeksRemaining = 0, yellowCardsAccumulated = 0
+        WHERE energy != 100 OR moral != 75 OR injuryWeeksRemaining != 0
+            OR suspensionWeeksRemaining != 0 OR yellowCardsAccumulated != 0
+    """)
+    suspend fun resetPlayersForSeasonStart()
+
     @Query("SELECT COUNT(*) FROM players")
     fun countPlayersFlow(): Flow<Int>
 
@@ -221,6 +229,12 @@ interface FixtureDao {
     @Update
     suspend fun updateFixtures(fixtures: List<Fixture>)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM fixtures WHERE season = :season AND isPlayed = 1)")
+    suspend fun hasPlayedFixturesForSeason(season: Int): Boolean
+
+    @Query("DELETE FROM fixtures WHERE season = :season")
+    suspend fun deleteFixturesForSeason(season: Int)
+
     @Query("DELETE FROM fixtures")
     suspend fun deleteFixtures()
 
@@ -297,6 +311,9 @@ interface TransactionRecordDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: TransactionRecord)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM transaction_history WHERE season = :season AND type IN ('RECEITA_SEMANAL', 'DESPESA_SEMANAL'))")
+    suspend fun hasWeeklyFinanceEntries(season: Int): Boolean
 
     @Query("DELETE FROM transaction_history")
     suspend fun deleteTransactions()

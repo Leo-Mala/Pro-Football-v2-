@@ -13,6 +13,11 @@ class SlotDatabaseFactory @Inject constructor(
 ) {
     private val databaseCache = ConcurrentHashMap<String, AppDatabase>()
 
+    companion object {
+        internal fun databaseName(slotId: String): String =
+            if (slotId == "1") "brasfut_retro_database" else "game_save_slot_$slotId.db"
+    }
+
     @Synchronized
     fun getDatabaseForSlot(slotId: String): AppDatabase {
         val existing = databaseCache[slotId]
@@ -20,7 +25,7 @@ class SlotDatabaseFactory @Inject constructor(
             return existing
         }
 
-        val dbName = if (slotId == "1") "brasfut_retro_database" else "game_save_slot_$slotId.db"
+        val dbName = databaseName(slotId)
 
         val db = AppDatabase.buildDatabaseWithName(context, dbName)
 

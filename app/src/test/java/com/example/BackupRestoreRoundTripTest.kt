@@ -166,6 +166,7 @@ class BackupRestoreRoundTripTest {
         every { saveRepository.getRepositoryForSlot("2") } returns repositoryRestored
         val preferences = mockk<GamePreferencesRepository>()
         coEvery { preferences.loadSaveSlots() } returns emptyList()
+        coEvery { preferences.updateSlotMetadata(any(), any(), any(), any(), any(), any()) } returns Unit
         val viewModel = SaveManagerViewModel(
             ApplicationProvider.getApplicationContext(), saveRepository, preferences, DefaultDispatcherProvider()
         )
@@ -176,7 +177,7 @@ class BackupRestoreRoundTripTest {
         repositoryRestored.saveGameSave(existingSave)
         repositorySource.saveGameSave(otherSlotSave)
 
-        assertTrue(viewModel.importSaveFromJson("2", original).isFailure)
+        assertTrue(viewModel.restoreBackupInEmptySlot("2", original).isFailure)
         verify(exactly = 0) { saveRepository.getRepositoryForSlot(any()) }
 
         val convertedBackup = LegacyBackupConverter.convert(original, 1234)
@@ -184,29 +185,35 @@ class BackupRestoreRoundTripTest {
         val corrupt = convertedBackup.deepCopy().apply {
             getAsJsonArray("loans")[0].asJsonObject.remove("status")
         }
-        assertTrue(viewModel.importSaveFromJson("2", corrupt.toString()).isFailure)
+        assertTrue(viewModel.restoreBackupInEmptySlot("2", corrupt.toString()).isFailure)
         assertEquals(existingSave, repositoryRestored.getGameSave())
         assertEquals(otherSlotSave, repositorySource.getGameSave())
         verify(exactly = 0) { saveRepository.getRepositoryForSlot(any()) }
 
+        assertTrue(viewModel.restoreBackupInEmptySlot("2", converted).isFailure)
+        assertEquals(existingSave, repositoryRestored.getGameSave())
+
+        // Exercita rollback após uma tentativa em destino vazio, com banco temporário.
+        repositoryRestored.deleteSave()
         val database = dbRestored.openHelper.writableDatabase
         database.execSQL(
             "CREATE TRIGGER reject_loan BEFORE INSERT ON player_loans " +
                 "BEGIN SELECT RAISE(ABORT, 'falha simulada'); END"
         )
-        assertTrue(viewModel.importSaveFromJson("2", converted).isFailure)
-        assertEquals(existingSave, repositoryRestored.getGameSave())
+        assertTrue(viewModel.restoreBackupInEmptySlot("2", converted).isFailure)
+        assertNull(repositoryRestored.getGameSave())
+        assertFalse(repositoryRestored.containsCareerData())
         assertTrue(repositoryRestored.getAllTeams().isEmpty())
         assertTrue(repositoryRestored.getAllInstallments().isEmpty())
         assertEquals(otherSlotSave, repositorySource.getGameSave())
 
         database.execSQL("DROP TRIGGER reject_loan")
-        assertEquals(true, viewModel.importSaveFromJson("2", converted).getOrThrow())
+        assertEquals(true, viewModel.restoreBackupInEmptySlot("2", converted).getOrThrow())
         assertEquals(9007199254740993L, repositoryRestored.getGameSave()!!.bankBalance)
         assertEquals(7L, repositoryRestored.getAllInstallments().single().id)
         assertEquals(8L, repositoryRestored.getAllLoans().single().id)
         assertEquals(otherSlotSave, repositorySource.getGameSave())
-        verify(exactly = 2) { saveRepository.getRepositoryForSlot("2") }
+        verify(exactly = 3) { saveRepository.getRepositoryForSlot("2") }
         verify(exactly = 0) { saveRepository.getRepositoryForSlot("1") }
     }
 

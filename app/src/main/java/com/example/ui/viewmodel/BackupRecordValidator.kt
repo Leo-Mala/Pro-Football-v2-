@@ -69,6 +69,7 @@ internal object BackupRecordValidator {
     class Validation {
         private val ids = collections.keys.associateWith { mutableSetOf<Long>() }
         private val referencedTeams = mutableSetOf<Long>()
+        private val activeLoanPlayers = mutableSetOf<Long>()
 
         fun save(save: JsonObject) {
             validateFields(save, GameSave::class.java, "save")
@@ -113,13 +114,22 @@ internal object BackupRecordValidator {
                     reference(record, "borrowerTeamId")
                     reference(record, "ownerTeamId", allowZero = true)
                     validateLoan(record, "$key[$index]")
+                    if (record.get("status").asString == "ACTIVE") {
+                        require(activeLoanPlayers.add(record.get("playerId").asLong)) {
+                            "Mais de um empréstimo ativo para o mesmo jogador em $key[$index]."
+                        }
+                    }
                 }
                 "legends", "offers" -> reference(record, "teamId")
             }
         }
 
         fun finish() {
-            require(ids.getValue("players").isNotEmpty()) { "Backup sem jogadores." }
+            val players = ids.getValue("players")
+            require(players.isNotEmpty()) { "Backup sem jogadores." }
+            require(players.containsAll(activeLoanPlayers)) {
+                "Jogador de empréstimo ativo não consta no backup."
+            }
             require(ids.getValue("teams").containsAll(referencedTeams)) {
                 "Clube referenciado não consta no backup."
             }

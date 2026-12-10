@@ -5,14 +5,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
+import com.example.data.Fixture
 import com.example.data.GameSave
 import com.example.data.TransactionRecord
 import com.example.data.GameRepository
 import com.example.data.Player
 import com.example.data.Team
 import com.example.data.local.SlotDatabaseFactory
+import com.example.data.model.SaveSlotMetadata
 import com.example.data.repository.GameSaveRepository
 import com.example.usecase.ProcessTransfersUseCase
+import com.example.usecase.RestartSeasonUseCase
 import com.example.util.DefaultDispatcherProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -209,6 +212,78 @@ class EditorAndCalendarRegressionTest {
         assertEquals(loan.copy(contractDurationWeeks = 0, isStarter = false, salary = 0), repository.getPlayer(2))
         assertEquals(active.copy(contractDurationWeeks = 1), repository.getPlayer(3))
         assertEquals(expired, repository.getPlayer(4))
+    }
+
+    @Test
+    fun restartRollsBackAndPreservesHistoryFinancesAndOtherSeasons() = runBlocking {
+        val save = GameSave(playerTeamId = 1, bankBalance = 50_000)
+        val oldPlayer = player(1, 82).copy(energy = 62, careerGoals = 17, careerApps = 31, salary = 450)
+        val previousFixture = Fixture(id = 94, season = 2025, week = 1, homeTeamId = 1, awayTeamId = 2,
+            homeScore = 2, awayScore = 1, competitionType = "SERIE_A", isPlayed = true)
+        val pending = previousFixture.copy(id = 95, season = save.currentSeason, homeScore = null,
+            awayScore = null, isPlayed = false)
+        val transaction = TransactionRecord(id = 99, season = save.currentSeason, week = 1, amount = 2000,
+            type = "PATROCINIO", description = "Patrocínio", isIncome = true)
+        repository.saveGameSave(save)
+        repository.saveTeams(listOf(
+            Team(id = 1, name = "Clube A", city = "A", state = "MG", division = 1),
+            Team(id = 2, name = "Clube B", city = "B", state = "MG", division = 1)
+        ))
+        repository.saveFixtures(listOf(previousFixture, pending))
+        repository.savePlayers(listOf(oldPlayer))
+        repository.saveTransaction(transaction)
+
+        val restart = RestartSeasonUseCase(repository)
+        val sqlite = database.openHelper.writableDatabase
+        sqlite.execSQL("""
+            CREATE TRIGGER reject_restart BEFORE INSERT ON fixtures
+            BEGIN SELECT RAISE(ABORT, 'falha simulada'); END
+        """.trimIndent())
+        assertTrue(runCatching { restart.restart(save) }.isFailure)
+        assertEquals(save, repository.getGameSave())
+        assertEquals(oldPlayer, repository.getPlayer(1))
+        assertEquals(listOf(pending), repository.getFixturesForSeason(save.currentSeason))
+
+        sqlite.execSQL("DROP TRIGGER reject_restart")
+        restart.restart(save)
+        assertEquals(save, repository.getGameSave())
+        assertEquals(oldPlayer.copy(energy = 100, moral = 75), repository.getPlayer(1))
+        assertEquals(listOf(previousFixture), repository.getFixturesForSeason(2025))
+        assertEquals(listOf(transaction), repository.getAllTransactions())
+        assertTrue(repository.getFixturesForSeason(save.currentSeason).isNotEmpty())
+
+        val firstGame = repository.getFixturesForSeason(save.currentSeason).first()
+        repository.updateFixture(firstGame.copy(isPlayed = true, homeScore = 1, awayScore = 0))
+        assertTrue(runCatching { restart.restart(save) }.isFailure)
+        val nextWeek = save.copy(currentWeek = 2)
+        repository.saveGameSave(nextWeek)
+        assertTrue(runCatching { restart.restart(nextWeek) }.isFailure)
+        assertEquals(nextWeek, repository.getGameSave())
+    }
+
+    @Test
+    fun slotListingFindsCommittedCareerBeforeMetadataIsWritten() = runBlocking {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val saves = GameSaveRepository(application, SlotDatabaseFactory(application))
+        try {
+            val slotId = "listing-test"
+            val active = saves.getRepositoryForSlot(slotId)
+            val save = GameSave(coachName = "Carreira recuperada", playerTeamId = 1, currentWeek = 7, bankBalance = 123)
+            active.saveGameSave(save)
+            active.saveTeams(listOf(Team(id = 1, name = "Clube", city = "A", state = "MG", division = 1)))
+
+            val slots = listCareerSlots(application, saves, listOf(
+                SaveSlotMetadata(id = slotId, exists = false),
+                SaveSlotMetadata(id = "listing-empty", exists = false)
+            ))
+            assertEquals(listOf(
+                SaveSlot(id = slotId, exists = true, coachName = save.coachName, teamName = "Clube", week = 7, balance = 123),
+                SaveSlot(id = "listing-empty", exists = false)
+            ), slots)
+            assertFalse(application.getDatabasePath(SlotDatabaseFactory.databaseName("listing-empty")).exists())
+        } finally {
+            saves.closeAllDatabases()
+        }
     }
 
     private fun player(id: Long, force: Int) =

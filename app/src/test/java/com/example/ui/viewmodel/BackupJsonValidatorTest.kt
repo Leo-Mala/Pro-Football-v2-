@@ -87,6 +87,23 @@ class BackupJsonValidatorTest {
         assertEquals(root.toString(), BackupJsonValidator.parseForRestore(root.toString()).toString())
     }
 
+    @Test fun restoreRejectsMissingOrRepeatedActiveLoanPlayersButKeepsCompletedHistory() {
+        invalidRestore { getAsJsonArray("loans")[0].asJsonObject.addProperty("playerId", 999) }
+        invalidRestore {
+            val loans = getAsJsonArray("loans")
+            loans.add(loans[0].asJsonObject.deepCopy().apply { addProperty("id", 100) })
+        }
+
+        val historical = versionedBackup()
+        historical.getAsJsonArray("loans")[0].asJsonObject.apply {
+            addProperty("status", "COMPLETED")
+            addProperty("playerId", 999)
+            addProperty("remainingWeeks", 0)
+        }
+        val restored = BackupJsonValidator.decodeCareer(historical.toString().reader())
+        assertEquals(999L, restored.loans!!.single().playerId)
+    }
+
     @Test fun restoreAcceptsPreviouslyExportedVersion17() {
         val root = versionedBackup().apply { addProperty("databaseVersion", 17) }
         assertEquals(17, BackupJsonValidator.parseForRestore(root.toString()).get("databaseVersion").asInt)

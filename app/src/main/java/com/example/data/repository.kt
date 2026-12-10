@@ -120,6 +120,10 @@ class GameRepository(private val db: AppDatabase) {
             db.fixtureDao().updateFixtures(fixtures)
         }
     }
+    internal suspend fun hasPlayedFixturesForSeason(season: Int) = db.fixtureDao().hasPlayedFixturesForSeason(season)
+    internal suspend fun hasWeeklyFinanceEntries(season: Int) = db.transactionRecordDao().hasWeeklyFinanceEntries(season)
+    internal suspend fun deleteFixturesForSeason(season: Int) = db.fixtureDao().deleteFixturesForSeason(season)
+    internal suspend fun resetPlayersForSeasonStart() = db.playerDao().resetPlayersForSeasonStart()
     suspend fun deleteFixtures() = db.fixtureDao().deleteFixtures()
     suspend fun deleteFixturesByIds(ids: List<Long>) = db.fixtureDao().deleteFixturesByIds(ids)
     /**

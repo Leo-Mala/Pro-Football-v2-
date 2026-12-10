@@ -20,7 +20,6 @@ import com.example.data.PlayerLoan
 import com.example.data.SAVE_DATABASE_VERSION
 import com.example.data.repository.GameSaveRepository
 import com.example.data.GamePreferencesRepository
-import com.example.data.model.SaveSlotMetadata
 import com.example.util.DispatcherProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -78,18 +77,9 @@ class SaveManagerViewModel @Inject constructor(
     fun loadSaveSlots() {
         viewModelScope.launch(dispatchers.io) {
             try {
-                val slots = preferencesRepository.loadSaveSlots().map { meta ->
-                    SaveSlot(
-                        id = meta.id,
-                        exists = meta.exists,
-                        coachName = meta.coachName,
-                        teamName = meta.teamName,
-                        season = meta.season,
-                        week = meta.week,
-                        balance = meta.balance
-                    )
-                }
-                _saveSlots.value = slots
+                _saveSlots.value = listCareerSlots(
+                    getApplication<Application>(), gameSaveRepository, preferencesRepository.loadSaveSlots()
+                )
             } catch (e: Exception) {
                 Log.e("SaveManagerViewModel", "Erro ao carregar slots de salvamento", e)
             }
@@ -274,46 +264,25 @@ class SaveManagerViewModel @Inject constructor(
         restoreBackupInEmptySlot(destinationSlot) { checkpointStore.open(sourceSlot) }
 
     internal suspend fun restoreBackupInEmptySlot(slotId: String, json: String): Result<Boolean> =
-        importBackup(slotId, requireEmpty = true) { java.io.StringReader(json) }
+        importBackup(slotId) { java.io.StringReader(json) }
 
     internal suspend fun restoreBackupInEmptySlot(
         slotId: String,
         open: () -> java.io.InputStream
-    ): Result<Boolean> = importBackup(slotId, requireEmpty = true) { BackupJsonValidator.utf8(open()) }
-
-    suspend fun importSaveFromJson(slotId: String, jsonStr: String): Result<Boolean> =
-        importBackup(slotId, requireEmpty = false) { java.io.StringReader(jsonStr) }
+    ): Result<Boolean> = importBackup(slotId) { BackupJsonValidator.utf8(open()) }
 
     private suspend fun importBackup(
         slotId: String,
-        requireEmpty: Boolean,
         open: () -> java.io.Reader
     ): Result<Boolean> = withContext(dispatchers.io) {
         runCatching {
-            if (requireEmpty) {
-                require((1..MAX_SAVE_SLOTS).any { it.toString() == slotId }) { "Slot de carreira inválido." }
-            }
+            require((1..MAX_SAVE_SLOTS).any { it.toString() == slotId }) { "Slot de carreira inválido." }
 
             val backup = BackupJsonValidator.decodeCareer(open())
 
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
             repo.withTransaction {
-                if (requireEmpty) {
-                    check(!repo.containsCareerData()) { "O slot contém dados. Escolha um slot vazio." }
-                } else {
-                    repo.deleteSave()
-                    repo.deleteTeams()
-                    repo.deletePlayers()
-                    repo.deleteFixtures()
-                    repo.deleteRecords()
-                    repo.deleteTransactions()
-                    repo.deleteInstallments()
-                    repo.deleteLoans()
-                    repo.deleteLegends()
-                    repo.deleteOffers()
-                    repo.deleteOrders()
-                    repo.deleteAllHistorico()
-                }
+                check(!repo.containsCareerData()) { "O slot contém dados. Escolha um slot vazio." }
 
                 repo.saveGameSave(backup.save!!)
                 repo.saveTeams(backup.teams ?: emptyList())
@@ -360,12 +329,16 @@ class SaveManagerViewModel @Inject constructor(
                 }
             }
 
-            if (requireEmpty) {
+            try {
                 val save = requireNotNull(backup.save)
                 val team = requireNotNull(backup.teams).first { it.id == save.playerTeamId }
                 preferencesRepository.updateSlotMetadata(
                     slotId, save.coachName, team.name, save.currentSeason, save.currentWeek, save.bankBalance
                 )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w("SaveManagerViewModel", "Carreira restaurada. Os metadados serão lidos do banco.", failure)
             }
             loadSaveSlots()
             _toastMessage.emit("Save restaurado com sucesso!")
