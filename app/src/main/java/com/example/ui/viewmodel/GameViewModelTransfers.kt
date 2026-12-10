@@ -2,9 +2,12 @@ package com.example.ui.viewmodel
 
 import androidx.lifecycle.viewModelScope
 import com.example.data.*
+import com.example.usecase.ProcessTransfersUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -51,14 +54,6 @@ fun GameViewModel.acceptIncomingOffer(offer: IncomingOffer) {
     }
 }
 
-fun GameViewModel.executeInstantBuy(player: Player, onResult: (Boolean) -> Unit = {}) {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        val result = processTransfersUseCase.buyPlayer(save, player, getDynamicPlayerPrice(player))
-        onResult(result is com.example.usecase.ProcessTransfersUseCase.TransferResult.Success)
-    }
-}
-
 fun GameViewModel.submitPurchaseOffer(
     player: Player,
     offeredPrice: Long,
@@ -67,18 +62,19 @@ fun GameViewModel.submitPurchaseOffer(
     hasSolidarity: Boolean = false,
     onResult: (GameViewModel.IAOfferResult) -> Unit
 ) {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        val valPrice = getDynamicPlayerPrice(player)
-        if (offeredPrice < valPrice * 0.8) {
-            onResult(GameViewModel.IAOfferResult("declined", 0L, "Oferta muito baixa recusada pela diretoria."))
-        } else if (offeredPrice < valPrice) {
-            val counter = (valPrice * 1.05).toLong()
+    val playerPrice = getDynamicPlayerPrice(player)
+    when {
+        hasGoalBonus || hasSolidarity -> onResult(GameViewModel.IAOfferResult(
+            "declined", 0L, "As cláusulas adicionais ainda não podem ser aplicadas à contratação."
+        ))
+        offeredPrice < playerPrice * 0.8 -> onResult(GameViewModel.IAOfferResult(
+            "declined", 0L, "Oferta muito baixa recusada pela diretoria."
+        ))
+        offeredPrice < playerPrice -> {
+            val counter = (playerPrice * 1.05).toLong()
             onResult(GameViewModel.IAOfferResult("counter", counter, "O clube fez uma contraproposta de R$ $counter."))
-        } else {
-            processTransfersUseCase.buyPlayerAdvanced(save, player, offeredPrice, if (paymentType == "PARCELADO") com.example.usecase.ProcessTransfersUseCase.INSTALLMENT_COUNT else 1)
-            onResult(GameViewModel.IAOfferResult("accepted", 0L, "Oferta aceita! Jogador contratado."))
         }
+        else -> buyPlayerAdvanced(player, offeredPrice, paymentType, onResult = onResult)
     }
 }
 
@@ -86,12 +82,33 @@ fun GameViewModel.buyPlayerAdvanced(
     player: Player,
     price: Long,
     paymentType: String,
-    hasGoalBonus: Boolean = false,
-    hasSolidarity: Boolean = false
+    onResult: (GameViewModel.IAOfferResult) -> Unit
 ) {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        processTransfersUseCase.buyPlayerAdvanced(save, player, price, if (paymentType == "PARCELADO") com.example.usecase.ProcessTransfersUseCase.INSTALLMENT_COUNT else 1)
+    val repository = getActiveRepository()
+    if (repository == null) {
+        onResult(GameViewModel.IAOfferResult("declined", 0L, "Carreira indisponível."))
+        return
+    }
+    viewModelScope.launch(dispatchers.io) {
+        val result = try {
+            val save = repository.getGameSave()
+            if (save == null) {
+                ProcessTransfersUseCase.TransferResult.Error("Carreira indisponível.")
+            } else {
+                val payments = if (paymentType == "PARCELADO") ProcessTransfersUseCase.INSTALLMENT_COUNT else 1
+                ProcessTransfersUseCase(repository).buyPlayerAdvanced(save, player, price, payments)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            android.util.Log.e("GameViewModel", "Erro ao gravar contratação", failure)
+            ProcessTransfersUseCase.TransferResult.Error("Não foi possível gravar a contratação.")
+        }
+        val response = when (result) {
+            is ProcessTransfersUseCase.TransferResult.Error -> GameViewModel.IAOfferResult("declined", 0L, result.reason)
+            is ProcessTransfersUseCase.TransferResult.Success -> GameViewModel.IAOfferResult("accepted", 0L, result.message)
+        }
+        withContext(dispatchers.main) { onResult(response) }
     }
 }
 
@@ -196,16 +213,12 @@ fun GameViewModel.parseProspects(jsonStr: String): List<GameViewModel.AcademyPro
 }
 
 fun GameViewModel.upgradeAcademyLevel() {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        val newLevel = save.academyLevel + 1
-        val cost = newLevel * 500_000L
-        if (save.bankBalance >= cost) {
-            val updated = save.copy(
-                academyLevel = newLevel,
-                bankBalance = save.bankBalance - cost
-            )
-            repo.saveGameSave(updated)
+    val repository = getActiveRepository() ?: return
+    viewModelScope.launch(dispatchers.io) {
+        val save = repository.getGameSave() ?: return@launch
+        when (val result = com.example.usecase.FinanceUseCase(repository).upgradeAcademy(save)) {
+            is com.example.usecase.FinanceUseCase.FinanceResult.Success -> _toastMessage.emit(result.message)
+            is com.example.usecase.FinanceUseCase.FinanceResult.Error -> _toastMessage.emit(result.reason)
         }
     }
 }

@@ -39,6 +39,54 @@ class FinanceUseCase(private val repository: GameRepository) {
         data class Error(val reason: String) : FinanceResult()
     }
 
+    internal suspend fun hireStaff(save: GameSave, staffType: String, cost: Long): FinanceResult =
+        repository.withTransaction {
+            if (cost < 0) return@withTransaction FinanceResult.Error("Custo de staff inválido.")
+            val current = repository.getGameSave() ?: return@withTransaction FinanceResult.Error("Carreira indisponível.")
+            if (current.playerTeamId != save.playerTeamId) {
+                return@withTransaction FinanceResult.Error("O clube da carreira mudou.")
+            }
+            val withStaff = when (staffType.uppercase()) {
+                "COACH", "MEDICO", "DOCTOR" -> {
+                    if (current.hasHiredCoach) return@withTransaction FinanceResult.Error("O clube já contratou esse profissional.")
+                    current.copy(hasHiredCoach = true)
+                }
+                "PREPARADOR", "PHYSICAL", "PHYSIO" -> {
+                    if (current.hasHiredPhysio) return@withTransaction FinanceResult.Error("O clube já contratou esse profissional.")
+                    current.copy(hasHiredPhysio = true)
+                }
+                else -> return@withTransaction FinanceResult.Error("Profissional inválido.")
+            }
+            if (current.bankBalance < cost) return@withTransaction FinanceResult.Error("Saldo insuficiente.")
+            val updated = withStaff.copy(bankBalance = current.bankBalance - cost)
+            saveClubExpense(updated, cost, "CONTRATACAO_STAFF", "Contratação de staff")
+            FinanceResult.Success(updated, "Profissional contratado.")
+        }
+
+    internal suspend fun upgradeAcademy(save: GameSave): FinanceResult = repository.withTransaction {
+        val current = repository.getGameSave() ?: return@withTransaction FinanceResult.Error("Carreira indisponível.")
+        if (current.playerTeamId != save.playerTeamId) return@withTransaction FinanceResult.Error("O clube da carreira mudou.")
+        if (current.academyLevel !in 1 until Int.MAX_VALUE) {
+            return@withTransaction FinanceResult.Error("Nível da base inválido.")
+        }
+        val newLevel = current.academyLevel + 1
+        val cost = newLevel * 500_000L
+        if (current.bankBalance < cost) return@withTransaction FinanceResult.Error("Saldo insuficiente.")
+        val updated = current.copy(academyLevel = newLevel, bankBalance = current.bankBalance - cost)
+        saveClubExpense(updated, cost, "MELHORIA_BASE", "Melhoria da base para o nível $newLevel")
+        FinanceResult.Success(updated, "Base atualizada para o nível $newLevel.")
+    }
+
+    private suspend fun saveClubExpense(save: GameSave, cost: Long, type: String, description: String) {
+        repository.saveGameSave(save)
+        if (cost > 0) {
+            repository.saveTransaction(TransactionRecord(
+                week = save.currentWeek, season = save.currentSeason, type = type,
+                description = description, amount = cost, isIncome = false
+            ))
+        }
+    }
+
     /**
      * Processa a renda semanal de bilheteria, sócios-torcedores e patrocinadores,
      * bem como folha salarial, academia, parcelas e empréstimos.

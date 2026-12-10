@@ -26,6 +26,7 @@ import com.example.data.Player
 import com.example.ui.components.finances.ScoutSelectionDialog
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.*
+import com.example.usecase.ProcessTransfersUseCase
 
 @Composable
 fun PurchaseNegotiationDialog(
@@ -45,6 +46,7 @@ fun PurchaseNegotiationDialog(
     var showScoutDialog by remember { mutableStateOf(false) }
 
     val marketValue = player.calculateMarketValue()
+    val instantPrice = viewModel.getDynamicPlayerPrice(player)
     val minOffer = (marketValue * 0.5).toLong().coerceAtLeast(10000L)
     val maxOffer = (marketValue * 1.5).toLong()
 
@@ -102,7 +104,7 @@ fun PurchaseNegotiationDialog(
                     }
                 }
 
-                if (rosterSize >= 30) {
+                if (rosterSize >= ProcessTransfersUseCase.MAX_ROSTER_SIZE) {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = Color.Red.copy(alpha = 0.1f)),
                         border = BorderStroke(1.dp, Color.Red),
@@ -112,7 +114,7 @@ fun PurchaseNegotiationDialog(
                             Icon(Icons.Default.Warning, contentDescription = null, tint = Color.Red, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Elenco profissional cheio (limite de 30 atletas). Venda ou dispense algum jogador primeiro.",
+                                text = "Elenco profissional cheio (limite de ${ProcessTransfersUseCase.MAX_ROSTER_SIZE} atletas). Venda ou dispense algum jogador primeiro.",
                                 color = Color.White,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -279,21 +281,19 @@ fun PurchaseNegotiationDialog(
                     Button(
                         onClick = {
                             errorMessage = null
-                            viewModel.executeInstantBuy(player) { success ->
-                                if (success) {
-                                    onDismiss()
-                                } else {
-                                    errorMessage = "Saldo bancário insuficiente para compra imediata!"
-                                }
+                            isSubmitting = true
+                            viewModel.buyPlayerAdvanced(player, instantPrice, "VISTA") { result ->
+                                isSubmitting = false
+                                if (result.status == "accepted") onDismiss() else errorMessage = result.message
                             }
                         },
-                        enabled = rosterSize < 30 && balance >= marketValue,
+                        enabled = rosterSize < ProcessTransfersUseCase.MAX_ROSTER_SIZE && balance >= instantPrice && !isSubmitting,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentGold, contentColor = TurfDeepGreen)
                     ) {
                         Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("COMPRAR AGORA (R$ %,d)".format(marketValue), fontWeight = FontWeight.Black, fontSize = 12.sp)
+                        Text("COMPRAR AGORA (R$ %,d)".format(instantPrice), fontWeight = FontWeight.Black, fontSize = 12.sp)
                     }
                 }
 
@@ -384,7 +384,8 @@ fun PurchaseNegotiationDialog(
                             }
                         }
 
-                        val downPaymentReq = offeredPrice / com.example.usecase.ProcessTransfersUseCase.INSTALLMENT_COUNT
+                        val payments = ProcessTransfersUseCase.INSTALLMENT_COUNT
+                        val downPaymentReq = offeredPrice - (offeredPrice / payments) * (payments - 1)
                         val reqBalance = if (paymentType == "PARCELADO") downPaymentReq else offeredPrice
                         Button(
                             onClick = {
@@ -395,7 +396,7 @@ fun PurchaseNegotiationDialog(
                                     offerResult = result
                                 }
                             },
-                            enabled = rosterSize < 30 && balance >= reqBalance && !isSubmitting,
+                            enabled = rosterSize < ProcessTransfersUseCase.MAX_ROSTER_SIZE && balance >= reqBalance && !isSubmitting,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = TurfDeepGreen)
                         ) {
@@ -451,30 +452,26 @@ fun PurchaseNegotiationDialog(
 
                                 if (res.status == "accepted") {
                                     Button(
-                                        onClick = {
-                                            viewModel.buyPlayerAdvanced(player, offeredPrice, paymentType, hasGoalBonus, hasSolidarity)
-                                            onDismiss()
-                                        },
+                                        onClick = onDismiss,
                                         modifier = Modifier.fillMaxWidth(),
                                         colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = TurfDeepGreen)
                                     ) {
-                                        Text("CONTRATAR ATLETA", fontWeight = FontWeight.Black)
+                                        Text("FECHAR", fontWeight = FontWeight.Black)
                                     }
-                                } else if (res.status == "counter" && res.counterPrice != null) {
+                                } else if (res.status == "counter") {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Button(
                                             onClick = {
-                                                if (balance >= res.counterPrice) {
-                                                    viewModel.buyPlayerAdvanced(player, res.counterPrice, paymentType, hasGoalBonus, hasSolidarity)
-                                                    onDismiss()
-                                                } else {
-                                                    errorMessage = "Saldo bancário insuficiente!"
+                                                isSubmitting = true
+                                                viewModel.buyPlayerAdvanced(player, res.counterPrice, paymentType) { result ->
+                                                    isSubmitting = false
+                                                    offerResult = result
                                                 }
                                             },
-                                            enabled = balance >= res.counterPrice,
+                                            enabled = !isSubmitting,
                                             modifier = Modifier.weight(1.5f),
                                             colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = TurfDeepGreen)
                                         ) {

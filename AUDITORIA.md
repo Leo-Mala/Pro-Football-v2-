@@ -66,3 +66,8 @@ A auditoria de formato cobre o inventário inteiro. A revisão semântica aprofu
 
 - Avançar a semana consulta a data da sessão de origem e bloqueia o fechamento quando há jogo pendente do clube. O jogo ao vivo e a opção de pular compartilham o resultado, e a folga pode ser processada sem abrir a tela de partida. O painel e a classificação usam consultas por temporada. Jogos distintos da mesma competição na mesma semana permanecem no calendário.
 - A transição real para 2030 gera 48 jogos de grupos do Mundial. O teste de 100 temporadas manteve os 38.000 jogos da Série A e validou mais 1.200 partidas de grupos. A homologação dos comandos no aparelho continua pendente.
+
+## Verificação da correção de mercado
+
+- Compra à vista, compra parcelada e empréstimo só confirmam a vaga dentro da transação. A proposta e a contraproposta informam o resultado do banco, e a confirmação final evita executar uma segunda compra. As cláusulas ainda exigem decisão de produto.
+- As saídas de staff, scouting e base passaram a conciliar com o extrato. As regressões cobrem a última vaga e o rollback da contratação de scouting quando o lançamento falha.

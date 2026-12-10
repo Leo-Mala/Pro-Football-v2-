@@ -63,6 +63,31 @@ class ProcessTransfersUseCaseTest {
     }
 
     @Test
+    fun cashPurchaseAndLoanCannotBothTakeTheLastRosterSpot() = runTest {
+        val save = GameSave(playerTeamId = 1, bankBalance = 10_000_000L)
+        val candidate = Player(id = 101, teamId = 2, name = "Alvo", age = 24, position = "ATA",
+            force = 70, contractDurationWeeks = 52)
+        repository.saveGameSave(save)
+        repository.saveTeams(listOf(Team(id = 2, name = "Origem", city = "A", state = "MG", division = 1)))
+        repository.savePlayers((1L..34L).map { candidate.copy(id = it, teamId = 1) })
+        val loanCandidate = candidate.copy(id = 102)
+        repository.savePlayers(listOf(candidate, loanCandidate))
+
+        val cash = async { useCase.buyPlayer(save, candidate, 300_000) }
+        val loan = async { useCase.loanPlayer(save, loanCandidate) }
+        val results = listOf(cash.await(), loan.await())
+
+        assertEquals(1, results.count { it is ProcessTransfersUseCase.TransferResult.Success })
+        assertEquals(1, results.count { it is ProcessTransfersUseCase.TransferResult.Error })
+        assertEquals(35, repository.getPlayerCountByTeam(1))
+        assertTrue(repository.getAllInstallments().isEmpty())
+        val cashSucceeded = cash.await() is ProcessTransfersUseCase.TransferResult.Success
+        assertEquals(if (cashSucceeded) 9_700_000L else 10_000_000L, repository.getGameSave()?.bankBalance)
+        assertEquals(if (cashSucceeded) 1 else 0, repository.getAllTransactions().size)
+        assertEquals(if (cashSucceeded) 0 else 1, repository.getAllLoans().size)
+    }
+
+    @Test
     fun saleWithOnePaymentCreditsFirstWeekWithoutCreatingInstallments() = runTest {
         val save = GameSave(playerTeamId = 1, bankBalance = 1_000_000L)
         val player = Player(id = 10, teamId = 1, name = "Atleta", age = 24, position = "ATA", force = 70)

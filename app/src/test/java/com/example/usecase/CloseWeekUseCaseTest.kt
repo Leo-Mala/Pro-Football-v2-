@@ -142,6 +142,24 @@ class CloseWeekUseCaseTest {
     }
 
     @Test
+    fun staffAndAcademyPostEachExpenseAndCannotChargeTwiceForTheSameStaff() = runBlocking {
+        val save = GameSave(playerTeamId = 1, bankBalance = 2_000_000)
+        repository.saveGameSave(save)
+        val finances = FinanceUseCase(repository)
+
+        assertTrue(finances.hireStaff(save, "COACH", 20_000) is FinanceUseCase.FinanceResult.Success)
+        assertTrue(finances.hireStaff(save, "COACH", 20_000) is FinanceUseCase.FinanceResult.Error)
+        assertTrue(finances.upgradeAcademy(save) is FinanceUseCase.FinanceResult.Success)
+        val updated = requireNotNull(repository.getGameSave())
+        val ledger = repository.getAllTransactions()
+        assertEquals(2, updated.academyLevel)
+        assertTrue(updated.hasHiredCoach)
+        assertEquals(setOf("CONTRATACAO_STAFF", "MELHORIA_BASE"), ledger.map { it.type }.toSet())
+        assertEquals(1_020_000L, ledger.sumOf { it.amount })
+        assertEquals(save.bankBalance - ledger.sumOf { it.amount }, updated.bankBalance)
+    }
+
+    @Test
     fun debtFloorRemainsAndLedgerIncludesTheAdjustment() = runBlocking {
         val save = GameSave(playerTeamId = 1, bankBalance = -999_999_990, academyWeeklyInvestment = 2_000_000)
         repository.saveGameSave(save)

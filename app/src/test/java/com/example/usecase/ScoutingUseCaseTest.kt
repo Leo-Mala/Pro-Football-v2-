@@ -64,6 +64,24 @@ class ScoutingUseCaseTest {
     }
 
     @Test
+    fun scoutingRejectsInvalidTermAndRollsBackOnLedgerFailure() = runTest {
+        val save = GameSave(bankBalance = 2_000_000L)
+        repository.saveGameSave(save)
+        assertTrue(useCase.buyGlobalScoutReveal(save, -1) is ScoutingUseCase.ScoutingResult.Error)
+        val sqlite = db.openHelper.writableDatabase
+        sqlite.execSQL("""
+            CREATE TRIGGER reject_scouting BEFORE INSERT ON transaction_history
+            BEGIN SELECT RAISE(ABORT, 'falha simulada'); END
+        """.trimIndent())
+        assertTrue(runCatching { useCase.buyGlobalScoutReveal(save, 4) }.isFailure)
+        assertEquals(save, repository.getGameSave())
+        assertTrue(repository.getAllTransactions().isEmpty())
+        sqlite.execSQL("DROP TRIGGER reject_scouting")
+        assertTrue(useCase.buyGlobalScoutReveal(save, 4) is ScoutingUseCase.ScoutingResult.Success)
+        assertEquals(600_000L, repository.getAllTransactions().single().amount)
+    }
+
+    @Test
     fun getObservedForceRange_returns_exact_force_if_scouted_or_user_team() {
         val player = Player(id = 1, teamId = 1, name = "Test", age = 22, position = "ATA", force = 78, scoutedLevel = 5)
         val forceStr = player.getObservedForce(isGlobalReveal = false, isUserTeam = true)
