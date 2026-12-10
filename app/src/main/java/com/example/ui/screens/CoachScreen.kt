@@ -382,8 +382,10 @@ fun CoachTab(viewModel: GameViewModel) {
 
                 Spacer(modifier = Modifier.height(12.dp))
 
+                val savingAndExiting by viewModel.savingAndExiting.collectAsStateWithLifecycle()
                 OutlinedButton(
                     onClick = { showExitConfirm = true },
+                    enabled = !savingAndExiting,
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                     border = BorderStroke(1.5.dp, Color.White),
                     modifier = Modifier.fillMaxWidth(),
@@ -391,7 +393,7 @@ fun CoachTab(viewModel: GameViewModel) {
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("SALVAR E SAIR DA CARREIRA", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(if (savingAndExiting) "CRIANDO CÓPIA…" else "SALVAR E SAIR DA CARREIRA", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
 
                 if (showRestartConfirm) {
@@ -421,11 +423,11 @@ fun CoachTab(viewModel: GameViewModel) {
                     AlertDialog(
                         onDismissRequest = { showExitConfirm = false },
                         title = { Text("Salvar e sair?", fontWeight = FontWeight.Bold) },
-                        text = { Text("Seu progresso atual foi salvo no banco de dados. Deseja sair desta carreira e retornar ao menu principal?") },
+                        text = { Text("O jogo vai criar uma cópia de segurança antes de voltar ao menu. Deseja continuar?") },
                         confirmButton = {
                             TextButton(
                                 onClick = {
-                                    viewModel.exitToSavesMenu()
+                                    viewModel.saveAndExit()
                                     showExitConfirm = false
                                 }
                             ) {
@@ -706,6 +708,7 @@ fun CoachTab(viewModel: GameViewModel) {
 
                 // Database Validation Panel
                 val validationResult by viewModel.validationResult.collectAsStateWithLifecycle()
+                var showRepairConfirm by remember { mutableStateOf(false) }
                 Text(
                     text = "Validação de Integridade de Dados",
                     color = MaterialTheme.colorScheme.onBackground,
@@ -714,7 +717,7 @@ fun CoachTab(viewModel: GameViewModel) {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Verifica se há times sem estádio, elencos incompletos ou atletas órfãos.",
+                    text = "Verifica elencos incompletos e atletas associados a clubes inexistentes.",
                     color = Color.Gray,
                     fontSize = 11.sp
                 )
@@ -732,62 +735,62 @@ fun CoachTab(viewModel: GameViewModel) {
                 }
 
                 validationResult?.let { result ->
+                    val valid = result.issuesFound.isEmpty()
                     Spacer(modifier = Modifier.height(16.dp))
                     Surface(
-                        color = if (result.isValid()) Color(0xFF1B5E20).copy(alpha = 0.2f) else Color(0xFFB71C1C).copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, if (result.isValid()) Color(0xFF4CAF50) else Color(0xFFF44336)),
+                        color = if (valid) Color(0xFF1B5E20).copy(alpha = 0.2f) else Color(0xFFB71C1C).copy(alpha = 0.15f),
+                        border = BorderStroke(1.dp, if (valid) Color(0xFF4CAF50) else Color(0xFFF44336)),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    imageVector = if (result.isValid()) Icons.Default.CheckCircle else Icons.Default.Error,
+                                    imageVector = if (valid) Icons.Default.CheckCircle else Icons.Default.Error,
                                     contentDescription = null,
-                                    tint = if (result.isValid()) Color(0xFF4CAF50) else Color(0xFFF44336),
+                                    tint = if (valid) Color(0xFF4CAF50) else Color(0xFFF44336),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (result.isValid()) "Banco de dados íntegro e verificado!" else "Inconsistências Encontradas!",
-                                    color = if (result.isValid()) Color(0xFF81C784) else Color(0xFFE57373),
+                                    text = if (valid) "Banco de dados íntegro e verificado!" else "Inconsistências Encontradas!",
+                                    color = if (valid) Color(0xFF81C784) else Color(0xFFE57373),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
                             }
                             
-                            if (!result.isValid()) {
+                            if (!valid) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Text("Erros que serão reparados automaticamente pelo corretor dinâmico:", color = Color.Gray, fontSize = 11.sp)
-                                
-                                if (result.teamsWithoutCompleteRoster.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text("• Times sem elenco completo (mínimo 11 atletas):", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    Text(result.teamsWithoutCompleteRoster.joinToString(", "), color = Color.LightGray, fontSize = 10.sp)
+                                result.issuesFound.take(10).forEach { issue ->
+                                    Text(issue, color = Color.LightGray, fontSize = 11.sp)
                                 }
-                                if (result.teamsWithoutStadium.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text("• Times sem estádio definido:", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    Text(result.teamsWithoutStadium.joinToString(", "), color = Color.LightGray, fontSize = 10.sp)
+                                if (result.issuesFound.size > 10) {
+                                    Text("Mais ${result.issuesFound.size - 10} inconsistências.", color = Color.LightGray, fontSize = 11.sp)
                                 }
-                                if (result.teamsWithoutCityOrCountry.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text("• Times sem cidade ou país definido:", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    Text(result.teamsWithoutCityOrCountry.joinToString(", "), color = Color.LightGray, fontSize = 10.sp)
-                                }
-                                if (result.playersWithoutForce.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text("• Atletas sem força individual definida:", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    Text(result.playersWithoutForce.joinToString(", "), color = Color.LightGray, fontSize = 10.sp)
-                                }
-                                if (result.playersWithoutTeam.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text("• Atletas órfãos (sem clube):", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                    Text(result.playersWithoutTeam.joinToString(", "), color = Color.LightGray, fontSize = 10.sp)
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(onClick = { showRepairConfirm = true }) {
+                                    Text("REPARAR ELENCOS")
                                 }
                             }
                         }
                     }
+                }
+                if (showRepairConfirm) {
+                    AlertDialog(
+                        onDismissRequest = { showRepairConfirm = false },
+                        title = { Text("Reparar elencos?") },
+                        text = { Text("O jogo precisa criar uma cópia antes de completar elencos e corrigir vínculos com clubes inexistentes.") },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showRepairConfirm = false
+                                viewModel.repairAfterCheckpoint()
+                            }) { Text("REPARAR") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showRepairConfirm = false }) { Text("CANCELAR") }
+                        }
+                    )
                 }
             }
         }

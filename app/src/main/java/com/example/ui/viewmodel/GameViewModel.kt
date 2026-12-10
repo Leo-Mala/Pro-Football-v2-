@@ -690,8 +690,10 @@ class GameViewModel @Inject constructor(
     val saveStatus: StateFlow<String?> = _saveStatus.asStateFlow()
 
     // Database validation state
-    internal val _validationResult = MutableStateFlow<DatabaseValidationResult?>(null)
-    val validationResult: StateFlow<DatabaseValidationResult?> = _validationResult.asStateFlow()
+    private val _validationResult = MutableStateFlow<DatabaseIntegrityUseCase.IntegrityCheckReport?>(null)
+    val validationResult = _validationResult.asStateFlow()
+    private val _savingAndExiting = MutableStateFlow(false)
+    val savingAndExiting = _savingAndExiting.asStateFlow()
 
     // Tactical roles states mapping from gameSave flow
     val captainPlayerId: StateFlow<Long?> = gameSave.map { it?.captainPlayerId }
@@ -1033,6 +1035,10 @@ class GameViewModel @Inject constructor(
                 null
             }
 
+            if (onComplete != null && checkpoint?.save == null) {
+                _toastMessage.emit("A cópia de segurança falhou. A carreira continua aberta.")
+                return
+            }
             val save = checkpoint?.save ?: slotRepository.getGameSave()
             if (save != null) {
                 val team = checkpoint?.teams?.firstOrNull { it.id == save.playerTeamId }
@@ -1045,6 +1051,10 @@ class GameViewModel @Inject constructor(
                     week = save.currentWeek,
                     balance = save.bankBalance
                 )
+                if (onComplete != null) {
+                    withContext(dispatchers.main) { onComplete() }
+                    return
+                }
                 val message = when {
                     checkpoint == null -> "Jogo salvo. Falha ao criar a cópia de segurança."
                     manual -> "Jogo salvo manualmente com sucesso!"
@@ -1056,61 +1066,83 @@ class GameViewModel @Inject constructor(
                     if (_saveStatus.value == message) _saveStatus.value = null
                 }
             }
-            withContext(Dispatchers.Main) { onComplete?.invoke() }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             Log.e("GameViewModel", "Erro ao salvar o jogo", error)
+            if (onComplete != null) _toastMessage.emit("Não foi possível salvar e sair. A carreira continua aberta.")
             withContext(Dispatchers.Main) {
                 _saveStatus.value = "Erro ao salvar o jogo."
             }
         }
     }
 
-    fun saveGame(manual: Boolean, onComplete: (() -> Unit)? = null) {
+    fun saveGame(manual: Boolean) {
         val slotId = _currentSaveId.value
         viewModelScope.launch(Dispatchers.IO) {
             simulationMutex.withLock {
-                performSaveGameInternal(slotId, manual, onComplete)
+                performSaveGameInternal(slotId, manual)
             }
         }
     }
 
-    fun validateDatabase(silently: Boolean = false) {
-        viewModelScope.launch(Dispatchers.IO) {
+    fun saveAndExit() {
+        val slotId = currentSaveId.value ?: return
+        val session = getOrCreateSession(slotId)
+        if (!_savingAndExiting.compareAndSet(false, true)) return
+        viewModelScope.launch(dispatchers.io) {
             try {
-                val integrityUseCase = DatabaseIntegrityUseCase(repo)
-                val report = integrityUseCase.repairDatabase()
-                val issuesCount = report.issuesFound.size
-
-                val result = DatabaseValidationResult(
-                    teamsWithoutCompleteRoster = emptyList(),
-                    playersWithoutForce = emptyList(),
-                    playersWithoutTeam = emptyList(),
-                    teamsWithoutStadium = emptyList(),
-                    teamsWithoutCityOrCountry = emptyList(),
-                    teamsWithInvalidShields = emptyList(),
-                    checkedAt = System.currentTimeMillis()
-                )
-
-                withContext(Dispatchers.Main) {
-                    _validationResult.value = result
-                    if (!silently) {
-                        if (issuesCount == 0) {
-                            _saveStatus.value = "Banco de dados íntegro e verificado!"
-                        } else {
-                            _saveStatus.value = "Corretor Dinâmico: $issuesCount problema(s) corrigido(s)!"
-                        }
-                        viewModelScope.launch(Dispatchers.Main) {
-                            delay(3000)
-                            if (_saveStatus.value != null && (_saveStatus.value!!.startsWith("Banco de dados") || _saveStatus.value!!.startsWith("Corretor Dinâmico"))) {
-                                _saveStatus.value = null
-                            }
-                        }
+                simulationMutex.withLock {
+                    if (!isCurrentSession(session)) return@withLock
+                    performSaveGameInternal(slotId, manual = true) {
+                        if (isCurrentSession(session)) exitToSavesMenu()
                     }
                 }
-            } catch (e: Exception) {
-                Log.e("GameViewModel", "Erro ao validar banco de dados", e)
+            } finally {
+                _savingAndExiting.value = false
+            }
+        }
+    }
+
+    fun validateDatabase() {
+        val session = _activeSaveSession.value ?: return
+        viewModelScope.launch(dispatchers.io) {
+            try {
+                val repository = session.repository
+                val report = repository.withTransaction { DatabaseIntegrityUseCase(repository).validateDatabase() }
+                if (isCurrentSession(session)) _validationResult.value = report
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.e("GameViewModel", "Erro ao validar banco de dados", failure)
+                if (isCurrentSession(session)) _toastMessage.emit("Não foi possível verificar a integridade.")
+            }
+        }
+    }
+
+    fun repairAfterCheckpoint() {
+        val session = _activeSaveSession.value ?: return
+        viewModelScope.launch(dispatchers.io) {
+            simulationMutex.withLock {
+                if (!isCurrentSession(session)) return@withLock
+                try {
+                    val repository = session.repository
+                    val integrity = DatabaseIntegrityUseCase(repository)
+                    checkNotNull(saveCheckpointStore.capture(session.slotId, repository)) {
+                        "Não foi possível criar a cópia anterior ao reparo."
+                    }
+                    if (!isCurrentSession(session)) return@withLock
+                    val report = integrity.repairDatabase()
+                    if (isCurrentSession(session)) {
+                        _validationResult.value = repository.withTransaction { integrity.validateDatabase() }
+                        _toastMessage.emit("Elencos reparados: ${report.teamsRepaired}. Atletas adicionados: ${report.playersAddedCount}.")
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Log.e("GameViewModel", "Erro ao reparar banco de dados", failure)
+                    if (isCurrentSession(session)) _toastMessage.emit("Não foi possível concluir o reparo com cópia de segurança.")
+                }
             }
         }
     }
@@ -1312,6 +1344,7 @@ class GameViewModel @Inject constructor(
     }
 
     fun exitToSavesMenu() {
+        _validationResult.value = null
         _currentSaveId.value = null
         _selectedTeamId.value = null
         _matchState.value = MatchState.IDLE
