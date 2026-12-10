@@ -144,6 +144,12 @@ interface PlayerDao {
     @Query("SELECT COUNT(*) FROM players WHERE teamId = :teamId")
     suspend fun getPlayerCountByTeam(teamId: Long): Int
 
+    @Query("SELECT * FROM players WHERE id IN (:ids)")
+    suspend fun getPlayersByIds(ids: List<Long>): List<Player>
+
+    @Query("UPDATE players SET force = 99, potential = 99 WHERE teamId = :teamId AND (force != 99 OR potential != 99)")
+    suspend fun maximizeEditorRoster(teamId: Long)
+
     @Query("SELECT * FROM players WHERE id = :id")
     suspend fun getPlayer(id: Long): Player?
 

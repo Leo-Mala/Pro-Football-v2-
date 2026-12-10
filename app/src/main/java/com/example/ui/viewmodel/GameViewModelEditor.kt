@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -11,70 +12,17 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-fun GameViewModel.ensureSaveActiveForEditor() {
-    viewModelScope.launch(Dispatchers.IO) {
-        if (_currentSaveId.value == null) {
-            _currentSaveId.value = "1"
-        }
-        val currentRepository = getActiveRepository() ?: repo
-
-        var dbTeams = currentRepository.getAllTeams()
-        if (dbTeams.isEmpty()) {
-            val seededTeams = mutableListOf<Team>()
-            for (countryKey in GlobalFootballSystem.keys) {
-                val templates = DefaultData.getTeamsForCountry(countryKey)
-                for (t in templates) {
-                    val globalId = GlobalFootballSystem.getGlobalId(countryKey, t.name)
-                    seededTeams.add(
-                        Team(
-                            id = globalId,
-                            name = t.name,
-                            city = t.city,
-                            state = t.state,
-                            country = countryKey,
-                            division = t.division,
-                            rating = t.rating,
-                            stadiumName = t.stadium,
-                            logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
-                            isPlayerControlled = (globalId == 1L)
-                        )
-                    )
-                }
-            }
-            currentRepository.saveTeams(seededTeams)
-            dbTeams = seededTeams
-        }
-
-        if (!currentRepository.hasPlayers()) {
-            val allPlayersToSave = mutableListOf<Player>()
-            for (t in dbTeams) {
-                val roster = DefaultData.generateRosterForTeam(t.id, t.rating, t.name, t.country)
-                allPlayersToSave.addAll(roster)
-            }
-            currentRepository.savePlayers(allPlayersToSave)
-        }
-    }
+internal suspend fun GameViewModel.ensureSaveActiveForEditor() {
+    if (_currentSaveId.value == null) _currentSaveId.value = "1"
+    getActiveRepository()?.prepareCareerSelection()
 }
 
-fun GameViewModel.ensureRosterForTeam(teamId: Long) {
+internal suspend fun GameViewModel.prepareEditorPlayers(teamId: Long?) {
     val repository = getActiveRepository() ?: return
-    viewModelScope.launch(Dispatchers.IO) {
-        repository.withTransaction {
-            if (repository.getPlayerCountByTeam(teamId) != 0) return@withTransaction
-
-            val defaultPlayers = List(18) { idx ->
-                Player(
-                    teamId = teamId,
-                    name = "Jogador ${idx + 1}",
-                    position = if (idx == 0) "GK" else if (idx < 5) "DF" else if (idx < 10) "MF" else "FW",
-                    force = 60 + (idx % 15),
-                    potential = 75,
-                    age = 20 + (idx % 10),
-                    salary = 5000L
-                )
-            }
-            repository.savePlayers(defaultPlayers)
-        }
+    if (teamId == null) {
+        repository.prepareEditorPlayerCatalog()
+    } else {
+        repository.prepareEditorRoster(teamId)
     }
 }
 
@@ -95,11 +43,8 @@ internal fun GameViewModel.editorPlayers(teamId: Long?, position: String?, searc
         }
     }.flowOn(dispatchers.default)
 
-fun GameViewModel.saveTeamFromEditor(team: Team) {
-    val repository = getActiveRepository() ?: return
-    viewModelScope.launch(Dispatchers.IO) {
-        repository.saveEditedTeam(team)
-    }
+internal suspend fun GameViewModel.saveTeamFromEditor(team: Team) = commitEditorChange {
+    saveEditedTeam(team)
 }
 
 internal suspend fun GameRepository.saveEditedTeam(team: Team) = withTransaction {
@@ -108,25 +53,22 @@ internal suspend fun GameRepository.saveEditedTeam(team: Team) = withTransaction
     val previousTeam = getTeam(finalTeamId)
     if (previousTeam == null) saveTeams(listOf(teamToSave)) else updateTeam(teamToSave)
 
-    val existingPlayers = getPlayersByTeam(finalTeamId)
-    if (existingPlayers.isEmpty()) {
-        val roster = DefaultData.generateRosterForTeam(finalTeamId, teamToSave.rating, teamToSave.name, teamToSave.country)
-        savePlayers(if (teamToSave.rating == 99) roster.map { it.copy(force = 99, potential = 99) } else roster)
+    if (getPlayerCountByTeam(finalTeamId) == 0) {
+        prepareEditorRoster(finalTeamId)
         return@withTransaction
     }
+    if (teamToSave.rating == 99) {
+        maximizeEditorRoster(finalTeamId)
+        return@withTransaction
+    }
+    if (previousTeam?.rating == teamToSave.rating) return@withTransaction
 
-    val edits = when {
-        teamToSave.rating == 99 -> existingPlayers.filter { it.force != 99 || it.potential != 99 }
-            .map { it.copy(force = 99, potential = 99) }
-        previousTeam?.rating == teamToSave.rating -> emptyList()
-        else -> {
-            val delta = teamToSave.rating - existingPlayers.map { it.force }.average().toInt()
-            existingPlayers.mapNotNull { player ->
-                val force = (player.force + delta).coerceIn(30, 99)
-                if (player.force == force) null
-                else player.copy(force = force, potential = maxOf(player.potential, force + 3).coerceIn(35, 99))
-            }
-        }
+    val existingPlayers = getPlayersByTeam(finalTeamId)
+    val delta = teamToSave.rating - existingPlayers.map { it.force }.average().toInt()
+    val edits = existingPlayers.mapNotNull { player ->
+        val force = (player.force + delta).coerceIn(30, 99)
+        if (player.force == force) null
+        else player.copy(force = force, potential = maxOf(player.potential, force + 3).coerceIn(35, 99))
     }
     if (edits.isNotEmpty()) updatePlayers(edits)
 }
@@ -177,25 +119,28 @@ fun GameViewModel.deleteTeamFromEditor(teamId: Long) {
     }
 }
 
-fun GameViewModel.savePlayerFromEditor(player: Player) {
-    val repository = getActiveRepository() ?: return
-    viewModelScope.launch(Dispatchers.IO) {
-        repository.withTransaction {
-            if (player.id == 0L) {
-                repository.savePlayers(listOf(player))
-            } else {
-                repository.updatePlayer(player)
-            }
-            if (player.teamId != 0L) {
-                val roster = repository.getPlayersByTeam(player.teamId)
-                val calculated = GameEngine.calculateTeamRating(roster)
-                val team = repository.getTeam(player.teamId)
-                if (team != null && team.rating != calculated) {
-                    repository.updateTeam(team.copy(rating = calculated))
-                }
+internal suspend fun GameViewModel.savePlayerFromEditor(player: Player) = commitEditorChange {
+    withTransaction {
+        if (player.id == 0L) {
+            savePlayers(listOf(player))
+        } else {
+            updatePlayer(player)
+        }
+        if (player.teamId != 0L) {
+            val roster = getPlayersByTeam(player.teamId)
+            val calculated = GameEngine.calculateTeamRating(roster)
+            val team = getTeam(player.teamId)
+            if (team != null && team.rating != calculated) {
+                updateTeam(team.copy(rating = calculated))
             }
         }
     }
+}
+
+private suspend fun GameViewModel.commitEditorChange(write: suspend GameRepository.() -> Unit) {
+    val repository = checkNotNull(getActiveRepository()) { "Nenhum slot ativo." }
+    // Mantém a gravação iniciada se a tela for recriada durante a transação.
+    viewModelScope.async { repository.write() }.await()
 }
 
 fun GameViewModel.deletePlayerFromEditor(playerId: Long) {

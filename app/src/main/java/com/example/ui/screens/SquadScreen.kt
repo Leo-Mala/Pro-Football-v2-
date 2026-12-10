@@ -71,6 +71,7 @@ import coil.compose.rememberAsyncImagePainter
 fun SquadTab(viewModel: GameViewModel) {
     val roster by viewModel.playerRoster.collectAsStateWithLifecycle()
     val saveState by viewModel.gameSave.collectAsStateWithLifecycle()
+    val saveId by viewModel.currentSaveId.collectAsStateWithLifecycle()
     
     var activeSubTab by remember { mutableStateOf("PROFISSIONAL") }
     var selectedPlayerForDialog by remember { mutableStateOf<Player?>(null) }
@@ -131,10 +132,15 @@ fun SquadTab(viewModel: GameViewModel) {
         Spacer(modifier = Modifier.height(12.dp))
 
         if (activeSubTab == "CARDS_RETRO") {
-            val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = hiltViewModel()
-            PlayerListScreen(
-                viewModel = playerViewModel
-            )
+            val slotId = saveId
+            if (slotId != null) {
+                val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = hiltViewModel(key = "retro-roster-$slotId")
+                LaunchedEffect(playerViewModel, slotId, s.playerTeamId) {
+                    playerViewModel.onTeamSelected(s.playerTeamId)
+                    playerViewModel.setSlotId(slotId)
+                }
+                PlayerListScreen(viewModel = playerViewModel, clubId = s.playerTeamId)
+            }
         } else if (activeSubTab == "PROFISSIONAL") {
             Row(
                 modifier = Modifier.fillMaxWidth(),

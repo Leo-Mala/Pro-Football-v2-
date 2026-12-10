@@ -86,17 +86,20 @@ suspend fun GameViewModel.runMatchSimulationLoop() {
     }
 
     if (m >= 90 && _matchState.value == GameViewModel.MatchState.PLAYING) {
-        _matchState.value = GameViewModel.MatchState.FINISHED
         val fix = liveMatchFixture
         if (fix != null) {
+            val repository = repo
             val updatedFixture = fix.copy(
                 homeScore = _matchHomeScore.value,
                 awayScore = _matchAwayScore.value,
                 isPlayed = true
             )
-            repo.updateFixture(updatedFixture)
-            processMatchEventsAndStats(updatedFixture, currentMatchEvents)
+            repository.withTransaction {
+                repository.updateFixture(updatedFixture)
+                processMatchEventsAndStats(updatedFixture, currentMatchEvents, repository)
+            }
         }
+        _matchState.value = GameViewModel.MatchState.FINISHED
     }
 }
 
@@ -164,7 +167,11 @@ fun GameViewModel.skipLiveMatch(fixture: Fixture? = null) {
     }
 }
 
-suspend fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: List<Any>) {
+suspend fun GameViewModel.processMatchEventsAndStats(
+    fixture: Fixture,
+    events: List<Any>,
+    repository: GameRepository = repo
+) {
     @Suppress("UNCHECKED_CAST")
     val detailEvents = events as? List<GameEngine.MatchEventDetail> ?: emptyList()
     
@@ -175,8 +182,9 @@ suspend fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: L
     if (allParticipatingIds.isEmpty()) return
 
     val playersToUpdate = mutableListOf<Player>()
+    val playersById = repository.getPlayersByIds(allParticipatingIds).associateBy { it.id }
     for (pid in allParticipatingIds) {
-        val p = repo.getPlayer(pid) ?: continue
+        val p = playersById[pid] ?: continue
         var goals = p.careerGoals
         var yellow = p.yellowCardsAccumulated
         var isSuspended = p.suspensionWeeksRemaining
@@ -212,7 +220,7 @@ suspend fun GameViewModel.processMatchEventsAndStats(fixture: Fixture, events: L
         )
     }
     if (playersToUpdate.isNotEmpty()) {
-        repo.updatePlayers(playersToUpdate)
+        repository.updatePlayers(playersToUpdate)
     }
 }
 
@@ -225,13 +233,11 @@ suspend fun GameViewModel.simulateCpuMatchesForCurrentWeek() {
 private suspend fun weeklyIncomingOffer(repository: GameRepository, save: GameSave): IncomingOffer? {
     val userPlayers = repository.getPlayersByTeam(save.playerTeamId)
     if (userPlayers.size <= 16) return null
-    val otherTeams = repository.getAllTeams().filter { it.id != save.playerTeamId }
-    if (otherTeams.isEmpty()) return null
-
     val seed = (save.currentSeason * 1000L + save.currentWeek * 10L + save.playerTeamId)
     val rand = kotlin.random.Random(seed)
 
     if (rand.nextDouble() < 0.4) {
+        val otherTeams = repository.getAllTeams().filter { it.id != save.playerTeamId }
         val candidatePlayer = userPlayers.shuffled(rand).firstOrNull() ?: return null
         val buyerTeam = otherTeams.shuffled(rand).firstOrNull() ?: return null
         val baseVal = candidatePlayer.calculateMarketValue()

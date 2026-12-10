@@ -63,6 +63,9 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun getAllPlayers(): List<Player> = db.playerDao().getAllPlayers()
     suspend fun getPlayersByTeam(teamId: Long): List<Player> = db.playerDao().getPlayersByTeam(teamId)
     suspend fun getPlayerCountByTeam(teamId: Long): Int = db.playerDao().getPlayerCountByTeam(teamId)
+    internal suspend fun getPlayersByIds(ids: List<Long>): List<Player> =
+        ids.chunked(500).flatMap { db.playerDao().getPlayersByIds(it) }
+    internal suspend fun maximizeEditorRoster(teamId: Long) = db.playerDao().maximizeEditorRoster(teamId)
     suspend fun getPlayer(id: Long): Player? = db.playerDao().getPlayer(id)
     suspend fun insertPlayersIfNotExists(players: List<Player>) = db.withTransaction {
         if (players.size > 100) {

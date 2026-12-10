@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import com.example.data.DefaultData
 import com.example.data.GameRepository
 import com.example.data.GlobalFootballSystem
+import com.example.data.Player
 import com.example.data.Team
 
 internal suspend fun GameRepository.prepareCareerSelection(): Unit = withTransaction {
@@ -23,21 +24,49 @@ internal suspend fun <T> GameRepository.initializeCareer(
         }
     }
     val selected = checkNotNull(teams.firstOrNull { it.id == teamId }) { "Clube selecionado indisponível." }
+    seedMissingRosters(teams)
+    writeCareer(selected, teams)
+}
+
+internal suspend fun GameRepository.prepareEditorRoster(teamId: Long) = withTransaction {
+    val team = getTeam(teamId) ?: return@withTransaction
+    if (getPlayerCountByTeam(teamId) != 0) return@withTransaction
+    val generated = generateCatalogRoster(team)
+    val occupiedIds = getPlayersByIds(generated.map { it.id }).mapTo(mutableSetOf()) { it.id }
+    val roster = generated.map { player ->
+        if (player.id in occupiedIds) player.copy(id = 0) else player
+    }
+    saveGeneratedPlayers(roster)
+}
+
+internal suspend fun GameRepository.prepareEditorPlayerCatalog() = withTransaction {
+    if (!containsCareerProgress()) seedMissingRosters(getAllTeams())
+}
+
+internal fun generateCatalogRoster(team: Team) =
+    DefaultData.generateRosterForTeam(team.id, team.rating, team.name, team.country).map { player ->
+        if (team.rating == 99) player.copy(force = 99, potential = 99) else player
+    }
+
+internal suspend fun GameRepository.saveGeneratedPlayers(players: List<Player>) {
+    // Reserva os IDs explícitos antes de deixar o SQLite atribuir IDs aos conflitos.
+    val (generatedIds, automaticIds) = players.partition { it.id != 0L }
+    savePlayers(generatedIds)
+    savePlayers(automaticIds)
+}
+
+private suspend fun GameRepository.seedMissingRosters(teams: List<Team>) {
     val populatedTeams = getTeamsWithPlayers().toSet()
     val missingRosters = teams.filter { it.id !in populatedTeams }
-    if (missingRosters.isNotEmpty()) {
-        val occupiedIds = getPlayerIds().toMutableSet()
-        val players = missingRosters.flatMap { team ->
-            DefaultData.generateRosterForTeam(team.id, team.rating, team.name, team.country).map { player ->
-                if (occupiedIds.add(player.id)) player else player.copy(id = 0)
-            }
+    if (missingRosters.isEmpty()) return
+
+    val occupiedIds = getPlayerIds().toMutableSet()
+    val players = missingRosters.flatMap { team ->
+        generateCatalogRoster(team).map { player ->
+            if (occupiedIds.add(player.id)) player else player.copy(id = 0)
         }
-        // Primeiro reserva os IDs explícitos. O SQLite atribui IDs livres aos conflitos depois.
-        val (generatedIds, automaticIds) = players.partition { it.id != 0L }
-        savePlayers(generatedIds)
-        savePlayers(automaticIds)
     }
-    writeCareer(selected, teams)
+    saveGeneratedPlayers(players)
 }
 
 private suspend fun GameRepository.seedMissingClubs(): List<Team> {
