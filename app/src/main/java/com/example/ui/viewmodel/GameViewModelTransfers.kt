@@ -8,8 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 
 fun GameViewModel.acceptCoachOffer(offer: CoachOffer) {
     viewModelScope.launch(Dispatchers.IO) {
@@ -179,38 +177,12 @@ fun GameViewModel.sellPlayer(
     }
 }
 
-fun GameViewModel.promoteYouthAcademy() {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        val prospects = parseProspects(save.academyProspects)
-        if (prospects.isNotEmpty()) {
-            promoteAcademyProspect(prospects.first())
-        }
-    }
+fun GameViewModel.promoteYouthAcademy(expected: GameSave) {
+    runAcademyAction { repository -> youthAcademyUseCase.revealProspect(repository, expected) }
 }
 
-fun GameViewModel.parseProspects(jsonStr: String): List<GameViewModel.AcademyProspect> {
-    if (jsonStr.isBlank()) return emptyList()
-    return try {
-        val arr = JSONArray(jsonStr)
-        val list = mutableListOf<GameViewModel.AcademyProspect>()
-        for (i in 0 until arr.length()) {
-            val obj = arr.getJSONObject(i)
-            list.add(
-                GameViewModel.AcademyProspect(
-                    name = obj.optString("name", "Jovem"),
-                    age = obj.optInt("age", 17),
-                    position = obj.optString("position", "MC"),
-                    force = obj.optInt("force", 50),
-                    potential = obj.optInt("potential", 75)
-                )
-            )
-        }
-        list
-    } catch (e: Exception) {
-        emptyList()
-    }
-}
+fun GameViewModel.parseProspects(raw: String): List<GameViewModel.AcademyProspect> =
+    runCatching { youthAcademyUseCase.parseProspects(raw) }.getOrDefault(emptyList())
 
 fun GameViewModel.upgradeAcademyLevel() {
     val repository = getActiveRepository() ?: return
@@ -231,39 +203,23 @@ fun GameViewModel.adjustAcademyInvestment(amount: Long) {
     }
 }
 
-fun GameViewModel.promoteAcademyProspect(prospect: GameViewModel.AcademyProspect) {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        val newPlayer = Player(
-            teamId = save.playerTeamId,
-            name = prospect.name,
-            position = prospect.position,
-            force = prospect.force,
-            potential = prospect.potential,
-            age = prospect.age,
-            salary = prospect.force * 100L
-        )
-        repo.savePlayers(listOf(newPlayer))
-        dismissAcademyProspect(prospect)
-    }
+internal fun GameViewModel.updateAcademyProspect(
+    expected: GameSave, prospect: GameViewModel.AcademyProspect, promote: Boolean
+) {
+    runAcademyAction { repository -> youthAcademyUseCase.updateProspect(repository, expected, prospect, promote) }
 }
 
-fun GameViewModel.dismissAcademyProspect(prospect: GameViewModel.AcademyProspect) {
-    viewModelScope.launch(Dispatchers.IO) {
-        val save = repo.getGameSave() ?: return@launch
-        val currentList = parseProspects(save.academyProspects).toMutableList()
-        currentList.remove(prospect)
-        val arr = JSONArray()
-        for (p in currentList) {
-            val obj = JSONObject()
-            obj.put("name", p.name)
-            obj.put("age", p.age)
-            obj.put("position", p.position)
-            obj.put("force", p.force)
-            obj.put("potential", p.potential)
-            arr.put(obj)
+private fun GameViewModel.runAcademyAction(action: suspend (GameRepository) -> String) {
+    val repository = getActiveRepository() ?: return
+    viewModelScope.launch(dispatchers.io) {
+        val message = try {
+            action(repository)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            android.util.Log.e("GameViewModel", "Erro ao alterar promessas da base", failure)
+            "Não foi possível alterar a base. Tente novamente."
         }
-        val updatedSave = save.copy(academyProspects = arr.toString())
-        repo.saveGameSave(updatedSave)
+        _toastMessage.emit(message)
     }
 }

@@ -7,6 +7,7 @@ import com.example.data.Fixture
 import com.example.data.GameRepository
 import com.example.data.GameSave
 import com.example.data.Player
+import com.example.data.PlayerLoan
 import com.example.data.Team
 import com.example.data.TransferInstallment
 import kotlinx.coroutines.flow.first
@@ -157,6 +158,69 @@ class CloseWeekUseCaseTest {
         assertEquals(setOf("CONTRATACAO_STAFF", "MELHORIA_BASE"), ledger.map { it.type }.toSet())
         assertEquals(1_020_000L, ledger.sumOf { it.amount })
         assertEquals(save.bankBalance - ledger.sumOf { it.amount }, updated.bankBalance)
+    }
+
+    @Test
+    fun promotesLegacyProspectOnceAndKeepsTheOtherProspects() = runBlocking {
+        val save = GameSave(playerTeamId = 1, bankBalance = 300_000,
+            academyProspects = "Bruno;16;ATA;41;73|Maria;15;GOL;46;81")
+        repository.saveGameSave(save)
+        val academy = YouthAcademyUseCase()
+        assertEquals(2, academy.parseProspects(academy.generateInitialProspects("Brasil")).size)
+        val prospects = academy.parseProspects(save.academyProspects)
+        val sqlite = database.openHelper.writableDatabase
+        sqlite.execSQL("""
+            CREATE TRIGGER reject_promotion BEFORE INSERT ON transaction_history
+            BEGIN SELECT RAISE(ABORT, 'falha simulada'); END
+        """.trimIndent())
+
+        assertTrue(runCatching { academy.updateProspect(repository, save, prospects[0], promote = true) }.isFailure)
+        assertEquals(save, repository.getGameSave())
+        assertTrue(repository.getAllPlayers().isEmpty())
+        sqlite.execSQL("DROP TRIGGER reject_promotion")
+        academy.updateProspect(repository, save, prospects[0], promote = true)
+        academy.updateProspect(repository, save, prospects[0], promote = true)
+
+        assertEquals("Bruno", repository.getPlayersByTeam(1).single().name)
+        val updated = requireNotNull(repository.getGameSave())
+        assertEquals(250_000L, updated.bankBalance)
+        assertEquals(listOf(prospects[1]), academy.parseProspects(updated.academyProspects))
+        assertEquals(50_000L, repository.getAllTransactions().single().amount)
+        academy.updateProspect(repository, updated, prospects[1], promote = false)
+        assertTrue(academy.parseProspects(repository.getGameSave()!!.academyProspects).isEmpty())
+        assertEquals(1, repository.getAllTransactions().size)
+    }
+
+    @Test
+    fun revealingProspectHonorsTheQuotedCostAndLeavesTheExistingAcademyIntact() = runBlocking {
+        val save = GameSave(playerTeamId = 1, bankBalance = 250_000, academyProspects = "Bruno;16;ATA;41;73")
+        repository.saveGameSave(save)
+        repository.saveTeams(listOf(Team(id = 1, name = "Clube", city = "A", state = "MG", division = 1)))
+        val academy = YouthAcademyUseCase()
+
+        academy.revealProspect(repository, save)
+        academy.revealProspect(repository, save)
+
+        assertEquals(save.copy(bankBalance = 0), repository.getGameSave())
+        assertEquals(1, repository.getPlayerCountByTeam(1))
+        assertEquals(250_000L, repository.getAllTransactions().single().amount)
+    }
+
+    @Test
+    fun missingLoanPlayerClosesRecordWithoutChargingTheBorrower() = runBlocking {
+        val save = GameSave(playerTeamId = 1, bankBalance = 1_000_000, coachReputation = 0,
+            socioTorcedoresCount = 0, academyWeeklyInvestment = 0)
+        val loan = PlayerLoan(id = 1, playerId = 99, borrowerTeamId = 1, ownerTeamId = 2,
+            startSeason = save.currentSeason, startWeek = save.currentWeek,
+            durationWeeks = 4, remainingWeeks = 3, weeklyFee = 500_000, status = "ACTIVE")
+        repository.saveGameSave(save)
+        repository.saveLoan(loan)
+
+        assertTrue(CloseWeekUseCase(repository).advance(save))
+
+        // Patrocínio de 300 mil, folha mínima de 30 mil e manutenção de 20 mil.
+        assertEquals(1_250_000L, repository.getGameSave()?.bankBalance)
+        assertEquals(listOf(loan.copy(remainingWeeks = 0, status = "COMPLETED")), repository.getAllLoans())
     }
 
     @Test

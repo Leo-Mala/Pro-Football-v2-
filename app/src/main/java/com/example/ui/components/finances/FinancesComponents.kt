@@ -16,6 +16,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.usecase.ProcessTransfersUseCase
+import com.example.usecase.YouthAcademyUseCase
 import com.example.data.GameSave
 import com.example.data.Player
 import com.example.ui.theme.*
@@ -208,7 +210,7 @@ fun ScoutSelectionDialog(
 }
 
 @Composable
-fun YouthAcademyDialog(rosterSize: Int, onDismiss: () -> Unit, onInvest: () -> Unit) {
+fun YouthAcademyDialog(rosterSize: Int, balance: Long, onDismiss: () -> Unit, onInvest: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
@@ -225,7 +227,7 @@ fun YouthAcademyDialog(rosterSize: Int, onDismiss: () -> Unit, onInvest: () -> U
                 Icon(Icons.Default.School, contentDescription = null, tint = AccentGold, modifier = Modifier.size(48.dp))
                 Text("Categorias de Base", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
-                if (rosterSize >= 30) {
+                if (rosterSize >= ProcessTransfersUseCase.MAX_ROSTER_SIZE) {
                     Text(
                         "⚠️ Seu elenco profissional já atingiu o limite máximo de 30 jogadores. Dispense ou venda algum jogador para poder revelar novas promessas.",
                         color = Color.Red,
@@ -255,11 +257,11 @@ fun YouthAcademyDialog(rosterSize: Int, onDismiss: () -> Unit, onInvest: () -> U
 
                     Button(
                         onClick = onInvest,
-                        enabled = rosterSize < 30,
+                        enabled = rosterSize < ProcessTransfersUseCase.MAX_ROSTER_SIZE && balance >= YouthAcademyUseCase.REVEAL_COST,
                         modifier = Modifier.weight(1.5f),
                         colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = TurfDeepGreen)
                     ) {
-                        Text(if (rosterSize >= 30) "ELENCO CHEIO" else "REVELAR (R$ 250k)", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(if (rosterSize >= ProcessTransfersUseCase.MAX_ROSTER_SIZE) "ELENCO CHEIO" else "REVELAR (R$ 250k)", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
             }

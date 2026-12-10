@@ -15,6 +15,8 @@ class FinanceUseCase(private val repository: GameRepository) {
         const val BANK_LOAN_WEEKLY_INTEREST_RATE = 0.002
         private const val DEBT_LIMIT = -1_000_000_000L
 
+        internal fun academyUpgradeCost(level: Int): Long = (level.toLong() + 1) * 500_000L
+
         internal fun estimateHomeAttendance(save: GameSave): Int {
             val capacity = save.stadiumCapacity.coerceAtLeast(0)
             val baseAttendanceRate = 0.4 + (save.coachReputation / 200.0)
@@ -70,7 +72,7 @@ class FinanceUseCase(private val repository: GameRepository) {
             return@withTransaction FinanceResult.Error("Nível da base inválido.")
         }
         val newLevel = current.academyLevel + 1
-        val cost = newLevel * 500_000L
+        val cost = academyUpgradeCost(current.academyLevel)
         if (current.bankBalance < cost) return@withTransaction FinanceResult.Error("Saldo insuficiente.")
         val updated = current.copy(academyLevel = newLevel, bankBalance = current.bankBalance - cost)
         saveClubExpense(updated, cost, "MELHORIA_BASE", "Melhoria da base para o nível $newLevel")
@@ -177,7 +179,13 @@ class FinanceUseCase(private val repository: GameRepository) {
         val activeLoans = repository.getActiveLoans()
         val updatedLoans = mutableListOf<com.example.data.PlayerLoan>()
 
+        val loanPlayersById = repository.getPlayersByIds(activeLoans.map { it.playerId }.distinct()).associateBy { it.id }
         for (loan in activeLoans) {
+            val player = loanPlayersById[loan.playerId]
+            if (player == null) {
+                updatedLoans.add(loan.copy(remainingWeeks = 0, status = "COMPLETED"))
+                continue
+            }
             if (loan.borrowerTeamId == currentSave.playerTeamId) {
                 loanFeesPaid = Math.addExact(loanFeesPaid, loan.weeklyFee)
             }
@@ -186,43 +194,39 @@ class FinanceUseCase(private val repository: GameRepository) {
             val updated = loan.copy(remainingWeeks = rem, status = newStatus)
             updatedLoans.add(updated)
 
-            // Strictly synchronize Player entity state with loan status
-            val player = repository.getPlayer(loan.playerId)
-            if (player != null) {
-                if (rem <= 0) {
-                    val hasExpiredContract = player.contractDurationWeeks <= 0
-                    if (hasExpiredContract) {
-                        // Contrato expirou durante o empréstimo: torna-se Agente Livre (teamId = 0L)
-                        repository.updatePlayer(
-                            player.copy(
-                                teamId = 0L,
-                                originalTeamId = 0L,
-                                isOnLoan = false,
-                                loanWeeksRemaining = 0,
-                                isStarter = false,
-                                salary = 0L
-                            )
-                        )
-                    } else {
-                        // Contrato ainda ativo: devolve ao clube proprietário original
-                        val ownerTeamId = if (player.originalTeamId != 0L) player.originalTeamId else loan.ownerTeamId
-                        repository.updatePlayer(
-                            player.copy(
-                                teamId = ownerTeamId,
-                                isOnLoan = false,
-                                loanWeeksRemaining = 0,
-                                isStarter = false
-                            )
-                        )
-                    }
-                } else {
+            if (rem <= 0) {
+                val hasExpiredContract = player.contractDurationWeeks <= 0
+                if (hasExpiredContract) {
+                    // Contrato expirou durante o empréstimo: torna-se Agente Livre (teamId = 0L)
                     repository.updatePlayer(
                         player.copy(
-                            isOnLoan = true,
-                            loanWeeksRemaining = rem
+                            teamId = 0L,
+                            originalTeamId = 0L,
+                            isOnLoan = false,
+                            loanWeeksRemaining = 0,
+                            isStarter = false,
+                            salary = 0L
+                        )
+                    )
+                } else {
+                    // Contrato ainda ativo: devolve ao clube proprietário original
+                    val ownerTeamId = if (player.originalTeamId != 0L) player.originalTeamId else loan.ownerTeamId
+                    repository.updatePlayer(
+                        player.copy(
+                            teamId = ownerTeamId,
+                            isOnLoan = false,
+                            loanWeeksRemaining = 0,
+                            isStarter = false
                         )
                     )
                 }
+            } else {
+                repository.updatePlayer(
+                    player.copy(
+                        isOnLoan = true,
+                        loanWeeksRemaining = rem
+                    )
+                )
             }
         }
 

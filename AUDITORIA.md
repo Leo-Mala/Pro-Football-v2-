@@ -71,3 +71,8 @@ A auditoria de formato cobre o inventário inteiro. A revisão semântica aprofu
 
 - Compra à vista, compra parcelada e empréstimo só confirmam a vaga dentro da transação. A proposta e a contraproposta informam o resultado do banco, e a confirmação final evita executar uma segunda compra. As cláusulas ainda exigem decisão de produto.
 - As saídas de staff, scouting e base passaram a conciliar com o extrato. As regressões cobrem a última vaga e o rollback da contratação de scouting quando o lançamento falha.
+
+## Verificação de carreira e categorias de base
+
+- A abertura de uma carreira escrevia as promessas da base com campos delimitados, e a tela só tentava ler JSON. A base agora lê os dois formatos produzidos pelo projeto. A promoção de uma promessa confirma vaga, saldo, retirada da lista, atleta e extrato dentro da mesma transação. A revelação direta cria uma promessa na confirmação, preserva a lista existente e exige o valor anunciado.
+- O fechamento semanal verifica a presença do atleta antes de calcular a taxa de empréstimo. Um empréstimo ativo órfão é encerrado sem cobrança e permanece no histórico.
