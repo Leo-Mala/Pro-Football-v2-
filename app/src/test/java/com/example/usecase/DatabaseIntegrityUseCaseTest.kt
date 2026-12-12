@@ -9,6 +9,7 @@ import com.example.data.Player
 import com.example.data.Team
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -37,6 +38,21 @@ class DatabaseIntegrityUseCaseTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun diagnosisReportsIncompleteRosterWithoutWritingPlayers() = runTest {
+        val team = Team(id = 1L, name = "Time Incompleto", city = "Sp", state = "SP", division = 1)
+        val player = Player(id = 1L, teamId = 1L, name = "P1", age = 20, position = "GOL", force = 60)
+        repository.saveTeams(listOf(team))
+        repository.savePlayers(listOf(player))
+
+        val report = useCase.validateDatabase()
+
+        assertEquals(1, report.teamsRepaired)
+        assertEquals(15, report.playersAddedCount)
+        assertTrue(report.issuesFound.isNotEmpty())
+        assertEquals(listOf(player), repository.getPlayersByTeam(1))
     }
 
     @Test

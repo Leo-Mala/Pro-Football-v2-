@@ -29,11 +29,13 @@ import com.example.ui.viewmodel.PlayerViewModel
 @Composable
 fun PlayerListScreen(
     viewModel: PlayerViewModel,
+    clubId: Long,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val selectedPosition by viewModel.selectedPosition.collectAsStateWithLifecycle()
+    val selectedTeamId by viewModel.selectedTeamId.collectAsStateWithLifecycle()
 
     val positions = listOf("TODOS", "GOL", "ZAG", "LAT", "VOL", "MEI", "ATA")
 
@@ -63,6 +65,19 @@ fun PlayerListScreen(
                     fontSize = 12.sp
                 )
             }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = selectedTeamId == clubId,
+                onClick = { viewModel.onTeamSelected(clubId) },
+                label = { Text("Meu elenco") }
+            )
+            FilterChip(
+                selected = selectedTeamId == null,
+                onClick = { viewModel.onTeamSelected(null) },
+                label = { Text("Todos os jogadores") }
+            )
         }
 
         // Search Bar

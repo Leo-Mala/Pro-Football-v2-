@@ -1,7 +1,6 @@
 package com.example.data.local
 
 import android.content.Context
-import androidx.room.Room
 import com.example.data.AppDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.ConcurrentHashMap
@@ -14,6 +13,11 @@ class SlotDatabaseFactory @Inject constructor(
 ) {
     private val databaseCache = ConcurrentHashMap<String, AppDatabase>()
 
+    companion object {
+        internal fun databaseName(slotId: String): String =
+            if (slotId == "1") "brasfut_retro_database" else "game_save_slot_$slotId.db"
+    }
+
     @Synchronized
     fun getDatabaseForSlot(slotId: String): AppDatabase {
         val existing = databaseCache[slotId]
@@ -21,21 +25,9 @@ class SlotDatabaseFactory @Inject constructor(
             return existing
         }
 
-        val dbName = if (slotId == "1") "brasfut_retro_database" else "game_save_slot_$slotId.db"
+        val dbName = databaseName(slotId)
 
-        val db = Room.databaseBuilder(
-            context.applicationContext,
-            AppDatabase::class.java,
-            dbName
-        )
-            .addMigrations(
-                com.example.data.migrations.MIGRATION_14_15,
-                com.example.data.migrations.MIGRATION_15_16,
-                com.example.data.migrations.MIGRATION_16_17
-            )
-            .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
-            .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
-            .build()
+        val db = AppDatabase.buildDatabaseWithName(context, dbName)
 
         databaseCache[slotId] = db
         return db

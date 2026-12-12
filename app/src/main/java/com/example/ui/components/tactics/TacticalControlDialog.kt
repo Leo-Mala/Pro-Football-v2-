@@ -34,8 +34,11 @@ fun TacticalControlDialog(
     viewModel: GameViewModel,
     onDismiss: () -> Unit
 ) {
-    val liveHomeFormation by viewModel.liveHomeFormation.collectAsStateWithLifecycle()
-    val liveHomeStyle by viewModel.liveHomeStyle.collectAsStateWithLifecycle()
+    val userIsHome = viewModel.isUserPlayingAtHome()
+    val liveHomeFormation by (if (userIsHome) viewModel.liveHomeFormation else viewModel.liveAwayFormation)
+        .collectAsStateWithLifecycle()
+    val liveHomeStyle by (if (userIsHome) viewModel.liveHomeStyle else viewModel.liveAwayStyle)
+        .collectAsStateWithLifecycle()
     val liveMatchSpeed by viewModel.liveMatchSpeed.collectAsStateWithLifecycle()
 
     var activeTab by remember { mutableStateOf("FORMAÇÃO") }
@@ -101,7 +104,7 @@ fun TacticalControlDialog(
                 ) {
                     when (activeTab) {
                         "TROCAS" -> {
-                            val starters = viewModel.liveMatchHomePlayers
+                            val starters = if (userIsHome) viewModel.liveMatchHomePlayers else viewModel.liveMatchAwayPlayers
                             val allPlayers by viewModel.playerRoster.collectAsStateWithLifecycle()
                             val bench = allPlayers.filter { p -> starters.none { s -> s.id == p.id } }
 
@@ -262,7 +265,7 @@ fun TacticalControlDialog(
                                             val w = maxWidth
                                             val h = maxHeight
                                             
-                                            val homePlayers = viewModel.liveMatchHomePlayers
+                                            val homePlayers = if (userIsHome) viewModel.liveMatchHomePlayers else viewModel.liveMatchAwayPlayers
                                             val goalkeeper = homePlayers.find { it.position == "GOL" } ?: homePlayers.lastOrNull()
                                             val outfieldPlayers = homePlayers.filter { it != goalkeeper }
 

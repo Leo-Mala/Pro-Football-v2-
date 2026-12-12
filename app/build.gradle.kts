@@ -73,6 +73,25 @@ android {
   testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 
+// SDKs instrumentados do Robolectric 4.16.1 para os níveis 34 e 35 usados pela suíte.
+val robolectricSdkJars = listOf("14-robolectric-10818077-i7", "15-robolectric-13954326-i7").map { version ->
+  configurations.detachedConfiguration(
+    dependencies.create("org.robolectric:android-all-instrumented:$version@jar")
+  ).apply { isTransitive = false }
+}
+val robolectricSdkDirectory = layout.buildDirectory.dir("robolectric-sdks")
+val prepareRobolectricSdks by tasks.registering(Sync::class) {
+  from(robolectricSdkJars)
+  into(robolectricSdkDirectory)
+}
+tasks.withType<Test>().configureEach {
+  dependsOn(prepareRobolectricSdks)
+  inputs.dir(robolectricSdkDirectory).withPropertyName("robolectricSdkDirectory")
+  systemProperty("robolectric.offline", "true")
+  systemProperty("robolectric.dependency.dir", robolectricSdkDirectory.get().asFile.absolutePath)
+  testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {

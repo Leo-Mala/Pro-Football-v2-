@@ -18,22 +18,32 @@ class ScoutingUseCase(private val repository: GameRepository) {
     /**
      * Eleva a cobertura de olheiros globais por um período de semanas.
      */
-    suspend fun buyGlobalScoutReveal(save: GameSave, weeks: Int): ScoutingResult {
+    suspend fun buyGlobalScoutReveal(save: GameSave, weeks: Int): ScoutingResult = repository.withTransaction {
+        if (weeks <= 0) return@withTransaction ScoutingResult.Error("Duração de scouting inválida.")
+        val current = repository.getGameSave() ?: return@withTransaction ScoutingResult.Error("Carreira indisponível.")
+        if (current.playerTeamId != save.playerTeamId) {
+            return@withTransaction ScoutingResult.Error("O clube da carreira mudou.")
+        }
         val cost = weeks * 150000L
-        if (save.bankBalance < cost) {
-            return ScoutingResult.Error("Saldo insuficiente para contratar olheiros. Custo: R$ %,d.".format(cost))
+        if (current.bankBalance < cost) {
+            return@withTransaction ScoutingResult.Error(
+                "Saldo insuficiente para contratar olheiros. Custo: R$ %,d.".format(cost)
+            )
+        }
+        if (current.globalScoutRevealWeeksRemaining > Int.MAX_VALUE - weeks) {
+            return@withTransaction ScoutingResult.Error("A duração de scouting excede o limite permitido.")
         }
 
-        val updatedSave = save.copy(
-            globalScoutRevealWeeksRemaining = save.globalScoutRevealWeeksRemaining + weeks,
-            bankBalance = save.bankBalance - cost
+        val updatedSave = current.copy(
+            globalScoutRevealWeeksRemaining = current.globalScoutRevealWeeksRemaining + weeks,
+            bankBalance = current.bankBalance - cost
         )
 
         repository.saveGameSave(updatedSave)
         repository.saveTransaction(
             TransactionRecord(
-                week = save.currentWeek,
-                season = save.currentSeason,
+                week = current.currentWeek,
+                season = current.currentSeason,
                 type = "MELHORIA_OLHEIROS",
                 description = "Contratação de Rede de Olheiros (%d semanas)".format(weeks),
                 amount = cost,
@@ -41,7 +51,7 @@ class ScoutingUseCase(private val repository: GameRepository) {
             )
         )
 
-        return ScoutingResult.Success(updatedSave, "Rede de olheiros contratada por +%d semanas!".format(weeks))
+        ScoutingResult.Success(updatedSave, "Rede de olheiros contratada por +%d semanas!".format(weeks))
     }
 
     /**

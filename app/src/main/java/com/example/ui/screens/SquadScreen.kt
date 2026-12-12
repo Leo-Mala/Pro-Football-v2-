@@ -65,12 +65,16 @@ import com.example.ui.viewmodel.TransfersViewModel
 import com.example.ui.viewmodel.SquadViewModel
 import com.example.ui.viewmodel.SaveManagerViewModel
 import coil.compose.rememberAsyncImagePainter
+import com.example.usecase.FinanceUseCase
+import com.example.usecase.ProcessTransfersUseCase
+import com.example.usecase.YouthAcademyUseCase
 
 
 @Composable
 fun SquadTab(viewModel: GameViewModel) {
     val roster by viewModel.playerRoster.collectAsStateWithLifecycle()
     val saveState by viewModel.gameSave.collectAsStateWithLifecycle()
+    val saveId by viewModel.currentSaveId.collectAsStateWithLifecycle()
     
     var activeSubTab by remember { mutableStateOf("PROFISSIONAL") }
     var selectedPlayerForDialog by remember { mutableStateOf<Player?>(null) }
@@ -131,10 +135,15 @@ fun SquadTab(viewModel: GameViewModel) {
         Spacer(modifier = Modifier.height(12.dp))
 
         if (activeSubTab == "CARDS_RETRO") {
-            val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = hiltViewModel()
-            PlayerListScreen(
-                viewModel = playerViewModel
-            )
+            val slotId = saveId
+            if (slotId != null) {
+                val playerViewModel: com.example.ui.viewmodel.PlayerViewModel = hiltViewModel(key = "retro-roster-$slotId")
+                LaunchedEffect(playerViewModel, slotId, s.playerTeamId) {
+                    playerViewModel.onTeamSelected(s.playerTeamId)
+                    playerViewModel.setSlotId(slotId)
+                }
+                PlayerListScreen(viewModel = playerViewModel, clubId = s.playerTeamId)
+            }
         } else if (activeSubTab == "PROFISSIONAL") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -246,7 +255,7 @@ fun SquadTab(viewModel: GameViewModel) {
                         Spacer(modifier = Modifier.height(12.dp))
 
                         if (s.academyLevel < 3) {
-                            val upgradeCost = if (s.academyLevel == 1) 500000L else 1200000L
+                            val upgradeCost = FinanceUseCase.academyUpgradeCost(s.academyLevel)
                             Button(
                                 onClick = { viewModel.upgradeAcademyLevel() },
                                 modifier = Modifier.fillMaxWidth(),
@@ -354,17 +363,17 @@ fun SquadTab(viewModel: GameViewModel) {
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Button(
-                                        onClick = { viewModel.promoteAcademyProspect(prospect) },
+                                        onClick = { viewModel.updateAcademyProspect(s, prospect, promote = true) },
                                         colors = ButtonDefaults.buttonColors(containerColor = TurfDeepGreen, contentColor = AccentLime),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                         shape = RoundedCornerShape(4.dp),
-                                        enabled = s.bankBalance >= 50000L && roster.size < 30
+                                        enabled = s.bankBalance >= YouthAcademyUseCase.PROMOTION_COST && roster.size < ProcessTransfersUseCase.MAX_ROSTER_SIZE
                                     ) {
-                                        Text(if (roster.size >= 30) "ELENCO CHEIO" else "SUBIR (R$ 50k)", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                        Text(if (roster.size >= ProcessTransfersUseCase.MAX_ROSTER_SIZE) "ELENCO CHEIO" else "SUBIR (R$ 50k)", fontSize = 9.sp, fontWeight = FontWeight.Black)
                                     }
 
                                     Button(
-                                        onClick = { viewModel.dismissAcademyProspect(prospect) },
+                                        onClick = { viewModel.updateAcademyProspect(s, prospect, promote = false) },
                                         colors = ButtonDefaults.buttonColors(containerColor = Color.Red.copy(alpha = 0.15f), contentColor = Color.Red),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                         shape = RoundedCornerShape(4.dp)
@@ -402,9 +411,10 @@ fun SquadTab(viewModel: GameViewModel) {
         if (showAcademyDialog) {
             YouthAcademyDialog(
                 rosterSize = roster.size,
+                balance = s.bankBalance,
                 onDismiss = { showAcademyDialog = false },
                 onInvest = {
-                    viewModel.promoteYouthAcademy()
+                    viewModel.promoteYouthAcademy(s)
                     showAcademyDialog = false
                 }
             )

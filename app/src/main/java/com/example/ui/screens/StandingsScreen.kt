@@ -40,7 +40,7 @@ class StandingRow(val teamName: String) {
 fun StandingsTab(viewModel: GameViewModel) {
     val allTeams by viewModel.allTeams.collectAsStateWithLifecycle()
     val allPlayers by viewModel.allPlayers.collectAsStateWithLifecycle()
-    val allFixtures by viewModel.allFixtures.collectAsStateWithLifecycle()
+    val allFixtures by viewModel.currentSeasonFixtures.collectAsStateWithLifecycle()
     val selectedCountry by viewModel.selectedCountry.collectAsStateWithLifecycle()
 
     var selectedLeague by remember { mutableStateOf("SERIE_A") }

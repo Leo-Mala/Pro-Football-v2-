@@ -32,6 +32,8 @@ import com.example.ui.theme.*
 fun EditTeamDialog(
     team: Team,
     isNew: Boolean,
+    saving: Boolean,
+    saveError: String?,
     onDismiss: () -> Unit,
     onSave: (Team) -> Unit,
     onEditSquad: (() -> Unit)? = null
@@ -46,7 +48,7 @@ fun EditTeamDialog(
     var colorHex by remember { mutableStateOf(team.colorHex ?: "#1E88E5") }
     var logoUrl by remember { mutableStateOf(team.logoUrl ?: "") }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!saving) onDismiss() }) {
         Card(
             colors = CardDefaults.cardColors(containerColor = NeonMidnightSurface),
             shape = RoundedCornerShape(20.dp),
@@ -138,7 +140,7 @@ fun EditTeamDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (!isNew && onEditSquad != null) {
+                if (!isNew && onEditSquad != null && !saving) {
                     OutlinedButton(
                         onClick = {
                             onDismiss()
@@ -155,12 +157,15 @@ fun EditTeamDialog(
                     }
                 }
 
+                if (saveError != null) {
+                    Text(saveError, color = NeonRedAccent, fontSize = 12.sp)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(onClick = onDismiss, enabled = !saving) {
                         Text("CANCELAR", color = Color.Gray)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -182,9 +187,10 @@ fun EditTeamDialog(
                                 )
                             }
                         },
+                        enabled = !saving,
                         colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = TurfPitchDark)
                     ) {
-                        Text("SALVAR", fontWeight = FontWeight.Bold)
+                        Text(if (saving) "SALVANDO…" else "SALVAR", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -199,6 +205,8 @@ fun EditPlayerDialog(
     player: Player,
     allTeams: List<Team>,
     isNew: Boolean,
+    saving: Boolean,
+    saveError: String?,
     onDismiss: () -> Unit,
     onSave: (Player) -> Unit
 ) {
@@ -221,7 +229,7 @@ fun EditPlayerDialog(
 
     val positions = listOf("GOL", "ZAG", "LAT", "VOL", "MEI", "ATA")
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = { if (!saving) onDismiss() }) {
         Card(
             colors = CardDefaults.cardColors(containerColor = NeonMidnightSurface),
             shape = RoundedCornerShape(20.dp),
@@ -324,12 +332,15 @@ fun EditPlayerDialog(
                     )
                 }
 
+                if (saveError != null) {
+                    Text(saveError, color = NeonRedAccent, fontSize = 12.sp)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    TextButton(onClick = onDismiss, enabled = !saving) {
                         Text("CANCELAR", color = Color.Gray)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -357,9 +368,10 @@ fun EditPlayerDialog(
                                 )
                             }
                         },
+                        enabled = !saving,
                         colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = TurfPitchDark)
                     ) {
-                        Text("SALVAR", fontWeight = FontWeight.Bold)
+                        Text(if (saving) "SALVANDO…" else "SALVAR", fontWeight = FontWeight.Bold)
                     }
                 }
             }

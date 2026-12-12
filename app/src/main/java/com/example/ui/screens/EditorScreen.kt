@@ -28,6 +28,8 @@ import com.example.data.Team
 import com.example.ui.components.editor.*
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val EDITOR_POSITIONS = listOf("Todas", "GOL", "ZAG", "LAT", "VOL", "MEI", "ATA")
 private val EDITOR_DIVISION_FILTERS = listOf(
@@ -44,13 +46,42 @@ fun TeamAndPlayerEditorScreen(
     viewModel: GameViewModel,
     onBack: () -> Unit
 ) {
-    // Ensure save slot is active for accessing database
-    LaunchedEffect(Unit) {
-        viewModel.ensureSaveActiveForEditor()
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    var catalogReady by remember(viewModel) { mutableStateOf(false) }
+    var preparationError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        try {
+            viewModel.ensureSaveActiveForEditor()
+            catalogReady = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            preparationError = true
+        }
+    }
+
+    fun saveEdit(write: suspend () -> Unit) {
+        if (saving) return
+        saving = true
+        saveError = null
+        scope.launch {
+            try {
+                write()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                saveError = "Não foi possível salvar a edição. Tente novamente."
+            } finally {
+                saving = false
+            }
+        }
     }
 
     val allTeams by viewModel.allTeams.collectAsStateWithLifecycle()
-    val allPlayers by viewModel.allPlayers.collectAsStateWithLifecycle()
+    val playerCount by remember(viewModel) { viewModel.editorPlayerCount() }.collectAsStateWithLifecycle(0)
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Times, 1: Jogadores
 
@@ -78,17 +109,17 @@ fun TeamAndPlayerEditorScreen(
         listOf("Todos") + uniqueCountries
     }
 
-    LaunchedEffect(selectedPlayerTeamFilter) {
-        selectedPlayerTeamFilter?.let { teamId ->
-            viewModel.ensureRosterForTeam(teamId)
-        }
-    }
-
-    LaunchedEffect(editingTeam) {
-        editingTeam?.let { team ->
-            if (team.id != 0L) {
-                viewModel.ensureRosterForTeam(team.id)
-            }
+    var playersReady by remember(catalogReady, selectedTab, selectedPlayerTeamFilter) { mutableStateOf(false) }
+    var playersError by remember(selectedTab, selectedPlayerTeamFilter) { mutableStateOf(false) }
+    LaunchedEffect(catalogReady, selectedTab, selectedPlayerTeamFilter) {
+        if (!catalogReady || selectedTab != 1) return@LaunchedEffect
+        try {
+            viewModel.prepareEditorPlayers(selectedPlayerTeamFilter)
+            playersReady = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            playersError = true
         }
     }
 
@@ -115,28 +146,18 @@ fun TeamAndPlayerEditorScreen(
         seq.toList()
     }
 
-    val filteredPlayers = remember(allPlayers, selectedTab, playerSearchQuery, selectedPlayerTeamFilter, selectedPositionFilter) {
-        if (selectedTab != 1) {
-            emptyList()
-        } else {
-            var seq = allPlayers.asSequence()
-            if (selectedPlayerTeamFilter != null) {
-                seq = seq.filter { it.teamId == selectedPlayerTeamFilter }
-            }
-            if (selectedPositionFilter != "Todas") {
-                seq = seq.filter { it.position.equals(selectedPositionFilter, ignoreCase = true) }
-            }
-            if (playerSearchQuery.isNotBlank()) {
-                val q = playerSearchQuery.trim()
-                seq = seq.filter { it.name.contains(q, ignoreCase = true) }
-            }
-            if (selectedPlayerTeamFilter == null && playerSearchQuery.isBlank()) {
-                seq = seq.take(100)
-            } else {
-                seq = seq.take(300)
-            }
-            seq.toList()
+    val filteredPlayers = if (selectedTab == 1 && playersReady) key(selectedPlayerTeamFilter) {
+        val playerFlow = remember(viewModel, selectedPlayerTeamFilter, selectedPositionFilter, playerSearchQuery) {
+            viewModel.editorPlayers(
+                selectedPlayerTeamFilter,
+                selectedPositionFilter.takeUnless { it == "Todas" },
+                playerSearchQuery
+            )
         }
+        val players by playerFlow.collectAsStateWithLifecycle<List<Player>?>(null)
+        players
+    } else {
+        null
     }
 
     Scaffold(
@@ -199,7 +220,7 @@ fun TeamAndPlayerEditorScreen(
                         onClick = { selectedTab = 0 }
                     )
                     TabButton(
-                        text = "⚽ JOGADORES (${if (selectedPlayerTeamFilter != null) filteredPlayers.size else allPlayers.size})",
+                        text = "⚽ JOGADORES (${if (selectedPlayerTeamFilter != null) filteredPlayers?.size ?: "…" else playerCount})",
                         isSelected = selectedTab == 1,
                         modifier = Modifier.weight(1f),
                         onClick = { selectedTab = 1 }
@@ -214,7 +235,13 @@ fun TeamAndPlayerEditorScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            if (selectedTab == 0) {
+            if (!catalogReady) {
+                if (preparationError) {
+                    Text("Não foi possível abrir o catálogo. Volte e tente novamente.", Modifier.align(Alignment.Center))
+                } else {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+            } else if (selectedTab == 0) {
                 // TIMES TAB
                 Column(
                     modifier = Modifier
@@ -406,7 +433,7 @@ fun TeamAndPlayerEditorScreen(
                                             }
                                         }
                                         Text(
-                                            text = "Elenco (${filteredPlayers.size} jogadores) • ${currentSelectedTeam.city}, ${currentSelectedTeam.state}",
+                                            text = "Elenco (${filteredPlayers?.size ?: "…"} jogadores) • ${currentSelectedTeam.city}, ${currentSelectedTeam.state}",
                                             fontSize = 11.sp,
                                             color = AccentLime,
                                             fontWeight = FontWeight.SemiBold
@@ -577,13 +604,17 @@ fun TeamAndPlayerEditorScreen(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Players List
+                    if (playersError) {
+                        Text("Não foi possível carregar os jogadores. Selecione o elenco novamente.", color = Color.White)
+                    } else if (filteredPlayers == null) {
+                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(bottom = 24.dp)
                     ) {
-                        items(filteredPlayers, key = { it.id }) { player ->
+                        items(filteredPlayers.orEmpty(), key = { it.id }) { player ->
                             val playerTeam = teamMap[player.teamId]
                             PlayerEditorCard(
                                 player = player,
@@ -604,10 +635,14 @@ fun TeamAndPlayerEditorScreen(
         EditTeamDialog(
             team = team,
             isNew = isCreatingTeam,
-            onDismiss = { editingTeam = null },
+            saving = saving,
+            saveError = saveError,
+            onDismiss = { editingTeam = null; saveError = null },
             onSave = { updatedTeam ->
-                viewModel.saveTeamFromEditor(updatedTeam)
-                editingTeam = null
+                saveEdit {
+                    viewModel.saveTeamFromEditor(updatedTeam)
+                    editingTeam = null
+                }
             },
             onEditSquad = {
                 selectedPlayerTeamFilter = team.id
@@ -647,10 +682,14 @@ fun TeamAndPlayerEditorScreen(
             player = player,
             allTeams = allTeams,
             isNew = isCreatingPlayer,
-            onDismiss = { editingPlayer = null },
+            saving = saving,
+            saveError = saveError,
+            onDismiss = { editingPlayer = null; saveError = null },
             onSave = { updatedPlayer ->
-                viewModel.savePlayerFromEditor(updatedPlayer)
-                editingPlayer = null
+                saveEdit {
+                    viewModel.savePlayerFromEditor(updatedPlayer)
+                    editingPlayer = null
+                }
             }
         )
     }

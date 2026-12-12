@@ -4,11 +4,11 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.DefaultData
 import com.example.data.Fixture
 import com.example.data.GameSave
 import com.example.data.HistoricalRecord
 import com.example.data.Player
+import com.example.data.SuperMundialSystem
 import com.example.data.Team
 import com.example.data.TransactionRecord
 import com.example.data.ClubLegend
@@ -17,13 +17,14 @@ import com.example.data.HistoricoEvolucao
 import com.example.data.TransferOrder
 import com.example.data.TransferInstallment
 import com.example.data.PlayerLoan
+import com.example.data.SAVE_DATABASE_VERSION
 import com.example.data.repository.GameSaveRepository
 import com.example.data.GamePreferencesRepository
-import com.example.data.model.SaveSlotMetadata
 import com.example.util.DispatcherProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,18 +77,9 @@ class SaveManagerViewModel @Inject constructor(
     fun loadSaveSlots() {
         viewModelScope.launch(dispatchers.io) {
             try {
-                val slots = preferencesRepository.loadSaveSlots().map { meta ->
-                    SaveSlot(
-                        id = meta.id,
-                        exists = meta.exists,
-                        coachName = meta.coachName,
-                        teamName = meta.teamName,
-                        season = meta.season,
-                        week = meta.week,
-                        balance = meta.balance
-                    )
-                }
-                _saveSlots.value = slots
+                _saveSlots.value = listCareerSlots(
+                    getApplication<Application>(), gameSaveRepository, preferencesRepository.loadSaveSlots()
+                )
             } catch (e: Exception) {
                 Log.e("SaveManagerViewModel", "Erro ao carregar slots de salvamento", e)
             }
@@ -124,54 +116,7 @@ class SaveManagerViewModel @Inject constructor(
                     bankBalance = 5_000_000L
                 )
 
-                repo.withTransaction {
-                    repo.deleteSave()
-                    repo.deleteTeams()
-                    repo.deletePlayers()
-                    repo.deleteFixtures()
-                    repo.deleteTransactions()
-                    repo.deleteOrders()
-                    repo.deleteLegends()
-                    repo.deleteRecords()
-                    repo.deleteOffers()
-                    repo.deleteAllHistorico()
-                    repo.deleteInstallments()
-                    repo.deleteLoans()
-
-                    repo.saveGameSave(newSave)
-
-                    val initialTeams = mutableListOf<Team>()
-                    val initialPlayers = mutableListOf<Player>()
-
-                    for (countryKey in com.example.data.GlobalFootballSystem.keys) {
-                        val countryTeams = DefaultData.getTeamsForCountry(countryKey)
-                        for (t in countryTeams) {
-                            val globalId = com.example.data.GlobalFootballSystem.getGlobalId(countryKey, t.name)
-                            val isUserTeam = (globalId == selectedTeam.id)
-                            val teamObj = Team(
-                                id = globalId,
-                                name = t.name,
-                                city = t.city,
-                                state = t.state,
-                                country = countryKey,
-                                division = t.division,
-                                rating = t.rating,
-                                stadiumName = t.stadium,
-                                logoUrl = DefaultData.getLogoForTeam(t.name, countryKey),
-                                isPlayerControlled = isUserTeam
-                            )
-                            initialTeams.add(teamObj)
-                            val roster = DefaultData.generateRosterForTeam(globalId, t.rating, t.name, countryKey)
-                            initialPlayers.addAll(roster)
-                        }
-                    }
-
-                    repo.saveTeams(initialTeams)
-                    repo.savePlayers(initialPlayers)
-                }
-
-                val teams = repo.getAllTeams()
-                if (teams.isNotEmpty()) {
+                repo.initializeCareer(selectedTeam.id) { _, teams ->
                     val calendarUseCase = com.example.usecase.GenerateCalendarUseCase(repo)
                     val initialFixtures = mutableListOf<Fixture>()
                     val groupedTeams = teams.groupBy { Pair(it.country, it.division) }
@@ -189,7 +134,8 @@ class SaveManagerViewModel @Inject constructor(
                     }
                     val worldCupFixtures = com.example.data.SuperMundialSystem.generateGroupStageFixtures(2026, teams, selectedTeam.id)
                     initialFixtures.addAll(worldCupFixtures)
-                    repo.saveFixtures(initialFixtures)
+                    saveFixtures(initialFixtures)
+                    saveGameSave(newSave)
                 }
 
                 _currentSaveId.value = slotId
@@ -209,18 +155,20 @@ class SaveManagerViewModel @Inject constructor(
             try {
                 val repo = gameSaveRepository.getRepositoryForSlot(slotId)
 
-                repo.deleteSave()
-                repo.deleteTeams()
-                repo.deletePlayers()
-                repo.deleteFixtures()
-                repo.deleteTransactions()
-                repo.deleteOrders()
-                repo.deleteLegends()
-                repo.deleteRecords()
-                repo.deleteOffers()
-                repo.deleteAllHistorico()
-                repo.deleteInstallments()
-                repo.deleteLoans()
+                repo.withTransaction {
+                    repo.deleteSave()
+                    repo.deleteTeams()
+                    repo.deletePlayers()
+                    repo.deleteFixtures()
+                    repo.deleteTransactions()
+                    repo.deleteOrders()
+                    repo.deleteLegends()
+                    repo.deleteRecords()
+                    repo.deleteOffers()
+                    repo.deleteAllHistorico()
+                    repo.deleteInstallments()
+                    repo.deleteLoans()
+                }
 
                 gameSaveRepository.closeAndRemoveSlot(slotId)
 
@@ -246,7 +194,7 @@ class SaveManagerViewModel @Inject constructor(
 
     data class SaveBackupData(
         val backupVersion: Int = 1,
-        val databaseVersion: Int = 17,
+        val databaseVersion: Int = SAVE_DATABASE_VERSION,
         val appVersion: String = "1.0",
         val createdAt: Long = System.currentTimeMillis(),
         val save: GameSave? = null,
@@ -266,37 +214,8 @@ class SaveManagerViewModel @Inject constructor(
     suspend fun exportSaveToJson(slotId: String): Result<String> = withContext(dispatchers.io) {
         runCatching {
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
-            val save = repo.getGameSave() ?: throw IllegalStateException("Save não encontrado no slot $slotId")
-            val teams = repo.getAllTeams()
-            val players = repo.getAllPlayers()
-            val fixtures = repo.getAllFixtures()
-            val records = repo.getAllHistoricalRecords()
-            val transactions = repo.getAllTransactions()
-            val installments = repo.getAllInstallments()
-            val loans = repo.getAllLoans()
-            val legends = repo.getAllLegends()
-            val offers = repo.getAllOffers()
-            val orders = repo.getOrders()
-            val historico = repo.getAllHistorico()
-
-            val backup = SaveBackupData(
-                backupVersion = 1,
-                databaseVersion = 17,
-                appVersion = "1.0",
-                createdAt = System.currentTimeMillis(),
-                save = save,
-                teams = teams,
-                players = players,
-                fixtures = fixtures,
-                records = records,
-                transactions = transactions,
-                installments = installments,
-                loans = loans,
-                legends = legends,
-                offers = offers,
-                orders = orders,
-                historicoEvolucao = historico
-            )
+            val backup = captureSaveBackup(repo)
+                ?: throw IllegalStateException("Save não encontrado no slot $slotId")
             Gson().toJson(backup)
         }.onFailure { e ->
             Log.e("SaveManagerViewModel", "Erro ao exportar save do slot $slotId", e)
@@ -304,8 +223,8 @@ class SaveManagerViewModel @Inject constructor(
     }
 
     fun validateBackupIntegrity(backup: SaveBackupData): Boolean {
-        if (backup.backupVersion < 1) return false
-        if (backup.databaseVersion <= 0) return false
+        if (backup.backupVersion != 1) return false
+        if (backup.databaseVersion !in 1..SAVE_DATABASE_VERSION) return false
         if (backup.save == null) return false
         if (backup.teams.isNullOrEmpty()) return false
         if (backup.players.isNullOrEmpty()) return false
@@ -324,9 +243,10 @@ class SaveManagerViewModel @Inject constructor(
 
         val fixtureList = backup.fixtures ?: emptyList()
         for (fixture in fixtureList) {
-            if (!teamIds.contains(fixture.homeTeamId) || !teamIds.contains(fixture.awayTeamId)) {
-                return false
-            }
+            if (listOf(fixture.homeTeamId, fixture.awayTeamId).any {
+                    it !in teamIds && SuperMundialSystem.virtualParticipantForFixture(fixture.season, fixture.competitionType, it) == null
+                }
+            ) return false
         }
 
         if (backup.save.currentSeason < 2000 || backup.save.currentWeek < 1) return false
@@ -334,86 +254,51 @@ class SaveManagerViewModel @Inject constructor(
         return true
     }
 
-    suspend fun importSaveFromJson(slotId: String, jsonStr: String): Result<Boolean> = withContext(dispatchers.io) {
+    private val checkpointStore = SaveCheckpointStore.forApplication(getApplication<Application>())
+
+    internal suspend fun listLocalCheckpointSlots(): List<String> = withContext(dispatchers.io) {
+        checkpointStore.availableSlots()
+    }
+
+    internal suspend fun restoreLocalCheckpoint(sourceSlot: String, destinationSlot: String): Result<Boolean> =
+        restoreBackupInEmptySlot(destinationSlot) { checkpointStore.open(sourceSlot) }
+
+    internal suspend fun restoreBackupInEmptySlot(slotId: String, json: String): Result<Boolean> =
+        importBackup(slotId) { java.io.StringReader(json) }
+
+    internal suspend fun restoreBackupInEmptySlot(
+        slotId: String,
+        open: () -> java.io.InputStream
+    ): Result<Boolean> = importBackup(slotId) { BackupJsonValidator.utf8(open()) }
+
+    private suspend fun importBackup(
+        slotId: String,
+        open: () -> java.io.Reader
+    ): Result<Boolean> = withContext(dispatchers.io) {
         runCatching {
-            if (jsonStr.isBlank()) {
-                throw IllegalArgumentException("O conteúdo do backup JSON está vazio.")
-            }
+            require((1..MAX_SAVE_SLOTS).any { it.toString() == slotId }) { "Slot de carreira inválido." }
 
-            val gson = Gson()
-            val backup = gson.fromJson(jsonStr, SaveBackupData::class.java)
-                ?: throw IllegalArgumentException("Falha ao desserializar a estrutura JSON do backup.")
-
-            if (!validateBackupIntegrity(backup)) {
-                _toastMessage.emit("Backup inválido ou incompatível.")
-                throw IllegalArgumentException("A estrutura do backup não passou na validação de integridade.")
-            }
+            val backup = BackupJsonValidator.decodeCareer(open())
 
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
-            repo.withTransaction {
-                repo.deleteSave()
-                repo.deleteTeams()
-                repo.deletePlayers()
-                repo.deleteFixtures()
-                repo.deleteRecords()
-                repo.deleteTransactions()
-                repo.deleteInstallments()
-                repo.deleteLoans()
-                repo.deleteLegends()
-                repo.deleteOffers()
-                repo.deleteOrders()
-                repo.deleteAllHistorico()
+            restoreValidatedCareerBackup(repo, backup)
 
-                repo.saveGameSave(backup.save!!)
-                repo.saveTeams(backup.teams ?: emptyList())
-                repo.savePlayers(backup.players ?: emptyList())
-                repo.saveFixtures(backup.fixtures ?: emptyList())
-
-                val recordsList = backup.records ?: emptyList()
-                if (recordsList.isNotEmpty()) {
-                    repo.saveRecords(recordsList)
-                }
-                val txList = backup.transactions ?: emptyList()
-                for (tx in txList) {
-                    repo.saveTransaction(tx)
-                }
-                val instList = backup.installments ?: emptyList()
-                if (instList.isNotEmpty()) {
-                    repo.saveInstallments(instList)
-                }
-                val loansList = backup.loans ?: emptyList()
-                if (loansList.isNotEmpty()) {
-                    repo.saveLoans(loansList)
-                }
-                val legendsList = backup.legends ?: emptyList()
-                if (legendsList.isNotEmpty()) {
-                    repo.saveLegends(legendsList)
-                }
-                val offersList = backup.offers ?: emptyList()
-                if (offersList.isNotEmpty()) {
-                    repo.saveOffers(offersList)
-                }
-                val ordersList = backup.orders ?: emptyList()
-                for (order in ordersList) {
-                    repo.saveOrder(order)
-                }
-                val histList = backup.historicoEvolucao ?: emptyList()
-                if (histList.isNotEmpty()) {
-                    repo.saveHistoricoEvolucaoList(histList)
-                }
-
-                val restoredSave = repo.getGameSave()
-                val restoredTeams = repo.getAllTeams()
-                val restoredPlayers = repo.getAllPlayers()
-                if (restoredSave == null || restoredTeams.isEmpty() || restoredPlayers.isEmpty()) {
-                    throw IllegalStateException("Integridade pós-restauração falhou.")
-                }
+            try {
+                val save = requireNotNull(backup.save)
+                val team = requireNotNull(backup.teams).first { it.id == save.playerTeamId }
+                preferencesRepository.updateSlotMetadata(
+                    slotId, save.coachName, team.name, save.currentSeason, save.currentWeek, save.bankBalance
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                Log.w("SaveManagerViewModel", "Carreira restaurada. Os metadados serão lidos do banco.", failure)
             }
-
             loadSaveSlots()
             _toastMessage.emit("Save restaurado com sucesso!")
             true
         }.onFailure { e ->
+            if (e is CancellationException) throw e
             Log.e("SaveManagerViewModel", "Erro ao importar backup no slot $slotId", e)
             _toastMessage.emit("Erro ao restaurar backup: ${e.localizedMessage ?: "Falha desconhecida"}")
         }

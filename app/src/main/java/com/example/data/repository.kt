@@ -18,9 +18,13 @@ class GameRepository(private val db: AppDatabase) {
 
     fun getPlayersForTeamFlow(teamId: Long): Flow<List<Player>> = db.playerDao().getPlayersByTeamFlow(teamId)
     fun getLegendsForTeamFlow(teamId: Long): Flow<List<ClubLegend>> = db.clubLegendDao().getLegendsForTeamFlow(teamId)
+    internal fun getNextFixtureFlow(season: Int, week: Int, teamId: Long): Flow<Fixture?> =
+        db.fixtureDao().getNextFixtureFlow(season, week, teamId)
     fun getFixturesForWeekFlow(season: Int, week: Int): Flow<List<Fixture>> = db.fixtureDao().getFixturesForWeekFlow(season, week)
 
     suspend fun getGameSave(): GameSave? = db.gameSaveDao().getGameSave()
+    suspend fun containsCareerData(): Boolean = db.gameSaveDao().containsCareerData()
+    internal suspend fun containsCareerProgress(): Boolean = db.gameSaveDao().containsCareerProgress()
     suspend fun saveGameSave(save: GameSave) = db.gameSaveDao().insertOrUpdate(save)
     suspend fun deleteSave() = db.gameSaveDao().deleteSave()
     
@@ -36,6 +40,8 @@ class GameRepository(private val db: AppDatabase) {
 
     suspend fun getAllTeams(): List<Team> = db.teamDao().getAllTeams()
     suspend fun getTeam(id: Long): Team? = db.teamDao().getTeam(id)
+    internal suspend fun getTeamsByIds(ids: Set<Long>): List<Team> =
+        ids.chunked(500).flatMap { db.teamDao().getTeamsByIds(it) }
     suspend fun saveTeams(teams: List<Team>) = db.withTransaction {
         if (teams.size > 100) {
             teams.chunked(100).forEach { db.teamDao().insertTeams(it) }
@@ -47,9 +53,21 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun deleteTeam(id: Long) = db.teamDao().deleteTeam(id)
     suspend fun deleteTeams() = db.teamDao().deleteTeams()
 
+    fun countPlayersFlow(): Flow<Int> = db.playerDao().countPlayersFlow()
+    suspend fun hasPlayers(): Boolean = db.playerDao().hasPlayers()
+    internal suspend fun getTeamsWithPlayers(): List<Long> = db.playerDao().getTeamsWithPlayers()
+    internal suspend fun getPlayerIds(): List<Long> = db.playerDao().getPlayerIds()
+    fun getEditorPlayersFlow(teamId: Long?, position: String?, limit: Int): Flow<List<Player>> =
+        if (teamId == null) db.playerDao().getEditorPlayersFlow(position, limit)
+        else db.playerDao().getEditorPlayersByTeamFlow(teamId, position, limit)
+    suspend fun advancePlayerContracts() = db.playerDao().advancePlayerContracts()
+
     suspend fun getAllPlayers(): List<Player> = db.playerDao().getAllPlayers()
     suspend fun getPlayersByTeam(teamId: Long): List<Player> = db.playerDao().getPlayersByTeam(teamId)
     suspend fun getPlayerCountByTeam(teamId: Long): Int = db.playerDao().getPlayerCountByTeam(teamId)
+    internal suspend fun getPlayersByIds(ids: List<Long>): List<Player> =
+        ids.chunked(500).flatMap { db.playerDao().getPlayersByIds(it) }
+    internal suspend fun maximizeEditorRoster(teamId: Long) = db.playerDao().maximizeEditorRoster(teamId)
     suspend fun getPlayer(id: Long): Player? = db.playerDao().getPlayer(id)
     suspend fun insertPlayersIfNotExists(players: List<Player>) = db.withTransaction {
         if (players.size > 100) {
@@ -85,6 +103,7 @@ class GameRepository(private val db: AppDatabase) {
     suspend fun deletePlayers() = db.playerDao().deletePlayers()
 
     suspend fun getFixturesForWeek(season: Int, week: Int): List<Fixture> = db.fixtureDao().getFixturesForWeek(season, week)
+    suspend fun hasFixturesForSeason(season: Int): Boolean = db.fixtureDao().hasFixturesForSeason(season)
     suspend fun getFixturesForSeason(season: Int): List<Fixture> = db.fixtureDao().getFixturesForSeason(season)
     fun getFixturesForSeasonFlow(season: Int): Flow<List<Fixture>> = db.fixtureDao().getFixturesForSeasonFlow(season)
     suspend fun getAllFixtures(): List<Fixture> = db.fixtureDao().getAllFixtures()
@@ -103,6 +122,10 @@ class GameRepository(private val db: AppDatabase) {
             db.fixtureDao().updateFixtures(fixtures)
         }
     }
+    internal suspend fun hasPlayedFixturesForSeason(season: Int) = db.fixtureDao().hasPlayedFixturesForSeason(season)
+    internal suspend fun hasWeeklyFinanceEntries(season: Int) = db.transactionRecordDao().hasWeeklyFinanceEntries(season)
+    internal suspend fun deleteFixturesForSeason(season: Int) = db.fixtureDao().deleteFixturesForSeason(season)
+    internal suspend fun resetPlayersForSeasonStart() = db.playerDao().resetPlayersForSeasonStart()
     suspend fun deleteFixtures() = db.fixtureDao().deleteFixtures()
     suspend fun deleteFixturesByIds(ids: List<Long>) = db.fixtureDao().deleteFixturesByIds(ids)
     /**

@@ -155,4 +155,41 @@ class FinanceUseCaseTest {
         val updatedTeam = repository.getTeam(10L)
         assertEquals(2, updatedTeam?.trainingCenterLevel)
     }
+
+    @Test
+    fun requestLoan_rejectsOverflowWithoutChangingSave() = runTest {
+        val save = GameSave(id = 1, bankBalance = 1_000_000L, loanAmount = 1L)
+        repository.saveGameSave(save)
+        assertTrue(useCase.requestLoan(save, Long.MAX_VALUE) is FinanceUseCase.FinanceResult.Error)
+        assertEquals(save.bankBalance, repository.getGameSave()?.bankBalance)
+        assertEquals(save.loanAmount, repository.getGameSave()?.loanAmount)
+    }
+
+    @Test
+    fun sponsorship_rejectsNegativeBonusWithoutChangingSave() = runTest {
+        val save = GameSave(id = 1, bankBalance = 1_000_000L)
+        repository.saveGameSave(save)
+        assertTrue(useCase.signSponsorshipContract(save, "Teste", 1000L, 10, -1L) is FinanceUseCase.FinanceResult.Error)
+        assertEquals(save.bankBalance, repository.getGameSave()?.bankBalance)
+        assertEquals(save.sponsorName, repository.getGameSave()?.sponsorName)
+    }
+    @Test
+    fun invalidTicketPricesLeaveSaveUnchanged() = runTest {
+        val save = GameSave(id = 1, ticketPrice = 25.0)
+        repository.saveGameSave(save)
+        for (price in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertTrue(useCase.setTicketPrice(save, price) is FinanceUseCase.FinanceResult.Error)
+        }
+        assertEquals(25.0, repository.getGameSave()!!.ticketPrice, 0.0)
+    }
+
+    @Test
+    fun stadiumOverflowLeavesSaveUnchanged() = runTest {
+        val save = GameSave(id = 1, bankBalance = 10_000_000L, stadiumCapacity = Int.MAX_VALUE)
+        repository.saveGameSave(save)
+        assertTrue(useCase.upgradeStadium(save, 1) is FinanceUseCase.FinanceResult.Error)
+        assertEquals(save.bankBalance, repository.getGameSave()?.bankBalance)
+        assertEquals(save.stadiumCapacity, repository.getGameSave()?.stadiumCapacity)
+        assertTrue(repository.getAllTransactions().isEmpty())
+    }
 }

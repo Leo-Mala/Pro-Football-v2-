@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
+const val SAVE_DATABASE_VERSION = 18
+
 @Database(
     entities = [
         GameSave::class,
@@ -21,7 +23,7 @@ import androidx.room.TypeConverters
         TransferInstallment::class,
         PlayerLoan::class
     ],
-    version = 17,
+    version = SAVE_DATABASE_VERSION,
     exportSchema = true
 )
 @TypeConverters(AtributosConverter::class, Converters::class)
@@ -49,10 +51,9 @@ abstract class AppDatabase : RoomDatabase() {
             .addMigrations(
                 com.example.data.migrations.MIGRATION_14_15,
                 com.example.data.migrations.MIGRATION_15_16,
-                com.example.data.migrations.MIGRATION_16_17
+                com.example.data.migrations.MIGRATION_16_17,
+                com.example.data.migrations.MIGRATION_17_18
             )
-            .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
-            .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
             .build()
         }
 

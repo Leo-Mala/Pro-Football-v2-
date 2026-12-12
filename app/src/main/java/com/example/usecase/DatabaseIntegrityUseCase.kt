@@ -25,6 +25,7 @@ class DatabaseIntegrityUseCase(private val repository: GameRepository) {
     suspend fun validateDatabase(): IntegrityCheckReport {
         val teams = repository.getAllTeams()
         val allPlayers = repository.getAllPlayers()
+        val rosters = allPlayers.groupBy { it.teamId }
 
         val teamIds = teams.map { it.id }.toSet()
         val issues = mutableListOf<String>()
@@ -39,7 +40,7 @@ class DatabaseIntegrityUseCase(private val repository: GameRepository) {
 
         // 2. Detectar elencos incompletos (<16 jogadores) ou sem goleiro
         for (team in teams) {
-            val roster = allPlayers.filter { it.teamId == team.id }
+            val roster = rosters[team.id].orEmpty()
             val hasGoleiro = roster.any { it.position == "GOL" }
             var missingInTeam = 0
             if (!hasGoleiro) missingInTeam++
@@ -70,7 +71,8 @@ class DatabaseIntegrityUseCase(private val repository: GameRepository) {
      */
     suspend fun repairDatabase(): IntegrityCheckReport = repository.withTransaction {
         val teams = repository.getAllTeams()
-        val allPlayers = repository.getAllPlayers().toMutableList()
+        val allPlayers = repository.getAllPlayers()
+        val rosters = allPlayers.groupBy { it.teamId }
         val existingPlayerIds = allPlayers.map { it.id }.toMutableSet()
 
         val teamIds = teams.map { it.id }.toSet()
@@ -105,7 +107,7 @@ class DatabaseIntegrityUseCase(private val repository: GameRepository) {
 
         // 2. Garantir que todo time tenha no mínimo 16 jogadores e 1 goleiro
         for (team in teams) {
-            val roster = repository.getPlayersByTeam(team.id)
+            val roster = rosters[team.id].orEmpty()
             var needsRepair = false
             val playersToInsert = mutableListOf<Player>()
 

@@ -5,7 +5,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Migração da versão 16 para 17 da base de dados Room.
- * Adiciona tabelas transfer_installments e player_loans.
+ * Adiciona tabelas financeiras e alinha os índices ao schema atual.
  */
 val MIGRATION_16_17 = object : Migration(16, 17) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -53,5 +53,7 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_player_loans_ownerTeamId` ON `player_loans` (`ownerTeamId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_player_loans_borrowerTeamId` ON `player_loans` (`borrowerTeamId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_player_loans_status` ON `player_loans` (`status`)")
+
+        alignPlayerAndTransferOrderIndices(db)
     }
 }

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -285,7 +286,6 @@ fun GameApp(
                                     menuScreenState = "SAVES"
                                 },
                                 onOpenEditor = {
-                                    viewModel.ensureSaveActiveForEditor()
                                     menuScreenState = "EDITOR"
                                 }
                             )
@@ -293,7 +293,8 @@ fun GameApp(
                         "SAVES" -> {
                             SavesScreen(
                                 viewModel = viewModel,
-                                onBack = { menuScreenState = "MAIN_MENU" }
+                                onBack = { menuScreenState = "MAIN_MENU" },
+                                backupViewModel = saveManagerViewModel ?: hiltViewModel<SaveManagerViewModel>()
                             )
                         }
                         "EDITOR" -> {

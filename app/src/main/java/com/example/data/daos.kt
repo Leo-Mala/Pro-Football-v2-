@@ -11,6 +11,44 @@ interface GameSaveDao {
     @Query("SELECT * FROM game_save WHERE id = 1")
     suspend fun getGameSave(): GameSave?
 
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM game_save
+            UNION ALL SELECT 1 FROM teams
+            UNION ALL SELECT 1 FROM players
+            UNION ALL SELECT 1 FROM fixtures
+            UNION ALL SELECT 1 FROM historical_records
+            UNION ALL SELECT 1 FROM transaction_history
+            UNION ALL SELECT 1 FROM transfer_installments
+            UNION ALL SELECT 1 FROM player_loans
+            UNION ALL SELECT 1 FROM club_legends
+            UNION ALL SELECT 1 FROM coach_offers
+            UNION ALL SELECT 1 FROM transfer_orders
+            UNION ALL SELECT 1 FROM historico_evolucao
+        )
+        """
+    )
+    suspend fun containsCareerData(): Boolean
+
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM game_save
+            UNION ALL SELECT 1 FROM fixtures
+            UNION ALL SELECT 1 FROM historical_records
+            UNION ALL SELECT 1 FROM transaction_history
+            UNION ALL SELECT 1 FROM transfer_installments
+            UNION ALL SELECT 1 FROM player_loans
+            UNION ALL SELECT 1 FROM club_legends
+            UNION ALL SELECT 1 FROM coach_offers
+            UNION ALL SELECT 1 FROM transfer_orders
+            UNION ALL SELECT 1 FROM historico_evolucao
+        )
+        """
+    )
+    suspend fun containsCareerProgress(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertOrUpdate(save: GameSave)
 
@@ -32,6 +70,9 @@ interface TeamDao {
     @Query("SELECT * FROM teams WHERE id = :id")
     suspend fun getTeam(id: Long): Team?
 
+    @Query("SELECT * FROM teams WHERE id IN (:ids)")
+    suspend fun getTeamsByIds(ids: List<Long>): List<Team>
+
     @Transaction
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTeams(teams: List<Team>)
@@ -48,6 +89,54 @@ interface TeamDao {
 
 @Dao
 interface PlayerDao {
+    @Query("SELECT DISTINCT teamId FROM players")
+    suspend fun getTeamsWithPlayers(): List<Long>
+
+    @Query("SELECT id FROM players")
+    suspend fun getPlayerIds(): List<Long>
+
+    @Query("""
+        UPDATE players SET energy = 100, moral = 75, injuryWeeksRemaining = 0,
+            suspensionWeeksRemaining = 0, yellowCardsAccumulated = 0
+        WHERE energy != 100 OR moral != 75 OR injuryWeeksRemaining != 0
+            OR suspensionWeeksRemaining != 0 OR yellowCardsAccumulated != 0
+    """)
+    suspend fun resetPlayersForSeasonStart()
+
+    @Query("SELECT COUNT(*) FROM players")
+    fun countPlayersFlow(): Flow<Int>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM players)")
+    suspend fun hasPlayers(): Boolean
+
+    @Query("""
+        SELECT * FROM players
+        WHERE (:position IS NULL OR position = :position COLLATE NOCASE)
+        ORDER BY force DESC, name ASC
+        LIMIT :limit
+    """)
+    fun getEditorPlayersFlow(position: String?, limit: Int): Flow<List<Player>>
+
+    @Query("""
+        SELECT * FROM players
+        WHERE teamId = :teamId
+          AND (:position IS NULL OR position = :position COLLATE NOCASE)
+        ORDER BY force DESC, name ASC
+        LIMIT :limit
+    """)
+    fun getEditorPlayersByTeamFlow(teamId: Long, position: String?, limit: Int): Flow<List<Player>>
+
+    @Query("""
+        UPDATE players
+        SET teamId = CASE WHEN contractDurationWeeks = 1 AND isOnLoan = 0 THEN 0 ELSE teamId END,
+            originalTeamId = CASE WHEN contractDurationWeeks = 1 AND isOnLoan = 0 THEN 0 ELSE originalTeamId END,
+            isStarter = CASE WHEN contractDurationWeeks = 1 THEN 0 ELSE isStarter END,
+            salary = CASE WHEN contractDurationWeeks = 1 THEN 0 ELSE salary END,
+            contractDurationWeeks = contractDurationWeeks - 1
+        WHERE contractDurationWeeks > 0
+    """)
+    suspend fun advancePlayerContracts()
+
     @Query("SELECT * FROM players ORDER BY force DESC, name ASC")
     fun getAllPlayersFlow(): Flow<List<Player>>
 
@@ -62,6 +151,12 @@ interface PlayerDao {
 
     @Query("SELECT COUNT(*) FROM players WHERE teamId = :teamId")
     suspend fun getPlayerCountByTeam(teamId: Long): Int
+
+    @Query("SELECT * FROM players WHERE id IN (:ids)")
+    suspend fun getPlayersByIds(ids: List<Long>): List<Player>
+
+    @Query("UPDATE players SET force = 99, potential = 99 WHERE teamId = :teamId AND (force != 99 OR potential != 99)")
+    suspend fun maximizeEditorRoster(teamId: Long)
 
     @Query("SELECT * FROM players WHERE id = :id")
     suspend fun getPlayer(id: Long): Player?
@@ -108,11 +203,21 @@ interface FixtureDao {
     @Query("SELECT * FROM fixtures ORDER BY season DESC, week ASC, id ASC")
     suspend fun getAllFixtures(): List<Fixture>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM fixtures WHERE season = :season)")
+    suspend fun hasFixturesForSeason(season: Int): Boolean
+
     @Query("SELECT * FROM fixtures WHERE season = :season ORDER BY week ASC, id ASC")
     fun getFixturesForSeasonFlow(season: Int): Flow<List<Fixture>>
 
     @Query("SELECT * FROM fixtures WHERE season = :season ORDER BY week ASC, id ASC")
     suspend fun getFixturesForSeason(season: Int): List<Fixture>
+
+    @Query("""
+        SELECT * FROM fixtures WHERE season = :season AND week >= :week AND isPlayed = 0
+        AND (homeTeamId = :teamId OR awayTeamId = :teamId)
+        ORDER BY week ASC, id ASC LIMIT 1
+    """)
+    fun getNextFixtureFlow(season: Int, week: Int, teamId: Long): Flow<Fixture?>
 
     @Query("SELECT * FROM fixtures WHERE season = :season AND week = :week")
     fun getFixturesForWeekFlow(season: Int, week: Int): Flow<List<Fixture>>
@@ -130,6 +235,12 @@ interface FixtureDao {
     @Transaction
     @Update
     suspend fun updateFixtures(fixtures: List<Fixture>)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM fixtures WHERE season = :season AND isPlayed = 1)")
+    suspend fun hasPlayedFixturesForSeason(season: Int): Boolean
+
+    @Query("DELETE FROM fixtures WHERE season = :season")
+    suspend fun deleteFixturesForSeason(season: Int)
 
     @Query("DELETE FROM fixtures")
     suspend fun deleteFixtures()
@@ -207,6 +318,9 @@ interface TransactionRecordDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: TransactionRecord)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM transaction_history WHERE season = :season AND type IN ('RECEITA_SEMANAL', 'DESPESA_SEMANAL'))")
+    suspend fun hasWeeklyFinanceEntries(season: Int): Boolean
 
     @Query("DELETE FROM transaction_history")
     suspend fun deleteTransactions()
