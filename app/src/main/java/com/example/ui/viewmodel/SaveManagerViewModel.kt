@@ -281,53 +281,7 @@ class SaveManagerViewModel @Inject constructor(
             val backup = BackupJsonValidator.decodeCareer(open())
 
             val repo = gameSaveRepository.getRepositoryForSlot(slotId)
-            repo.withTransaction {
-                check(!repo.containsCareerData()) { "O slot contém dados. Escolha um slot vazio." }
-
-                repo.saveGameSave(backup.save!!)
-                repo.saveTeams(backup.teams ?: emptyList())
-                repo.savePlayers(backup.players ?: emptyList())
-                repo.saveFixtures(backup.fixtures ?: emptyList())
-
-                val recordsList = backup.records ?: emptyList()
-                if (recordsList.isNotEmpty()) {
-                    repo.saveRecords(recordsList)
-                }
-                val txList = backup.transactions ?: emptyList()
-                for (tx in txList) {
-                    repo.saveTransaction(tx)
-                }
-                val instList = backup.installments ?: emptyList()
-                if (instList.isNotEmpty()) {
-                    repo.saveInstallments(instList)
-                }
-                val loansList = backup.loans ?: emptyList()
-                if (loansList.isNotEmpty()) {
-                    repo.saveLoans(loansList)
-                }
-                val legendsList = backup.legends ?: emptyList()
-                if (legendsList.isNotEmpty()) {
-                    repo.saveLegends(legendsList)
-                }
-                val offersList = backup.offers ?: emptyList()
-                if (offersList.isNotEmpty()) {
-                    repo.saveOffers(offersList)
-                }
-                val ordersList = backup.orders ?: emptyList()
-                for (order in ordersList) {
-                    repo.saveOrder(order)
-                }
-                val histList = backup.historicoEvolucao ?: emptyList()
-                if (histList.isNotEmpty()) {
-                    repo.saveHistoricoEvolucaoList(histList)
-                }
-
-                val restoredSave = repo.getGameSave()
-                val restoredTeam = repo.getTeam(backup.save.playerTeamId)
-                if (restoredSave == null || restoredTeam == null || !repo.hasPlayers()) {
-                    throw IllegalStateException("Integridade pós-restauração falhou.")
-                }
-            }
+            restoreValidatedCareerBackup(repo, backup)
 
             try {
                 val save = requireNotNull(backup.save)

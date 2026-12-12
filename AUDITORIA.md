@@ -81,3 +81,8 @@ A auditoria de formato cobre o inventário inteiro. A revisão semântica aprofu
 
 - “Salvar e sair” aciona um checkpoint antes da navegação. A gravação com falha deixa o usuário na carreira e informa o estado da cópia.
 - O diagnóstico usa o relatório de leitura e apresenta inconsistências reais. O reparo manual gera a cópia anterior em uma ação separada e confirmada.
+
+## Homologação de recuperação em Android
+
+- `CareerRecoveryInstrumentedTest` usa Room com WAL e o mesmo código de gravação e recuperação usado pelo aplicativo. Exercita a falha SQL durante a restauração, rollback, restauração em nova tentativa, recusa de destino ocupado e isolamento do avanço semanal.
+- Com Android conectado, executar `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.CareerRecoveryInstrumentedTest`. A homologação em aparelho continua a exigir o teste do seletor de arquivos e do fluxo “Salvar e sair”, interrupção e recuperação pela interface, usando carreiras descartáveis.
